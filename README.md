@@ -14,7 +14,7 @@ Plain JavaScript, no build step, no runtime dependencies. All logic is in `exten
 
 ## Quick start
 
-Requirements: Node.js 18 or later, VS Code 1.90 or later, the `code` command on PATH.
+Requirements: Node.js 22 or later, VS Code 1.90 or later, the `code` command on PATH.
 
 ```powershell
 npm run deploy     # package agent-sessions-<version>.vsix and install it into VS Code
@@ -28,7 +28,7 @@ To debug, open this folder in VS Code and press **F5** (`.vscode/launch.json`, "
 
 Release steps: raise `version` in `package.json`, merge to `main` and pull, then `npm run release`. It refuses a dirty tree or a HEAD that is not `origin/main`, claims the `v<version>` tag, runs the checks, packages and pushes the tag. The tag starts `.github/workflows/release.yml`, which publishes the VSIX to the VS Code Marketplace and Open VSX with trusted publishing (no stored token). `npm run publish-extension` with `VSCE_PAT` and `OVSX_PAT` set publishes from this machine instead.
 
-`npm run package` fetches `@vscode/vsce` with `npx` on first use. `npm run font` installs `svg2ttf` and `ttf2woff` into `tools/.deps/` on first use. Nothing else needs installing.
+`npm run package` fetches `@vscode/vsce` 4.1.1 with `npx` on first use. `npm run font` installs `svg2ttf` and `ttf2woff` into `tools/.deps/` on first use. Nothing else needs installing.
 
 ---
 
@@ -65,6 +65,11 @@ scripts/release.js        shared release checks, tag claim and packaging
 scripts/publish.js        npm run release: local checks, then pushes the version tag
 scripts/publish-extension.js  publishes to the Marketplace and Open VSX (CI, or locally with tokens)
 .github/workflows/release.yml  runs on a v* tag and publishes with trusted publishing
+.github/workflows/ci.yml   syntax check and vsce package on Windows, macOS and Linux for every pull request
+.github/                  issue forms, pull request template, CODEOWNERS, Dependabot for Actions
+CONTRIBUTING.md           setup, rules that are easy to break, releasing
+SECURITY.md               private vulnerability reporting and scope
+CODE_OF_CONDUCT.md        Contributor Covenant
 .vscode/launch.json       F5 debug configuration
 .vscodeignore             lists the only files that go into the package
 LICENSE                   MIT

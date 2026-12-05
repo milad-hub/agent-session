@@ -1,0 +1,83 @@
+name: Bug report
+description: Something behaves differently than documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Found a security vulnerability? Do not file it here. Use
+        [private reporting](https://github.com/milad-hub/agent-session/security/advisories/new)
+        instead, so a working reproduction is not published before a fix exists.
+
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Which tool's sessions
+      options:
+        - Claude Code
+        - Codex
+        - Both
+        - Not tool-specific (panel, status bar)
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Extension version
+      description: From the Extensions panel.
+      placeholder: "0.23.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      description: Session folders and path encoding differ by platform.
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - WSL
+    validations:
+      required: true
+
+  - type: input
+    id: vscode
+    attributes:
+      label: VS Code version
+      description: Help > About.
+    validations:
+      required: true
+
+  - type: input
+    id: agents
+    attributes:
+      label: Claude Code and Codex versions
+      description: The extension versions, or `claude --version` and `codex --version`.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened instead
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Errors
+      description: Any error notification, and the output of Help > Toggle Developer Tools > Console. Remove session content you do not want to share.
+      render: text
+    validations:
+      required: false

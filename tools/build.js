@@ -9,5 +9,5 @@ const win = process.platform === 'win32';
 const run = (cmd, args) => execFileSync(win ? `${cmd}.cmd` : cmd, args, { cwd: root, stdio: 'inherit', shell: win });
 
 for (const f of fs.readdirSync(root)) if (f.endsWith('.vsix')) fs.rmSync(path.join(root, f));
-run('npx', ['--yes', '@vscode/vsce', 'package', '--skip-license', '--allow-missing-repository', '-o', vsix]);
+run('npx', ['--yes', '@vscode/vsce@4.1.1', 'package', '-o', vsix]);
 if (process.argv.includes('--install')) run('code', ['--install-extension', vsix, '--force']);

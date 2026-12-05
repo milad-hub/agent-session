@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { jsonl, tempHome } from '../fixtures/env';
+import { jsonl, tempHome, uuid } from '../fixtures/env';
 import { load } from '../fixtures/impl';
 
 const mock = vscode as unknown as typeof import('../fixtures/mocks/vscode');
@@ -10,10 +10,14 @@ const m = load();
 const workspace = path.join(home.root, 'Work Repo');
 const projectDir = path.join(m.projectsDir, m.encodeProject(workspace));
 
-function session(id: string, ...records: unknown[]): string {
-  const file = path.join(projectDir, `${id}.jsonl`);
+function session(name: string, ...records: unknown[]): string {
+  const file = path.join(projectDir, `${uuid(name)}.jsonl`);
   fs.writeFileSync(file, jsonl(...records));
   return file;
+}
+
+function link(target: string, at: string): void {
+  fs.symlinkSync(target, at, 'junction');
 }
 
 beforeEach(() => {
@@ -30,7 +34,12 @@ describe('titles', () => {
     session('c', { type: 'last-prompt', lastPrompt: 'only prompt' });
     session('d', { type: 'user' });
     const byId = Object.fromEntries((await m.claude.list()).map((s: any) => [s.id, s.label]));
-    expect(byId).toEqual({ a: 'ai', b: 'mine', c: 'only prompt', d: 'd' });
+    expect(byId).toEqual({
+      [uuid('a')]: 'ai',
+      [uuid('b')]: 'mine',
+      [uuid('c')]: 'only prompt',
+      [uuid('d')]: uuid('d'),
+    });
   });
 
   it('takes the last valid record of a type and skips broken lines', () => {
@@ -52,7 +61,7 @@ describe('titles', () => {
       type: 'custom-title',
       customTitle: 'from tail',
     });
-    const big2 = (await m.claude.list()).find((s: any) => s.id === 'big2');
+    const big2 = (await m.claude.list()).find((s: any) => s.id === uuid('big2'));
     expect(big2.label).toBe('from tail');
   });
 
@@ -81,16 +90,16 @@ describe('listing', () => {
     fs.writeFileSync(path.join(projectDir, 'notes.txt'), 'x');
     const other = path.join(m.projectsDir, 'other-repo');
     fs.mkdirSync(other, { recursive: true });
-    fs.writeFileSync(path.join(other, 'theirs.jsonl'), jsonl({ type: 'user' }));
+    fs.writeFileSync(path.join(other, `${uuid('theirs')}.jsonl`), jsonl({ type: 'user' }));
     const upper = path.join(m.projectsDir, m.encodeProject(path.join(home.root, 'Second')).toUpperCase());
     fs.mkdirSync(upper, { recursive: true });
-    fs.writeFileSync(path.join(upper, 'second.jsonl'), jsonl({ type: 'user' }));
+    fs.writeFileSync(path.join(upper, `${uuid('second')}.jsonl`), jsonl({ type: 'user' }));
     mock.setWorkspaceFolders([workspace, path.join(home.root, 'second')]);
     const list = await m.claude.list();
-    expect(list.map((s: any) => s.id).sort()).toEqual(['mine', 'second']);
-    const mine = list.find((s: any) => s.id === 'mine');
+    expect(list.map((s: any) => s.id).sort()).toEqual([uuid('mine'), uuid('second')].sort());
+    const mine = list.find((s: any) => s.id === uuid('mine'));
     const stat = fs.statSync(mine.file);
-    expect(mine).toEqual({ id: 'mine', file: mine.file, label: 't', mtimeMs: stat.mtimeMs, size: stat.size });
+    expect(mine).toEqual({ id: uuid('mine'), file: mine.file, label: 't', mtimeMs: stat.mtimeMs, size: stat.size });
   });
 
   it('returns nothing without a projects folder or an open folder', async () => {
@@ -100,67 +109,141 @@ describe('listing', () => {
     mock.setWorkspaceFolders([workspace]);
     expect(await m.claude.list()).toEqual([]);
   });
+
+  it('ignores files that are not named <uuid>.jsonl, folders and links', async () => {
+    session('kept', { type: 'user' });
+    for (const name of ['.jsonl', '..jsonl', '--flag.jsonl', 'notes.jsonl', `${uuid('x')}.jsonl.bak`]) {
+      fs.writeFileSync(path.join(projectDir, name), jsonl({ type: 'user' }));
+    }
+    fs.mkdirSync(path.join(projectDir, `${uuid('folder')}.jsonl`));
+    link(path.join(home.root), path.join(projectDir, `${uuid('linked')}.jsonl`));
+    expect((await m.claude.list()).map((s: any) => s.id)).toEqual([uuid('kept')]);
+  });
+
+  it('keeps the original case of an upper-case session id', async () => {
+    const id = uuid('upper').toUpperCase();
+    const file = path.join(projectDir, `${id}.jsonl`);
+    fs.writeFileSync(file, jsonl({ type: 'user' }));
+    fs.mkdirSync(path.join(projectDir, id));
+    expect((await m.claude.list()).map((s: any) => s.id)).toEqual([id]);
+    await m.claude.remove({ id, file });
+    expect(fs.readdirSync(projectDir)).toEqual([]);
+  });
 });
 
 describe('changes', () => {
   it('renames by appending a custom-title record and keeps the modification time', async () => {
     const file = session('r', { type: 'user' });
     const before = fs.statSync(file);
-    await m.claude.rename({ id: 'r', file }, 'New name');
+    await m.claude.rename({ id: uuid('r'), file }, 'New name');
     const lines = fs.readFileSync(file, 'utf8').split('\n');
     expect(JSON.parse(lines[lines.length - 2])).toEqual({
       type: 'custom-title',
-      sessionId: 'r',
+      sessionId: uuid('r'),
       customTitle: 'New name',
     });
     expect(Math.abs(fs.statSync(file).mtimeMs - before.mtimeMs)).toBeLessThan(1);
   });
 
   it('adds a newline first when the file does not end with one', async () => {
-    const file = path.join(projectDir, 'nonl.jsonl');
+    const id = uuid('nonl');
+    const file = path.join(projectDir, `${id}.jsonl`);
     fs.writeFileSync(file, JSON.stringify({ type: 'user' }));
-    await m.claude.rename({ id: 'nonl', file }, 'x');
+    await m.claude.rename({ id, file }, 'x');
     expect(fs.readFileSync(file, 'utf8')).toBe(
-      `${JSON.stringify({ type: 'user' })}\n${JSON.stringify({ type: 'custom-title', sessionId: 'nonl', customTitle: 'x' })}\n`,
+      `${JSON.stringify({ type: 'user' })}\n${JSON.stringify({ type: 'custom-title', sessionId: id, customTitle: 'x' })}\n`,
     );
-    const empty = path.join(projectDir, 'empty.jsonl');
+    const emptyId = uuid('empty');
+    const empty = path.join(projectDir, `${emptyId}.jsonl`);
     fs.writeFileSync(empty, '');
-    await m.claude.rename({ id: 'empty', file: empty }, 'y');
+    await m.claude.rename({ id: emptyId, file: empty }, 'y');
     expect(fs.readFileSync(empty, 'utf8')).toBe(
-      `${JSON.stringify({ type: 'custom-title', sessionId: 'empty', customTitle: 'y' })}\n`,
+      `${JSON.stringify({ type: 'custom-title', sessionId: emptyId, customTitle: 'y' })}\n`,
     );
   });
 
   it('removes the session file and its sidecar folder', async () => {
     const file = session('gone', { type: 'user' });
-    fs.mkdirSync(path.join(projectDir, 'gone', 'tool-results'), { recursive: true });
-    await m.claude.remove({ id: 'gone', file });
-    expect(fs.existsSync(file)).toBe(false);
-    expect(fs.existsSync(path.join(projectDir, 'gone'))).toBe(false);
+    fs.mkdirSync(path.join(projectDir, uuid('gone'), 'tool-results'), { recursive: true });
+    const bare = session('bare', { type: 'user' });
+    await m.claude.remove({ id: uuid('gone'), file });
+    await m.claude.remove({ id: uuid('bare'), file: bare });
+    expect(fs.readdirSync(projectDir)).toEqual([]);
   });
 
   it('exports the file and the sidecar folder', () => {
     const file = session('ex', { type: 'user' });
-    fs.mkdirSync(path.join(projectDir, 'ex'), { recursive: true });
-    fs.writeFileSync(path.join(projectDir, 'ex', 'note.txt'), 'n');
+    fs.mkdirSync(path.join(projectDir, uuid('ex')), { recursive: true });
+    fs.writeFileSync(path.join(projectDir, uuid('ex'), 'note.txt'), 'n');
     const dest = fs.mkdtempSync(path.join(home.root, 'export-'));
-    m.claude.exportTo({ id: 'ex', file }, dest);
-    expect(fs.existsSync(path.join(dest, 'ex.jsonl'))).toBe(true);
-    expect(fs.readFileSync(path.join(dest, 'ex', 'note.txt'), 'utf8')).toBe('n');
+    m.claude.exportTo({ id: uuid('ex'), file }, dest);
+    expect(fs.existsSync(path.join(dest, `${uuid('ex')}.jsonl`))).toBe(true);
+    expect(fs.readFileSync(path.join(dest, uuid('ex'), 'note.txt'), 'utf8')).toBe('n');
     const bare = session('bare', { type: 'user' });
-    m.claude.exportTo({ id: 'bare', file: bare }, dest);
-    expect(fs.existsSync(path.join(dest, 'bare'))).toBe(false);
+    m.claude.exportTo({ id: uuid('bare'), file: bare }, dest);
+    expect(fs.existsSync(path.join(dest, uuid('bare')))).toBe(false);
+  });
+
+  it.each(['.jsonl', '..jsonl', '--flag.jsonl', 'notes.jsonl'])(
+    'refuses to rename, remove or export %s and touches nothing',
+    async (name) => {
+      const kept = session('kept', { type: 'user' });
+      const file = path.join(projectDir, name);
+      fs.writeFileSync(file, 'x');
+      const dest = fs.mkdtempSync(path.join(home.root, 'export-'));
+      await expect(m.claude.rename({ id: 'x', file }, 'n')).rejects.toThrow(`Not a session file: ${name}`);
+      await expect(m.claude.remove({ id: 'x', file })).rejects.toThrow(`Not a session file: ${name}`);
+      expect(() => m.claude.exportTo({ id: 'x', file }, dest)).toThrow(`Not a session file: ${name}`);
+      expect(fs.readFileSync(file, 'utf8')).toBe('x');
+      expect(fs.existsSync(kept)).toBe(true);
+      expect(fs.readdirSync(dest)).toEqual([]);
+    },
+  );
+
+  it('refuses a session file that is a link, or one in a linked project folder', async () => {
+    const id = uuid('fake');
+    const fake = path.join(projectDir, `${id}.jsonl`);
+    link(fs.mkdtempSync(path.join(home.root, 'outside-')), fake);
+    const dest = fs.mkdtempSync(path.join(home.root, 'export-'));
+    await expect(m.claude.rename({ id, file: fake }, 'n')).rejects.toThrow(`Not a session file: ${id}.jsonl`);
+    await expect(m.claude.remove({ id, file: fake })).rejects.toThrow(`Not a session file: ${id}.jsonl`);
+    expect(() => m.claude.exportTo({ id, file: fake }, dest)).toThrow(`Not a session file: ${id}.jsonl`);
+    const real = session('real', { type: 'user' });
+    link(fs.mkdtempSync(path.join(home.root, 'outside-')), path.join(dest, path.basename(real)));
+    expect(() => m.claude.exportTo({ id: uuid('real'), file: real }, dest)).toThrow('Not a session file');
+    const elsewhere = fs.mkdtempSync(path.join(home.root, 'elsewhere-'));
+    fs.writeFileSync(path.join(elsewhere, `${uuid('x')}.jsonl`), 'x');
+    fs.mkdirSync(path.join(elsewhere, uuid('x')));
+    const via = path.join(m.projectsDir, 'via-link');
+    link(elsewhere, via);
+    await expect(m.claude.remove({ id: uuid('x'), file: path.join(via, `${uuid('x')}.jsonl`) })).rejects.toThrow(
+      'Not a plain folder',
+    );
+    expect(fs.readdirSync(elsewhere).sort()).toEqual([uuid('x'), `${uuid('x')}.jsonl`].sort());
+  });
+
+  it('refuses a sidecar that is a link and touches nothing', async () => {
+    const outside = fs.mkdtempSync(path.join(home.root, 'outside-'));
+    fs.writeFileSync(path.join(outside, 'keep.txt'), 'k');
+    const file = session('linked', { type: 'user' });
+    link(outside, path.join(projectDir, uuid('linked')));
+    await expect(m.claude.remove({ id: uuid('linked'), file })).rejects.toThrow('Not a plain folder');
+    const dest = fs.mkdtempSync(path.join(home.root, 'export-'));
+    expect(() => m.claude.exportTo({ id: uuid('linked'), file }, dest)).toThrow('Not a plain folder');
+    expect(fs.existsSync(file)).toBe(true);
+    expect(fs.readFileSync(path.join(outside, 'keep.txt'), 'utf8')).toBe('k');
+    expect(fs.readdirSync(dest)).toEqual([]);
   });
 });
 
 describe('import', () => {
-  function exported(name: string, withSidecar: boolean): string {
+  function exported(name: string, withSidecar: boolean, id = uuid(name)): string {
     const dir = fs.mkdtempSync(path.join(home.root, 'in-'));
-    const file = path.join(dir, `${name}.jsonl`);
+    const file = path.join(dir, `${id}.jsonl`);
     fs.writeFileSync(file, jsonl({ type: 'user' }));
     if (withSidecar) {
-      fs.mkdirSync(path.join(dir, name));
-      fs.writeFileSync(path.join(dir, name, 'side.txt'), 's');
+      fs.mkdirSync(path.join(dir, id));
+      fs.writeFileSync(path.join(dir, id, 'side.txt'), 's');
     }
     return file;
   }
@@ -176,9 +259,35 @@ describe('import', () => {
   it('copies files and sidecars into the open folder and creates the project folder', async () => {
     fs.rmSync(projectDir, { recursive: true, force: true });
     expect(await m.claude.importFiles([exported('i1', true), exported('i2', false)])).toBe(2);
-    expect(fs.existsSync(path.join(projectDir, 'i1.jsonl'))).toBe(true);
-    expect(fs.readFileSync(path.join(projectDir, 'i1', 'side.txt'), 'utf8')).toBe('s');
-    expect(fs.existsSync(path.join(projectDir, 'i2.jsonl'))).toBe(true);
+    expect(fs.existsSync(path.join(projectDir, `${uuid('i1')}.jsonl`))).toBe(true);
+    expect(fs.readFileSync(path.join(projectDir, uuid('i1'), 'side.txt'), 'utf8')).toBe('s');
+    expect(fs.existsSync(path.join(projectDir, `${uuid('i2')}.jsonl`))).toBe(true);
+    expect(mock.window.showWarningMessage).not.toHaveBeenCalled();
+  });
+
+  it('skips files not named <uuid>.jsonl and says how many', async () => {
+    const files = [exported('ok', true), exported('', false, '..'), exported('', false, '--flag')];
+    expect(await m.claude.importFiles(files)).toBe(1);
+    expect(mock.window.showWarningMessage).toHaveBeenCalledWith(
+      'Skipped 2 file(s) not named like a Claude Code session (<uuid>.jsonl).',
+    );
+    expect(fs.readdirSync(projectDir).sort()).toEqual([uuid('ok'), `${uuid('ok')}.jsonl`].sort());
+  });
+
+  it('checks the whole batch before creating or copying anything', async () => {
+    fs.rmSync(projectDir, { recursive: true, force: true });
+    const good = exported('good', true);
+    const file = exported('src', false);
+    link(fs.mkdtempSync(path.join(home.root, 'outside-')), path.join(path.dirname(file), uuid('src')));
+    await expect(m.claude.importFiles([good, file])).rejects.toThrow('Not a plain folder');
+    expect(fs.existsSync(projectDir)).toBe(false);
+    expect(await m.claude.importFiles([exported('', false, 'bad')])).toBe(0);
+    expect(fs.existsSync(projectDir)).toBe(false);
+  });
+
+  it('refuses to copy onto a linked destination file', async () => {
+    link(fs.mkdtempSync(path.join(home.root, 'outside-')), path.join(projectDir, `${uuid('onto')}.jsonl`));
+    await expect(m.claude.importFiles([exported('onto', false)])).rejects.toThrow('Not a session file');
   });
 
   it('asks before overwriting and skips when declined', async () => {
@@ -186,7 +295,7 @@ describe('import', () => {
     mock.window.showWarningMessage.mockResolvedValueOnce(undefined);
     expect(await m.claude.importFiles([exported('dup', false)])).toBe(0);
     expect(mock.window.showWarningMessage).toHaveBeenCalledWith(
-      'dup.jsonl already exists. Overwrite?',
+      `${uuid('dup')}.jsonl already exists. Overwrite?`,
       { modal: true },
       'Overwrite',
     );
@@ -201,28 +310,31 @@ describe('import', () => {
     expect(await m.claude.importFiles([exported('p', false)])).toBe(0);
     mock.window.showWorkspaceFolderPick.mockResolvedValueOnce(mock.workspace.workspaceFolders![1]);
     expect(await m.claude.importFiles([exported('p', false)])).toBe(1);
-    expect(fs.existsSync(path.join(m.projectsDir, m.encodeProject(second), 'p.jsonl'))).toBe(true);
+    expect(fs.existsSync(path.join(m.projectsDir, m.encodeProject(second), `${uuid('p')}.jsonl`))).toBe(true);
   });
 });
 
 describe('open and create', () => {
+  const id = uuid('open');
+
   it('uses the Claude Code editor when the extension is installed', async () => {
     mock.extensions.getExtension.mockReturnValue({});
-    await m.claude.open('abc');
-    expect(mock.commands.executeCommand).toHaveBeenCalledWith('claude-vscode.editor.open', 'abc');
+    await m.claude.open(id);
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('claude-vscode.editor.open', id);
     await m.claude.create();
     expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('claude-vscode.editor.open');
   });
 
   it('falls back to a terminal in the first folder', () => {
     mock.extensions.getExtension.mockReturnValue(undefined);
-    m.claude.open('abc');
+    m.claude.open(id);
     expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Claude Code', cwd: workspace });
     const terminal = mock.window.createTerminal.mock.results[0].value;
-    expect(terminal.sendText).toHaveBeenCalledWith('claude --resume abc');
+    expect(terminal.sendText).toHaveBeenCalledWith(`claude --resume ${id}`);
     expect(terminal.show).toHaveBeenCalled();
     m.claude.create();
     expect(mock.window.createTerminal.mock.results[1].value.sendText).toHaveBeenCalledWith('claude');
     expect(() => m.claude.open('a b')).toThrow('Unexpected session id: a b');
+    expect(() => m.claude.open('--flag')).toThrow('Unexpected session id: --flag');
   });
 });

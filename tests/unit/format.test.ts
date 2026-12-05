@@ -68,8 +68,13 @@ describe('formatting', () => {
     expect(m.windowLabel(2880)).toBe('2 day window');
   });
 
-  it('accepts only plain session ids', () => {
-    expect(m.safeId('a1-B2')).toBe('a1-B2');
+  it('accepts only session UUIDs', () => {
+    const id = '0198a3c2-5f1e-7b2a-9c4d-1e2f3a4b5c6d';
+    expect(m.safeId(id)).toBe(id);
+    expect(m.safeId(id.toUpperCase())).toBe(id.toUpperCase());
+    expect(() => m.safeId('a1-B2')).toThrow('Unexpected session id: a1-B2');
+    expect(() => m.safeId(`--${id}`)).toThrow();
+    expect(() => m.safeId(`${id} --flag`)).toThrow();
     expect(() => m.safeId('x; rm -rf /')).toThrow('Unexpected session id: x; rm -rf /');
     expect(() => m.safeId('')).toThrow();
   });

@@ -120,13 +120,13 @@ Only the sessions whose working folder is one of the open workspace folders, lik
 
 | Thing | Where |
 |---|---|
-| Session | `~/.claude/projects/<encoded>/<sessionId>.jsonl`, one JSON record per line. |
-| Session extras | Folder with the same name as the session, next to it (subagent transcripts, tool results). Deleted, exported and imported together with the `.jsonl`. |
+| Session | `~/.claude/projects/<encoded>/<sessionId>.jsonl`, one JSON record per line. Only regular files whose name is a UUID (the session id format Claude Code itself checks) followed by `.jsonl` are listed or touched; anything else in the folder is ignored. |
+| Session extras | Folder with the same name as the session, next to it (subagent transcripts, tool results). Deleted, exported and imported together with the `.jsonl`. If it is a symbolic link or junction instead of a plain folder, the action is refused before anything is changed. |
 | Title | Last `{"type":"custom-title","customTitle":…}` record, else last `ai-title` (`aiTitle`), else last `last-prompt` (`lastPrompt`), else the id. Read from the last 512 KB and first 256 KB of the file, cached by path and modified time. |
 | Last used | The file's modified time. |
 | Rename | Appends `{"type":"custom-title","sessionId":…,"customTitle":…}`, the same record Claude Code writes, then restores the file's modified time so the order does not change. |
 | Delete | Removes the `.jsonl` and its folder. |
-| Import | Copies the `.jsonl` (and a same-named folder next to it, if present) into the open repo's project folder. Asks before overwriting. |
+| Import | Copies the `.jsonl` (and a same-named folder next to it, if present) into the open repo's project folder. Asks before overwriting. Files not named `<uuid>.jsonl` are skipped, with a count. |
 | Open | `claude-vscode.editor.open` with the session id (the command Claude Code's own list uses). Without the Claude Code extension: a terminal running `claude --resume <id>`. |
 | New | `claude-vscode.editor.open` without an id. Without the extension: a terminal running `claude`. |
 | Usage | Two sources; the newer one wins. (1) Claude Code's own copy in `~/.claude.json` → `cachedUsageUtilization` (`fetchedAtMs`, `accountUuid`, `utilization.five_hour` / `seven_day`), no network. (2) `GET https://api.anthropic.com/api/oauth/usage` with the token `claudeAiOauth.accessToken` from `~/.claude/.credentials.json` and header `anthropic-beta: oauth-2025-04-20`. The API answers 429 when asked too often, so the request is shared by all VS Code windows through `<globalStorage>/claude-usage.json`: at most one request per 5 minutes, and after a 429 a wait that doubles from 5 up to 30 minutes (or `retry-after`). Uses `utilization` and `resets_at`; a window whose reset time has passed counts as 0 %. Other `seven_day_*` entries are listed as extra weekly limits. Plan from `claudeAiOauth.subscriptionType`, email from `oauthAccount.emailAddress` in `~/.claude.json`. An error is shown only when there are no numbers at all. |
@@ -245,4 +245,4 @@ The internal ID (`milad.claude-session-manager`) and the command prefix (`claude
 | 0.21.0 | Terminal fallback for opening and creating sessions when the tool's VS Code extension is missing. |
 | 0.22.0 | Fix for the Claude usage warning in new windows (HTTP 429 from too many requests): read Claude Code's own cached usage, share one request across windows, back off after 429; click on a failed bar retries. |
 | 0.23.0 | Usage errors are hidden whenever there are numbers to show. |
-| Unreleased | Ported to TypeScript with no change in behaviour: `src/` modules, esbuild bundle, Jest tests that first recorded 0.23.0's behaviour, ESLint and Prettier, CI on three platforms with a coverage gate. |
+| Unreleased | Only `<uuid>.jsonl` Claude session files are listed, renamed, deleted, exported or imported, and a linked session folder is refused, so a stray file can no longer make delete remove a repository's whole session folder. The terminal fallback of Open accepts only a UUID session id. Ported to TypeScript with no change in behaviour: `src/` modules, esbuild bundle, Jest tests that first recorded 0.23.0's behaviour, ESLint and Prettier, CI on three platforms with a coverage gate. |

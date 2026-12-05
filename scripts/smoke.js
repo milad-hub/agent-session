@@ -1,9 +1,16 @@
+const fs = require('fs');
 const Module = require('module');
 const os = require('os');
 const path = require('path');
 
 const bundle = path.resolve(__dirname, '..', 'out', 'extension.js');
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-session-smoke-'));
 process.env.PATH = '';
+process.env.CLAUDE_CONFIG_DIR = path.join(home, 'claude');
+process.env.CODEX_HOME = path.join(home, 'codex');
+global.fetch = async () => {
+  throw new Error('network is disabled in the smoke check');
+};
 const noop = () => {};
 const disposable = () => ({ dispose: noop });
 let provider;
@@ -58,7 +65,7 @@ function fail(message) {
 const extension = require(bundle);
 const context = {
   globalState: { get: (_key, fallback) => fallback, update: async () => {} },
-  globalStorageUri: { fsPath: path.join(os.tmpdir(), 'agent-session-smoke') },
+  globalStorageUri: { fsPath: path.join(home, 'storage') },
   subscriptions: [],
 };
 extension.activate(context);
@@ -80,5 +87,6 @@ if (!html.includes('data-tab="claude"')) fail('the initial tab is missing');
 
 context.subscriptions.forEach((s) => s.dispose());
 extension.deactivate();
+fs.rmSync(home, { recursive: true, force: true });
 console.log('Smoke check passed: the bundle activates and renders the panel.');
 process.exit(0);

@@ -1,4 +1,12 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
+
+function insideTestHome(file: string, root: string | undefined): void {
+  const rel = root && path.relative(path.resolve(root), path.resolve(file));
+  if (rel && (rel.startsWith('..') || path.isAbsolute(rel))) {
+    throw new Error(`${file} is outside the test home ${root}; refusing to touch real sessions`);
+  }
+}
 
 export function load(): any {
   let loaded: any;
@@ -6,6 +14,10 @@ export function load(): any {
     jest.doMock('vscode', () => vscode);
     const src = (file: string) => jest.requireActual(`../../src/${file}`);
     const paths = src('util/paths');
+    [paths.claudeDir, paths.claudeAccountFile, paths.projectsDir].forEach((p: string) =>
+      insideTestHome(p, process.env.CLAUDE_CONFIG_DIR),
+    );
+    insideTestHome(paths.codexSessionsDir, process.env.CODEX_HOME);
     const files = src('util/files');
     const time = src('util/time');
     const ui = src('util/ui');

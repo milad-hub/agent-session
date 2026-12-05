@@ -2,7 +2,7 @@
 
 ## Getting set up
 
-Node 22.13 or newer (the pinned `@vscode/vsce`, `ovsx` and ESLint need it), VS Code 1.90 or newer, and the `code` command on PATH.
+Node 22 (22.13 or newer) or Node 24 and newer (the pinned `@vscode/vsce`, `ovsx` and ESLint need it), VS Code 1.90 or newer, and the `code` command on PATH.
 
 ```bash
 git clone https://github.com/milad-hub/agent-session.git

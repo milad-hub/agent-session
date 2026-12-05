@@ -54,6 +54,7 @@ describe('delete', () => {
     expect(mock.window.showWarningMessage.mock.calls[0][0]).toBe(
       'Delete 2 sessions (1 locked skipped)? This cannot be undone.',
     );
+    expect(removed().sort()).toEqual(['month', 'week']);
   });
 
   it('refuses when only locked sessions are chosen, and does nothing for none', async () => {

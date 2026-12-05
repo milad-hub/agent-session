@@ -40,9 +40,8 @@ jobs:
           npx --yes @vscode/vsce@4.1.1 package --out artifacts
           npx --yes @vscode/vsce@4.1.1 ls > artifacts/files.txt
           cat artifacts/files.txt
-          for f in out/extension.js package.json icon.svg media/bar.woff README.md LICENSE; do
-            grep -qx "$f" artifacts/files.txt || { echo "missing from the package: $f"; exit 1; }
-          done
+          printf '%s\n' LICENSE README.md SECURITY.md icon.svg media/bar.woff out/extension.js package.json > artifacts/expected.txt
+          LC_ALL=C sort artifacts/files.txt | diff artifacts/expected.txt - || { echo "the package does not match the allowlist"; exit 1; }
       - name: Smoke
         run: node scripts/smoke.js
 

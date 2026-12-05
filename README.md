@@ -14,7 +14,7 @@ TypeScript in `src/`, bundled by esbuild into one `out/extension.js`. No runtime
 
 ## Quick start
 
-Requirements: Node.js 22.13 or later, VS Code 1.90 or later, the `code` command on PATH.
+Requirements: Node.js 22 (22.13 or later) or 24 and later, VS Code 1.90 or later, the `code` command on PATH.
 
 ```powershell
 npm install        # development tools only; the extension has no runtime dependencies
@@ -103,7 +103,7 @@ LICENSE                   MIT
 | `statusBar/usage.ts` | The two status bar items and their tooltips. |
 | `extension.ts` | File watchers, commands, registration. |
 
-Adding another tool means writing one more source object that implements `SessionSource` and adding it to `sources`, `installedKinds` and `STATUS`.
+Adding another tool means writing one more source object that implements `SessionSource`, adding its name to the `Kind` type in `sources/types.ts`, and adding it to `sources`, `installedKinds` and `STATUS`.
 
 ---
 

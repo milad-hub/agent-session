@@ -10,7 +10,10 @@ const home = tempHome();
 const m = load();
 const NOW = Date.parse('2026-06-15T12:00:00Z');
 
-const initialTab = (html: string) => (/let tab = "([a-z]+)";/.exec(html) ?? /data-tab="([a-z]+)"/.exec(html))?.[1];
+function initialTab(html: string) {
+  const key = /let tab = document\.body\.dataset\.(\w+);/.exec(html)?.[1];
+  return key && new RegExp(`<body data-${key}="([a-z]+)"`).exec(html)?.[1];
+}
 const nonces = (html: string) =>
   [...html.matchAll(/nonce-([A-Za-z0-9+/=]+)'|nonce="([A-Za-z0-9+/=]+)"/g)].map((x) => x[1] ?? x[2]);
 

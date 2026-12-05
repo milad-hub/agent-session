@@ -1,0 +1,31 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import { readChunk } from '../../util/files';
+
+const titleCache = new Map<string, string>();
+
+export function lastRecord(lines: string[], type: string): any {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!lines[i].includes(`"type":"${type}"`)) continue;
+    try {
+      return JSON.parse(lines[i]);
+    } catch {}
+  }
+  return undefined;
+}
+
+export function claudeTitle(file: string, stat: fs.Stats): string {
+  const key = `${file}|${stat.mtimeMs}`;
+  if (titleCache.has(key)) return titleCache.get(key)!;
+  const tailSize = Math.min(stat.size, 512 * 1024);
+  const lines = readChunk(file, stat.size - tailSize, tailSize).split('\n');
+  const headLines = stat.size > tailSize ? readChunk(file, 0, 256 * 1024).split('\n') : [];
+  const all = headLines.concat(lines);
+  const title =
+    lastRecord(all, 'custom-title')?.customTitle ||
+    lastRecord(all, 'ai-title')?.aiTitle ||
+    lastRecord(all, 'last-prompt')?.lastPrompt ||
+    path.basename(file, '.jsonl');
+  titleCache.set(key, title);
+  return title;
+}

@@ -1,0 +1,73 @@
+import * as path from 'path';
+import * as vscode from 'vscode';
+
+function insideTestHome(file: string, root: string | undefined): void {
+  const rel = root && path.relative(path.resolve(root), path.resolve(file));
+  if (rel && (rel.startsWith('..') || path.isAbsolute(rel))) {
+    throw new Error(`${file} is outside the test home ${root}; refusing to touch real sessions`);
+  }
+}
+
+export function load(): any {
+  let loaded: any;
+  jest.isolateModules(() => {
+    jest.doMock('vscode', () => vscode);
+    const src = (file: string) => jest.requireActual(`../../src/${file}`);
+    const paths = src('util/paths');
+    [paths.claudeDir, paths.claudeAccountFile, paths.projectsDir].forEach((p: string) =>
+      insideTestHome(p, process.env.CLAUDE_CONFIG_DIR),
+    );
+    insideTestHome(paths.codexSessionsDir, process.env.CODEX_HOME);
+    const files = src('util/files');
+    const time = src('util/time');
+    const ui = src('util/ui');
+    const titles = src('sources/claude/titles');
+    const usage = src('sources/claude/usage');
+    const client = src('sources/codex/client');
+    const executable = src('sources/codex/executable');
+    const commands = src('view/commands');
+    const statusBar = src('statusBar/usage');
+    const extension = src('extension');
+    loaded = {
+      claudeDir: paths.claudeDir,
+      claudeAccountFile: paths.claudeAccountFile,
+      projectsDir: paths.projectsDir,
+      codexSessionsDir: paths.codexSessionsDir,
+      encodeProject: paths.encodeProject,
+      normalizePath: paths.normalizePath,
+      readChunk: files.readChunk,
+      lastRecord: titles.lastRecord,
+      claudeTitle: titles.claudeTitle,
+      relativeTime: time.relativeTime,
+      formatDate: time.formatDate,
+      clock: time.clock,
+      windowLabel: src('sources/limits').windowLabel,
+      safeId: ui.safeId,
+      fetchClaudeUsage: usage.fetchClaudeUsage,
+      setSharedUsageFile: usage.setSharedUsageFile,
+      claude: src('sources/claude').claude,
+      codex: src('sources/codex').codex,
+      codexClient: client.codexClient,
+      CodexClient: client.CodexClient,
+      codexDayDir: src('sources/codex').codexDayDir,
+      onPath: executable.onPath,
+      bundledCodex: executable.bundledCodex,
+      installedKinds: src('sources').installedKinds,
+      SessionsView: src('view/sessionsView').SessionsView,
+      removeSessions: commands.removeSessions,
+      deleteSessions: commands.deleteSessions,
+      deleteAllUnlocked: commands.deleteAllUnlocked,
+      deleteOlderThan: commands.deleteOlderThan,
+      renameSession: commands.renameSession,
+      exportSessions: commands.exportSessions,
+      importSessions: commands.importSessions,
+      html: src('webview/html').html,
+      meter: statusBar.meter,
+      usageTooltip: statusBar.usageTooltip,
+      usageStatusBar: statusBar.usageStatusBar,
+      activate: extension.activate,
+      deactivate: extension.deactivate,
+    };
+  });
+  return loaded;
+}

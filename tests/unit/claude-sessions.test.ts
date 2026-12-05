@@ -1,0 +1,228 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import * as vscode from 'vscode';
+import { jsonl, tempHome } from '../fixtures/env';
+import { load } from '../fixtures/impl';
+
+const mock = vscode as unknown as typeof import('../fixtures/mocks/vscode');
+const home = tempHome();
+const m = load();
+const workspace = path.join(home.root, 'Work Repo');
+const projectDir = path.join(m.projectsDir, m.encodeProject(workspace));
+
+function session(id: string, ...records: unknown[]): string {
+  const file = path.join(projectDir, `${id}.jsonl`);
+  fs.writeFileSync(file, jsonl(...records));
+  return file;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  fs.rmSync(m.projectsDir, { recursive: true, force: true });
+  fs.mkdirSync(projectDir, { recursive: true });
+  mock.setWorkspaceFolders([workspace]);
+});
+
+describe('titles', () => {
+  it('prefers custom-title, then ai-title, then last-prompt, then the file name', async () => {
+    session('a', { type: 'user' }, { type: 'last-prompt', lastPrompt: 'prompt' }, { type: 'ai-title', aiTitle: 'ai' });
+    session('b', { type: 'ai-title', aiTitle: 'ai' }, { type: 'custom-title', customTitle: 'mine' });
+    session('c', { type: 'last-prompt', lastPrompt: 'only prompt' });
+    session('d', { type: 'user' });
+    const byId = Object.fromEntries((await m.claude.list()).map((s: any) => [s.id, s.label]));
+    expect(byId).toEqual({ a: 'ai', b: 'mine', c: 'only prompt', d: 'd' });
+  });
+
+  it('takes the last valid record of a type and skips broken lines', () => {
+    const lines = [
+      JSON.stringify({ type: 'custom-title', customTitle: 'first' }),
+      JSON.stringify({ type: 'custom-title', customTitle: 'second' }),
+      '{"type":"custom-title", broken',
+    ];
+    expect(m.lastRecord(lines, 'custom-title').customTitle).toBe('second');
+    expect(m.lastRecord(lines, 'ai-title')).toBeUndefined();
+  });
+
+  it('reads the head and the last 512 KB of a large file', async () => {
+    const filler = { type: 'user', text: 'x'.repeat(1000) };
+    const middle = Array.from({ length: 900 }, () => filler);
+    session('big', { type: 'ai-title', aiTitle: 'from head' }, ...middle, { type: 'user' });
+    expect((await m.claude.list())[0].label).toBe('from head');
+    session('big2', { type: 'ai-title', aiTitle: 'old' }, ...middle, {
+      type: 'custom-title',
+      customTitle: 'from tail',
+    });
+    const big2 = (await m.claude.list()).find((s: any) => s.id === 'big2');
+    expect(big2.label).toBe('from tail');
+  });
+
+  it('caches a title by file and modification time', () => {
+    const file = session('cached', { type: 'ai-title', aiTitle: 'one' });
+    fs.utimesSync(file, 1_700_000_000, 1_700_000_000);
+    expect(m.claudeTitle(file, fs.statSync(file))).toBe('one');
+    fs.writeFileSync(file, jsonl({ type: 'ai-title', aiTitle: 'two' }));
+    fs.utimesSync(file, 1_700_000_000, 1_700_000_000);
+    expect(m.claudeTitle(file, fs.statSync(file))).toBe('one');
+    fs.utimesSync(file, 1_700_000_001, 1_700_000_001);
+    expect(m.claudeTitle(file, fs.statSync(file))).toBe('two');
+  });
+
+  it('reads a byte range', () => {
+    const file = path.join(home.root, 'chunk.txt');
+    fs.writeFileSync(file, 'abcdef');
+    expect(m.readChunk(file, 2, 3)).toBe('cde');
+    expect(m.readChunk(file, 4, 10)).toBe('ef');
+  });
+});
+
+describe('listing', () => {
+  it('lists only the open folders, matching the encoded name case-insensitively', async () => {
+    session('mine', { type: 'ai-title', aiTitle: 't' });
+    fs.writeFileSync(path.join(projectDir, 'notes.txt'), 'x');
+    const other = path.join(m.projectsDir, 'other-repo');
+    fs.mkdirSync(other, { recursive: true });
+    fs.writeFileSync(path.join(other, 'theirs.jsonl'), jsonl({ type: 'user' }));
+    const upper = path.join(m.projectsDir, m.encodeProject(path.join(home.root, 'Second')).toUpperCase());
+    fs.mkdirSync(upper, { recursive: true });
+    fs.writeFileSync(path.join(upper, 'second.jsonl'), jsonl({ type: 'user' }));
+    mock.setWorkspaceFolders([workspace, path.join(home.root, 'second')]);
+    const list = await m.claude.list();
+    expect(list.map((s: any) => s.id).sort()).toEqual(['mine', 'second']);
+    const mine = list.find((s: any) => s.id === 'mine');
+    const stat = fs.statSync(mine.file);
+    expect(mine).toEqual({ id: 'mine', file: mine.file, label: 't', mtimeMs: stat.mtimeMs, size: stat.size });
+  });
+
+  it('returns nothing without a projects folder or an open folder', async () => {
+    mock.setWorkspaceFolders([]);
+    expect(await m.claude.list()).toEqual([]);
+    fs.rmSync(m.projectsDir, { recursive: true, force: true });
+    mock.setWorkspaceFolders([workspace]);
+    expect(await m.claude.list()).toEqual([]);
+  });
+});
+
+describe('changes', () => {
+  it('renames by appending a custom-title record and keeps the modification time', async () => {
+    const file = session('r', { type: 'user' });
+    const before = fs.statSync(file);
+    await m.claude.rename({ id: 'r', file }, 'New name');
+    const lines = fs.readFileSync(file, 'utf8').split('\n');
+    expect(JSON.parse(lines[lines.length - 2])).toEqual({
+      type: 'custom-title',
+      sessionId: 'r',
+      customTitle: 'New name',
+    });
+    expect(Math.abs(fs.statSync(file).mtimeMs - before.mtimeMs)).toBeLessThan(1);
+  });
+
+  it('adds a newline first when the file does not end with one', async () => {
+    const file = path.join(projectDir, 'nonl.jsonl');
+    fs.writeFileSync(file, JSON.stringify({ type: 'user' }));
+    await m.claude.rename({ id: 'nonl', file }, 'x');
+    expect(fs.readFileSync(file, 'utf8')).toBe(
+      `${JSON.stringify({ type: 'user' })}\n${JSON.stringify({ type: 'custom-title', sessionId: 'nonl', customTitle: 'x' })}\n`,
+    );
+    const empty = path.join(projectDir, 'empty.jsonl');
+    fs.writeFileSync(empty, '');
+    await m.claude.rename({ id: 'empty', file: empty }, 'y');
+    expect(fs.readFileSync(empty, 'utf8')).toBe(
+      `${JSON.stringify({ type: 'custom-title', sessionId: 'empty', customTitle: 'y' })}\n`,
+    );
+  });
+
+  it('removes the session file and its sidecar folder', async () => {
+    const file = session('gone', { type: 'user' });
+    fs.mkdirSync(path.join(projectDir, 'gone', 'tool-results'), { recursive: true });
+    await m.claude.remove({ id: 'gone', file });
+    expect(fs.existsSync(file)).toBe(false);
+    expect(fs.existsSync(path.join(projectDir, 'gone'))).toBe(false);
+  });
+
+  it('exports the file and the sidecar folder', () => {
+    const file = session('ex', { type: 'user' });
+    fs.mkdirSync(path.join(projectDir, 'ex'), { recursive: true });
+    fs.writeFileSync(path.join(projectDir, 'ex', 'note.txt'), 'n');
+    const dest = fs.mkdtempSync(path.join(home.root, 'export-'));
+    m.claude.exportTo({ id: 'ex', file }, dest);
+    expect(fs.existsSync(path.join(dest, 'ex.jsonl'))).toBe(true);
+    expect(fs.readFileSync(path.join(dest, 'ex', 'note.txt'), 'utf8')).toBe('n');
+    const bare = session('bare', { type: 'user' });
+    m.claude.exportTo({ id: 'bare', file: bare }, dest);
+    expect(fs.existsSync(path.join(dest, 'bare'))).toBe(false);
+  });
+});
+
+describe('import', () => {
+  function exported(name: string, withSidecar: boolean): string {
+    const dir = fs.mkdtempSync(path.join(home.root, 'in-'));
+    const file = path.join(dir, `${name}.jsonl`);
+    fs.writeFileSync(file, jsonl({ type: 'user' }));
+    if (withSidecar) {
+      fs.mkdirSync(path.join(dir, name));
+      fs.writeFileSync(path.join(dir, name, 'side.txt'), 's');
+    }
+    return file;
+  }
+
+  it('needs an open folder', async () => {
+    mock.setWorkspaceFolders([]);
+    expect(await m.claude.importFiles([exported('i', false)])).toBe(0);
+    expect(mock.window.showErrorMessage).toHaveBeenCalledWith(
+      'Open a folder first: sessions are imported into the current repo.',
+    );
+  });
+
+  it('copies files and sidecars into the open folder and creates the project folder', async () => {
+    fs.rmSync(projectDir, { recursive: true, force: true });
+    expect(await m.claude.importFiles([exported('i1', true), exported('i2', false)])).toBe(2);
+    expect(fs.existsSync(path.join(projectDir, 'i1.jsonl'))).toBe(true);
+    expect(fs.readFileSync(path.join(projectDir, 'i1', 'side.txt'), 'utf8')).toBe('s');
+    expect(fs.existsSync(path.join(projectDir, 'i2.jsonl'))).toBe(true);
+  });
+
+  it('asks before overwriting and skips when declined', async () => {
+    session('dup', { type: 'ai-title', aiTitle: 'keep' });
+    mock.window.showWarningMessage.mockResolvedValueOnce(undefined);
+    expect(await m.claude.importFiles([exported('dup', false)])).toBe(0);
+    expect(mock.window.showWarningMessage).toHaveBeenCalledWith(
+      'dup.jsonl already exists. Overwrite?',
+      { modal: true },
+      'Overwrite',
+    );
+    mock.window.showWarningMessage.mockResolvedValueOnce('Overwrite');
+    expect(await m.claude.importFiles([exported('dup', false)])).toBe(1);
+  });
+
+  it('asks which folder when several are open', async () => {
+    const second = path.join(home.root, 'Other');
+    mock.setWorkspaceFolders([workspace, second]);
+    mock.window.showWorkspaceFolderPick.mockResolvedValueOnce(undefined);
+    expect(await m.claude.importFiles([exported('p', false)])).toBe(0);
+    mock.window.showWorkspaceFolderPick.mockResolvedValueOnce(mock.workspace.workspaceFolders![1]);
+    expect(await m.claude.importFiles([exported('p', false)])).toBe(1);
+    expect(fs.existsSync(path.join(m.projectsDir, m.encodeProject(second), 'p.jsonl'))).toBe(true);
+  });
+});
+
+describe('open and create', () => {
+  it('uses the Claude Code editor when the extension is installed', async () => {
+    mock.extensions.getExtension.mockReturnValue({});
+    await m.claude.open('abc');
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('claude-vscode.editor.open', 'abc');
+    await m.claude.create();
+    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('claude-vscode.editor.open');
+  });
+
+  it('falls back to a terminal in the first folder', () => {
+    mock.extensions.getExtension.mockReturnValue(undefined);
+    m.claude.open('abc');
+    expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Claude Code', cwd: workspace });
+    const terminal = mock.window.createTerminal.mock.results[0].value;
+    expect(terminal.sendText).toHaveBeenCalledWith('claude --resume abc');
+    expect(terminal.show).toHaveBeenCalled();
+    m.claude.create();
+    expect(mock.window.createTerminal.mock.results[1].value.sendText).toHaveBeenCalledWith('claude');
+    expect(() => m.claude.open('a b')).toThrow('Unexpected session id: a b');
+  });
+});

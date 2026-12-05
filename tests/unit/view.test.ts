@@ -1,0 +1,280 @@
+import * as vscode from 'vscode';
+import { tempHome } from '../fixtures/env';
+import { load } from '../fixtures/impl';
+import { context, fakeView, flush, installTools, session } from '../fixtures/view';
+
+const mock = vscode as unknown as typeof import('../fixtures/mocks/vscode');
+const home = tempHome();
+const m = load();
+const NOW = Date.parse('2026-06-15T12:00:00Z');
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.useFakeTimers({ now: NOW, doNotFake: ['setImmediate'] });
+  installTools(home.root, { claude: true, codex: true });
+  m.claude.list = jest.fn(async () => []);
+  m.codex.list = jest.fn(async () => []);
+  m.claude.usage = jest.fn(async () => ({ limits: [] }));
+  m.codex.usage = jest.fn(async () => ({ limits: [] }));
+});
+
+afterEach(() => jest.useRealTimers());
+
+describe('construction', () => {
+  it('restores the saved tab when that tool is installed', () => {
+    expect(new m.SessionsView(context(home.root, { tab: 'codex' })).tab).toBe('codex');
+    expect(new m.SessionsView(context(home.root)).tab).toBe('claude');
+    installTools(home.root, { codex: true });
+    const codexOnly = new m.SessionsView(context(home.root, { tab: 'claude' }));
+    expect(codexOnly.kinds).toEqual(['codex']);
+    expect(codexOnly.tab).toBe('codex');
+    installTools(home.root, {});
+    expect(new m.SessionsView(context(home.root)).tab).toBeUndefined();
+  });
+});
+
+describe('items and selection', () => {
+  it('puts pinned sessions first, then the most recent, and marks locks', async () => {
+    m.claude.list = jest.fn(async () => [session('a', 1), session('b', 3), session('c', 2), session('d', 0)]);
+    const view = new m.SessionsView(context(home.root, { pinned: ['d', 'a'], locked: ['b'] }));
+    const items = await view.items();
+    expect(items.map((s: any) => [s.id, s.pinned, s.locked, s.kind])).toEqual([
+      ['a', true, false, 'claude'],
+      ['d', true, false, 'claude'],
+      ['b', false, true, 'claude'],
+      ['c', false, false, 'claude'],
+    ]);
+    expect(view.cache.claude).toBe(items);
+    expect(await view.items('other')).toEqual([]);
+  });
+
+  it('resolves a clicked row to the whole selection only when the row is part of it', async () => {
+    m.claude.list = jest.fn(async () => [session('a', 1), session('b', 2), session('c', 3)]);
+    const view = new m.SessionsView(context(home.root));
+    view.selection = new Set(['a', 'b']);
+    const ids = async (arg?: unknown) => (await view.resolve(arg)).map((s: any) => s.id).sort();
+    expect(await ids({ sessionId: 'a' })).toEqual(['a', 'b']);
+    expect(await ids({ sessionId: 'c' })).toEqual(['c']);
+    expect(await ids(undefined)).toEqual(['a', 'b']);
+    expect(m.claude.list).toHaveBeenCalledTimes(1);
+  });
+
+  it('stores flags and refreshes', async () => {
+    const ctx = context(home.root, { pinned: ['x'] });
+    const view = new m.SessionsView(ctx);
+    view.refresh = jest.fn();
+    await view.setFlag('pinned', ['a', 'b'], true);
+    expect(ctx.globalState.data.pinned).toEqual(['x', 'a', 'b']);
+    await view.setFlag('pinned', ['x', 'b'], false);
+    expect(ctx.globalState.data.pinned).toEqual(['a']);
+    expect(view.refresh).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('refresh', () => {
+  it('posts loading, then the rows with time and tooltip', async () => {
+    m.claude.list = jest.fn(async () => [
+      session('a', NOW - 2 * 3600 * 1000),
+      session('b', NOW - 30 * 1000, { size: undefined }),
+    ]);
+    const view = new m.SessionsView(context(home.root, { pinned: ['a'] }));
+    const web = fakeView();
+    view.view = web;
+    await view.refresh();
+    expect(web.webview.postMessage).toHaveBeenNthCalledWith(1, { type: 'loading', kind: 'claude' });
+    expect(web.webview.postMessage).toHaveBeenCalledWith({
+      type: 'data',
+      kind: 'claude',
+      error: undefined,
+      sessions: [
+        {
+          id: 'a',
+          title: 'Title a',
+          pinned: true,
+          locked: false,
+          time: '2h · 15 Jun, 10:00',
+          tooltip: `Title a\nLast used: ${new Date(NOW - 2 * 3600 * 1000).toLocaleString()}\n2 KB\na`,
+        },
+        {
+          id: 'b',
+          title: 'Title b',
+          pinned: false,
+          locked: false,
+          time: 'now · 15 Jun, 11:59',
+          tooltip: `Title b\nLast used: ${new Date(NOW - 30 * 1000).toLocaleString()}\nb`,
+        },
+      ],
+    });
+  });
+
+  it('reports a listing error', async () => {
+    m.claude.list = jest.fn(async () => {
+      throw new Error('broken');
+    });
+    const view = new m.SessionsView(context(home.root));
+    view.view = fakeView();
+    await view.refresh();
+    expect(view.view.webview.postMessage).toHaveBeenLastCalledWith({
+      type: 'data',
+      kind: 'claude',
+      sessions: [],
+      error: 'broken',
+    });
+  });
+
+  it('drops a result that arrives after a newer refresh started', async () => {
+    let release: (v: unknown) => void = () => {};
+    m.claude.list = jest
+      .fn()
+      .mockImplementationOnce(() => new Promise((resolve) => (release = resolve)))
+      .mockImplementation(async () => [session('new', NOW)]);
+    const view = new m.SessionsView(context(home.root));
+    view.view = fakeView();
+    const first = view.refresh();
+    await view.refresh();
+    release([session('old', NOW)]);
+    await first;
+    const data = view.view.webview.postMessage.mock.calls.filter(([msg]: any[]) => msg.type === 'data');
+    expect(data).toHaveLength(1);
+    expect(data[0][0].sessions[0].id).toBe('new');
+  });
+
+  it('does nothing without a view or a tab', async () => {
+    const view = new m.SessionsView(context(home.root));
+    await view.refresh();
+    expect(m.claude.list).not.toHaveBeenCalled();
+  });
+});
+
+describe('tabs', () => {
+  it('switches tab, clears the selection, saves and refreshes', async () => {
+    const ctx = context(home.root);
+    const view = new m.SessionsView(ctx);
+    view.view = fakeView();
+    view.refresh = jest.fn();
+    view.selection = new Set(['a']);
+    await view.setTab('codex');
+    expect(view.tab).toBe('codex');
+    expect(view.selection.size).toBe(0);
+    expect(view.view.webview.postMessage).toHaveBeenCalledWith({ type: 'setTab', kind: 'codex' });
+    expect(ctx.globalState.data.tab).toBe('codex');
+    expect(view.refresh).toHaveBeenCalledTimes(1);
+    await view.setTab('codex');
+    await view.setTab('nope');
+    expect(view.refresh).toHaveBeenCalledTimes(1);
+    expect(view.source).toBe(m.codex);
+  });
+});
+
+describe('refreshUsage', () => {
+  it('asks at most once a minute unless forced', async () => {
+    const view = new m.SessionsView(context(home.root));
+    await view.refreshUsage('claude');
+    await view.refreshUsage('claude');
+    expect(m.claude.usage).toHaveBeenCalledTimes(1);
+    jest.setSystemTime(NOW + 60 * 1000);
+    await view.refreshUsage('claude');
+    await view.refreshUsage('claude', true);
+    expect(m.claude.usage).toHaveBeenCalledTimes(3);
+    expect(m.claude.usage).toHaveBeenLastCalledWith(true);
+  });
+
+  it('keeps the previous limits when the new answer has none, and clears the error when it has some', async () => {
+    const view = new m.SessionsView(context(home.root));
+    const web = fakeView();
+    view.view = web;
+    view.onUsage = jest.fn();
+    const good = { limits: [{ label: 'Session (5hr)', percent: 5 }], at: 1, error: 'stale' };
+    m.claude.usage = jest.fn(async () => good);
+    await view.refreshUsage('claude', true);
+    expect(view.usage.claude).toEqual({ ...good, error: undefined });
+    m.claude.usage = jest.fn(async () => {
+      throw new Error('offline');
+    });
+    await view.refreshUsage('claude', true);
+    expect(view.usage.claude).toEqual({ ...good, error: undefined });
+    expect(web.webview.postMessage).toHaveBeenLastCalledWith({
+      type: 'usage',
+      kind: 'claude',
+      usage: view.usage.claude,
+    });
+    expect(view.onUsage).toHaveBeenLastCalledWith('claude');
+  });
+
+  it('stores an error with a timestamp when nothing is known', async () => {
+    const view = new m.SessionsView(context(home.root));
+    m.claude.usage = jest.fn(async () => ({ error: 'Sign in' }));
+    await view.refreshUsage('claude');
+    expect(view.usage.claude).toEqual({ error: 'Sign in', at: NOW });
+  });
+
+  it('restarts the Codex app-server on a forced refresh', async () => {
+    const view = new m.SessionsView(context(home.root));
+    const dispose = jest.spyOn(m.codexClient, 'dispose');
+    await view.refreshUsage('codex', true);
+    expect(dispose).toHaveBeenCalled();
+    await view.refreshUsage('claude', true);
+    expect(dispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('webview messages', () => {
+  it('routes every message type', async () => {
+    const ctx = context(home.root);
+    const view = new m.SessionsView(ctx);
+    const web = fakeView();
+    view.refresh = jest.fn();
+    view.usage.claude = { limits: [] };
+    view.resolveWebviewView(web);
+    expect(web.webview.options).toEqual({ enableScripts: true });
+    expect(web.webview.html).toContain('<!DOCTYPE html>');
+    web.send({ type: 'ready' });
+    expect(web.webview.postMessage).toHaveBeenCalledWith({ type: 'usage', kind: 'claude', usage: { limits: [] } });
+    expect(view.refresh).toHaveBeenCalledTimes(1);
+    web.send({ type: 'select', ids: ['a', 'b'] });
+    expect([...view.selection]).toEqual(['a', 'b']);
+    web.send({ type: 'cmd', cmd: 'pin', id: 'a' });
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('claudeSessionManager.pin', { sessionId: 'a' });
+    mock.extensions.getExtension.mockReturnValue({});
+    web.send({ type: 'open', id: 'a' });
+    await flush();
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('claude-vscode.editor.open', 'a');
+    web.send({ type: 'new' });
+    await flush();
+    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('claude-vscode.editor.open');
+    web.send({ type: 'tab', kind: 'codex' });
+    await flush();
+    expect(view.tab).toBe('codex');
+  });
+
+  it('reports a failed new session', async () => {
+    const view = new m.SessionsView(context(home.root));
+    const web = fakeView();
+    view.resolveWebviewView(web);
+    mock.extensions.getExtension.mockReturnValue({});
+    mock.commands.executeCommand.mockRejectedValueOnce(new Error('no editor'));
+    web.send({ type: 'new' });
+    await flush();
+    expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Sessions: no editor');
+  });
+
+  it('refreshes every minute and on becoming visible, until disposed', () => {
+    const view = new m.SessionsView(context(home.root));
+    const web = fakeView();
+    view.resolveWebviewView(web);
+    view.refresh = jest.fn();
+    jest.advanceTimersByTime(60 * 1000);
+    expect(view.refresh).toHaveBeenCalledTimes(1);
+    web.visible = false;
+    jest.advanceTimersByTime(60 * 1000);
+    web.changeVisibility();
+    expect(view.refresh).toHaveBeenCalledTimes(1);
+    web.visible = true;
+    web.changeVisibility();
+    expect(view.refresh).toHaveBeenCalledTimes(2);
+    web.dispose();
+    expect(view.view).toBeUndefined();
+    jest.advanceTimersByTime(5 * 60 * 1000);
+    expect(view.refresh).toHaveBeenCalledTimes(2);
+  });
+});

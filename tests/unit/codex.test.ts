@@ -1,0 +1,294 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import * as vscode from 'vscode';
+import { tempHome } from '../fixtures/env';
+import { load } from '../fixtures/impl';
+
+const mock = vscode as unknown as typeof import('../fixtures/mocks/vscode');
+const home = tempHome();
+const childProcess: typeof import('child_process') = jest.requireActual('child_process');
+const realSpawn = childProcess.spawn;
+const spawnSpy = jest.spyOn(childProcess, 'spawn').mockImplementation(((command: string, ...rest: unknown[]) => {
+  const args = Array.isArray(rest[0]) ? (rest.shift() as string[]) : [];
+  const options = { ...(rest[0] as object), env: { ...process.env } };
+  return realSpawn(command, args, options);
+}) as typeof childProcess.spawn);
+const m = load();
+const workspace = path.join(home.root, 'Repo');
+const originalPath = process.env.PATH ?? process.env.Path;
+
+function setPath(value: string | undefined): void {
+  for (const key of Object.keys(process.env)) if (key.toUpperCase() === 'PATH') delete process.env[key];
+  if (value !== undefined) process.env.PATH = value;
+}
+const win = process.platform === 'win32';
+
+function shimDir(): string {
+  const dir = fs.mkdtempSync(path.join(home.root, 'bin-'));
+  const script = path.join(__dirname, '..', 'fixtures', 'fake-codex.js');
+  if (win) {
+    fs.writeFileSync(path.join(dir, 'codex.cmd'), `@"${process.execPath}" "${script}" %*\r\n`);
+  } else {
+    fs.writeFileSync(path.join(dir, 'codex'), `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, {
+      mode: 0o755,
+    });
+  }
+  return dir;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mock.setWorkspaceFolders([workspace]);
+  setPath(originalPath);
+});
+
+afterAll(() => {
+  setPath(originalPath);
+  m.codexClient.dispose();
+});
+
+describe('codex source', () => {
+  const realCall = m.codexClient.call;
+  afterEach(() => {
+    m.codexClient.call = realCall;
+  });
+
+  it('pages through thread/list and keeps threads of the open folders', async () => {
+    const file = path.join(home.root, 'rollout.jsonl');
+    fs.writeFileSync(file, 'abcd');
+    const pages: Record<string, unknown> = {
+      first: {
+        data: [
+          { id: 't1', cwd: workspace.toUpperCase(), name: 'Named', path: file, updatedAt: 100 },
+          { id: 't2', cwd: path.join(home.root, 'elsewhere'), preview: 'other' },
+        ],
+        nextCursor: 'c2',
+      },
+      c2: {
+        data: [
+          { id: 't3', cwd: workspace, preview: 'Preview', recencyAt: 50 },
+          { id: 't4', cwd: workspace, createdAt: 7, path: path.join(home.root, 'missing.jsonl') },
+          { id: 't5' },
+        ],
+        nextCursor: null,
+      },
+    };
+    m.codexClient.call = jest.fn(
+      async (_method: string, params: { cursor: string | null }) => pages[params.cursor ?? 'first'],
+    );
+    expect(await m.codex.list()).toEqual([
+      { id: 't1', file, label: 'Named', mtimeMs: 100000, size: 4 },
+      { id: 't3', file: undefined, label: 'Preview', mtimeMs: 50000, size: undefined },
+      { id: 't4', file: path.join(home.root, 'missing.jsonl'), label: 't4', mtimeMs: 7000, size: undefined },
+    ]);
+    expect(m.codexClient.call).toHaveBeenNthCalledWith(1, 'thread/list', { limit: 200, cursor: null });
+    expect(m.codexClient.call).toHaveBeenNthCalledWith(2, 'thread/list', { limit: 200, cursor: 'c2' });
+  });
+
+  it('maps rate limits, credits and the account', async () => {
+    m.codexClient.call = jest.fn(async (method: string) =>
+      method === 'account/read'
+        ? { account: { email: 'me@example.com', planType: 'plus' } }
+        : {
+            rateLimits: {
+              primary: { windowDurationMins: 300, usedPercent: 33.4, resetsAt: 1_800_000_000 },
+              secondary: { windowDurationMins: 10080, usedPercent: 80, resetsAt: null },
+              credits: { hasCredits: true, unlimited: false, balance: '12.50' },
+              rateLimitReachedType: 'primary',
+              planType: 'pro',
+            },
+            rateLimitResetCredits: { availableCount: 2 },
+          },
+    );
+    expect(await m.codex.usage()).toEqual({
+      email: 'me@example.com',
+      plan: 'pro',
+      extra: ['Free limit resets available: 2', 'Credits: 12.50', 'Limit reached: primary'],
+      limits: [
+        { label: 'Session (5hr)', percent: 33, resetsAt: 1_800_000_000_000 },
+        { label: 'Weekly (7 day)', percent: 80, resetsAt: null },
+      ],
+    });
+    expect(m.codexClient.call).toHaveBeenCalledWith('account/rateLimits/read');
+    expect(m.codexClient.call).toHaveBeenCalledWith('account/read', {});
+  });
+
+  it('falls back to the account plan and tolerates missing limits', async () => {
+    m.codexClient.call = jest.fn(async (method: string) =>
+      method === 'account/read'
+        ? { account: { planType: 'plus' } }
+        : { rateLimits: { credits: { hasCredits: true, unlimited: true } } },
+    );
+    expect(await m.codex.usage()).toEqual({
+      email: undefined,
+      plan: 'plus',
+      extra: ['Credits: unlimited'],
+      limits: [],
+    });
+    m.codexClient.call = jest.fn(async (method: string) => (method === 'account/read' ? {} : {}));
+    expect(await m.codex.usage()).toEqual({ email: undefined, plan: undefined, extra: [], limits: [] });
+  });
+
+  it('renames and deletes through the app-server', async () => {
+    m.codexClient.call = jest.fn(async () => 'done');
+    await m.codex.rename({ id: 't1' }, 'New');
+    await m.codex.remove({ id: 't1' });
+    expect(m.codexClient.call).toHaveBeenCalledWith('thread/name/set', { threadId: 't1', name: 'New' });
+    expect(m.codexClient.call).toHaveBeenCalledWith('thread/delete', { threadId: 't1' });
+  });
+
+  it('exports the rollout file, and fails without one', () => {
+    const file = path.join(home.root, 'rollout-2026-01-02T03-04-05-x.jsonl');
+    fs.writeFileSync(file, 'r');
+    const dest = fs.mkdtempSync(path.join(home.root, 'out-'));
+    m.codex.exportTo({ file, label: 'L' }, dest);
+    expect(fs.readFileSync(path.join(dest, path.basename(file)), 'utf8')).toBe('r');
+    expect(() => m.codex.exportTo({ file: undefined, label: 'L' }, dest)).toThrow('No rollout file for "L"');
+    expect(() => m.codex.exportTo({ file: path.join(dest, 'nope'), label: 'M' }, dest)).toThrow(
+      'No rollout file for "M"',
+    );
+  });
+
+  it('imports into the day folder from the file name, or today', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 4, 6, 12) });
+    const dir = fs.mkdtempSync(path.join(home.root, 'import-'));
+    const dated = path.join(dir, 'rollout-2025-11-09T08-00-00-abc.jsonl');
+    const undated = path.join(dir, 'thread.jsonl');
+    fs.writeFileSync(dated, 'a');
+    fs.writeFileSync(undated, 'b');
+    expect(m.codexDayDir(dated)).toBe(path.join(m.codexSessionsDir, '2025', '11', '09'));
+    expect(m.codexDayDir(undated)).toBe(path.join(m.codexSessionsDir, '2026', '05', '06'));
+    expect(await m.codex.importFiles([dated, undated])).toBe(2);
+    expect(fs.existsSync(path.join(m.codexSessionsDir, '2025', '11', '09', path.basename(dated)))).toBe(true);
+    mock.window.showWarningMessage.mockResolvedValueOnce(undefined);
+    expect(await m.codex.importFiles([dated])).toBe(0);
+    jest.useRealTimers();
+  });
+
+  it('opens in the Codex editor when the extension is installed, else in a terminal', async () => {
+    mock.extensions.getExtension.mockReturnValue({ extensionPath: home.root });
+    await m.codex.open('t-1');
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith(
+      'vscode.openWith',
+      expect.objectContaining({ scheme: 'openai-codex', authority: 'route', path: '/local/t-1' }),
+      'chatgpt.conversationEditor',
+    );
+    await m.codex.create();
+    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('chatgpt.newCodexPanel');
+    mock.extensions.getExtension.mockReturnValue(undefined);
+    m.codex.open('t-1');
+    expect(mock.window.createTerminal.mock.results[0].value.sendText).toHaveBeenCalledWith('codex resume t-1');
+    m.codex.create();
+    expect(mock.window.createTerminal.mock.results[1].value.sendText).toHaveBeenCalledWith('codex');
+  });
+});
+
+describe('executables', () => {
+  it('finds a command on PATH with the platform extensions', () => {
+    const dir = shimDir();
+    setPath(dir);
+    expect(m.onPath('codex')).toBe(true);
+    expect(m.onPath('claude')).toBe(false);
+    setPath(undefined);
+    expect(m.onPath('codex')).toBe(false);
+  });
+
+  it('finds the executable bundled with the Codex extension', () => {
+    const ext = fs.mkdtempSync(path.join(home.root, 'ext-'));
+    mock.extensions.getExtension.mockReturnValue(undefined);
+    expect(m.bundledCodex()).toBeUndefined();
+    mock.extensions.getExtension.mockReturnValue({ extensionPath: ext });
+    expect(m.bundledCodex()).toBeUndefined();
+    fs.mkdirSync(path.join(ext, 'bin', 'empty'), { recursive: true });
+    fs.mkdirSync(path.join(ext, 'bin', 'platform'), { recursive: true });
+    const exe = path.join(ext, 'bin', 'platform', win ? 'codex.exe' : 'codex');
+    fs.writeFileSync(exe, '');
+    expect(m.bundledCodex()).toBe(exe);
+  });
+
+  it('lists installed tools in Claude, Codex order', () => {
+    setPath('');
+    mock.extensions.getExtension.mockReturnValue(undefined);
+    expect(m.installedKinds()).toEqual([]);
+    mock.extensions.getExtension.mockImplementation((id: string) => (id === 'anthropic.claude-code' ? {} : undefined));
+    expect(m.installedKinds()).toEqual(['claude']);
+    setPath(shimDir());
+    expect(m.installedKinds()).toEqual(['claude', 'codex']);
+    mock.extensions.getExtension.mockReturnValue(undefined);
+    expect(m.installedKinds()).toEqual(['codex']);
+  });
+});
+
+describe('CodexClient', () => {
+  let log: string;
+
+  beforeEach(() => {
+    log = path.join(fs.mkdtempSync(path.join(home.root, 'log-')), 'calls.log');
+    process.env.FAKE_CODEX_LOG = log;
+    setPath([shimDir(), path.dirname(process.execPath), originalPath].join(path.delimiter));
+    mock.extensions.getExtension.mockReturnValue(undefined);
+  });
+
+  const calls = () => fs.readFileSync(log, 'utf8').trim().split('\n');
+
+  it('starts one app-server, initializes once for concurrent calls, then answers', async () => {
+    const client = new m.CodexClient();
+    try {
+      const [a, b] = await Promise.all([client.call('echo', { n: 1 }), client.call('echo', { n: 2 })]);
+      expect(a).toEqual({ n: 1 });
+      expect(b).toEqual({ n: 2 });
+      expect(calls()).toEqual(['start app-server', 'initialize', 'initialized', 'echo', 'echo']);
+      expect(spawnSpy).toHaveBeenLastCalledWith('codex app-server', {
+        stdio: ['pipe', 'pipe', 'ignore'],
+        windowsHide: true,
+        shell: true,
+      });
+    } finally {
+      client.dispose();
+    }
+  });
+
+  it('rejects errors, ignores noise and unknown ids', async () => {
+    const client = new m.CodexClient();
+    try {
+      await expect(client.call('fail')).rejects.toThrow('nope');
+      await expect(client.call('failRaw')).rejects.toThrow('{"code":7}');
+      expect(await client.call('noise')).toBe('after noise');
+    } finally {
+      client.dispose();
+    }
+  });
+
+  it('fails pending calls when the process exits, and restarts on the next call', async () => {
+    const client = new m.CodexClient();
+    try {
+      await expect(client.call('exit')).rejects.toThrow(
+        'Codex app-server exited. Is the Codex CLI installed and on PATH?',
+      );
+      expect(client.proc).toBeUndefined();
+      expect(await client.call('echo', 'again')).toBe('again');
+      expect(calls().filter((c) => c.startsWith('start'))).toHaveLength(2);
+    } finally {
+      client.dispose();
+    }
+  });
+
+  it('times out a request after 30 seconds', async () => {
+    jest.useFakeTimers();
+    const client = new m.CodexClient();
+    client.proc = { stdin: { write: jest.fn() } };
+    client.pending = new Map();
+    client.nextId = 0;
+    const pending = client.send('slow', {});
+    expect(client.proc.stdin.write).toHaveBeenCalledWith(JSON.stringify({ id: 1, method: 'slow', params: {} }) + '\n');
+    jest.advanceTimersByTime(30000);
+    await expect(pending).rejects.toThrow('Codex slow timed out');
+    expect(client.pending.size).toBe(0);
+    jest.useRealTimers();
+  });
+
+  it('disposes safely when never started', () => {
+    const client = new m.CodexClient();
+    expect(() => client.dispose()).not.toThrow();
+  });
+});

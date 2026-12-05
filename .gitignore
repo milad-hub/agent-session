@@ -3,6 +3,8 @@ tools/.deps/
 package-lock.json
 *.vsix
 artifacts/
+out/
+coverage/
 
 # OS
 .DS_Store

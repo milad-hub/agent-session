@@ -17,13 +17,38 @@
   "engines": {
     "vscode": "^1.90.0"
   },
-  "main": "./extension.js",
+  "main": "./out/extension.js",
   "scripts": {
+    "vscode:prepublish": "node scripts/bundle.js",
+    "bundle": "node scripts/bundle.js --dev",
+    "test": "jest --config config/jest.config.js",
+    "coverage": "jest --coverage --config config/jest.config.js",
+    "typecheck": "tsc -p ./ --noEmit",
+    "lint": "eslint --config config/eslint.config.js src tests",
     "package": "node tools/build.js",
     "deploy": "node tools/build.js --install",
     "font": "node tools/make-bar-font.js",
     "release": "node scripts/publish.js",
     "publish-extension": "node scripts/publish-extension.js"
+  },
+  "prettier": {
+    "singleQuote": true,
+    "printWidth": 120
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/jest": "30.0.0",
+    "@types/node": "20.19.43",
+    "@types/vscode": "1.90.0",
+    "esbuild": "0.28.2",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "eslint-plugin-prettier": "5.5.7",
+    "jest": "30.5.2",
+    "prettier": "3.10.2",
+    "ts-jest": "29.4.15",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
   },
   "activationEvents": [
     "onStartupFinished"

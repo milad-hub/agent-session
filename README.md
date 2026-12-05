@@ -8,23 +8,29 @@ A VS Code extension that manages the chat sessions of **Claude Code** and **Code
 - Shows account and usage (5-hour and weekly limits, reset countdowns) in the panel and as two rounded bars in the status bar.
 - Hides a tool that is not installed.
 
-Plain JavaScript, no build step, no runtime dependencies. All logic is in `extension.js`.
+TypeScript in `src/`, bundled by esbuild into one `out/extension.js`. No runtime dependencies.
 
 ---
 
 ## Quick start
 
-Requirements: Node.js 22 or later, VS Code 1.90 or later, the `code` command on PATH.
+Requirements: Node.js 22 (22.13 or later) or 24 and later, VS Code 1.90 or later, the `code` command on PATH.
 
 ```powershell
+npm install        # development tools only; the extension has no runtime dependencies
 npm run deploy     # package agent-sessions-<version>.vsix and install it into VS Code
-npm run package    # only build the .vsix
+npm run package    # only build the .vsix (vsce runs the bundle first)
+npm run bundle     # development bundle with source maps into out/
+npm test           # Jest
+npm run coverage   # Jest with the coverage gate
+npm run typecheck  # tsc --noEmit
+npm run lint       # ESLint and Prettier
 npm run font       # rebuild media/bar.woff and the icon list in package.json
 ```
 
 After installing, run **Developer: Reload Window** in VS Code.
 
-To debug, open this folder in VS Code and press **F5** (`.vscode/launch.json`, "Run Extension"). That starts an Extension Development Host window with the code from this folder. Uninstall or disable the installed copy while debugging; both register the same IDs.
+To debug, open this folder in VS Code and press **F5** (`.vscode/launch.json`, "Run Extension"). It runs `npm run bundle` first, then starts an Extension Development Host window with the code from this folder. Uninstall or disable the installed copy while debugging; both register the same IDs.
 
 Release steps: raise `version` in `package.json`, merge to `main` and pull, then `npm run release`. It refuses a dirty tree or a HEAD that is not `origin/main`, claims the `v<version>` tag, runs the checks, packages and pushes the tag. The tag starts `.github/workflows/release.yml`, which publishes the VSIX to the VS Code Marketplace and Open VSX with trusted publishing (no stored token). `npm run publish-extension` with `VSCE_PAT` and `OVSX_PAT` set publishes from this machine instead.
 
@@ -55,7 +61,13 @@ Locked sessions are never deleted, by any action. Bulk deletes include the sessi
 ## Project layout
 
 ```
-extension.js              all extension code, including the webview HTML/CSS/JS
+src/                      extension source (TypeScript), see the code map below
+src/webview/assets/       the panel's HTML template, stylesheet and script, inlined into the bundle at build time
+tests/unit/               Jest tests; they first recorded how 0.23.0 behaved and now guard the port
+tests/fixtures/           vscode API mock, test helpers, a fake codex app-server
+config/                   Jest and ESLint configuration
+scripts/bundle.js         esbuild: src/extension.ts -> out/extension.js
+scripts/smoke.js          loads the built bundle with a stub VS Code API and renders the panel
 package.json              manifest: views, commands, menus, icon contributions, npm scripts
 icon.svg                  Activity Bar icon
 media/bar.woff            icon font with 51 rounded bar glyphs (generated)
@@ -65,7 +77,7 @@ scripts/release.js        shared release checks, tag claim and packaging
 scripts/publish.js        npm run release: local checks, then pushes the version tag
 scripts/publish-extension.js  publishes to the Marketplace and Open VSX (CI, or locally with tokens)
 .github/workflows/release.yml  runs on a v* tag and publishes with trusted publishing
-.github/workflows/ci.yml   syntax check and vsce package on Windows, macOS and Linux for every pull request
+.github/workflows/ci.yml   typecheck, lint, tests, package and smoke check on Windows, macOS and Linux; coverage gate; dependency review
 .github/                  issue forms, pull request template, CODEOWNERS, Dependabot for Actions
 CONTRIBUTING.md           setup, rules that are easy to break, releasing
 SECURITY.md               private vulnerability reporting and scope
@@ -75,22 +87,23 @@ CODE_OF_CONDUCT.md        Contributor Covenant
 LICENSE                   MIT
 ```
 
-### Code map (`extension.js`)
+### Code map (`src/`)
 
-| Area | What is there |
+| File | What is there |
 |---|---|
-| Paths | `claudeDir`, `claudeAccountFile`, `projectsDir`, `codexSessionsDir`. Respect `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. |
-| `claude` | Source object for Claude Code: `list`, `open`, `create`, `usage`, `rename`, `remove`, `exportTo`, `importFiles`. |
-| `CodexClient` | JSON-RPC client for `codex app-server` over stdio. |
-| `codex` | Source object for Codex, same shape as `claude`. |
-| `installedKinds` | Detects which tools exist. |
-| `SessionsView` | Webview view provider: state, selection, refresh, tab switching, usage cache. |
-| Action functions | `removeSessions`, `deleteSessions`, `deleteAllUnlocked`, `deleteOlderThan`, `renameSession`, `exportSessions`, `importSessions`. |
-| `html()` | The whole webview page. Talks to the extension with `postMessage`. |
-| `usageStatusBar` | The two status bar items. |
-| `activate` | File watchers, commands, registration. |
+| `util/paths.ts` | `claudeDir`, `claudeAccountFile`, `projectsDir`, `codexSessionsDir` (respect `CLAUDE_CONFIG_DIR` and `CODEX_HOME`), path encoding, open folders. |
+| `util/files.ts`, `util/time.ts`, `util/ui.ts` | Chunked reads, JSON reads, time formatting, overwrite prompt, id check, terminal fallback, error report. |
+| `sources/types.ts` | `Session`, `Item`, `Usage`, `Limit` and the `SessionSource` interface. |
+| `sources/claude/` | Source object for Claude Code (`list`, `open`, `create`, `usage`, `rename`, `remove`, `exportTo`, `importFiles`), title parsing, the shared usage request. |
+| `sources/codex/` | `CodexClient` (JSON-RPC over `codex app-server`), executable lookup, the source object for Codex. |
+| `sources/index.ts` | `sources` and `installedKinds`. |
+| `view/sessionsView.ts` | Webview view provider: state, selection, refresh, tab switching, usage cache. |
+| `view/commands.ts` | `openSessions`, `removeSessions`, `deleteSessions`, `deleteAllUnlocked`, `deleteOlderThan`, `renameSession`, `exportSessions`, `importSessions`. |
+| `webview/html.ts` | Fills `assets/main.html` with a fresh nonce, the stylesheet, the script, the tab buttons and the initial tab (`data-tab` on `<body>`). |
+| `statusBar/usage.ts` | The two status bar items and their tooltips. |
+| `extension.ts` | File watchers, commands, registration. |
 
-Adding another tool means writing one more source object with the same methods and adding it to `sources`, `installedKinds` and `STATUS`.
+Adding another tool means writing one more source object that implements `SessionSource`, adding its name to the `Kind` type in `sources/types.ts`, and adding it to `sources`, `installedKinds` and `STATUS`.
 
 ---
 
@@ -199,7 +212,8 @@ The internal ID (`milad.claude-session-manager`) and the command prefix (`claude
 ## Code conventions
 
 - No comments in code; names carry the meaning.
-- Plain CommonJS JavaScript, no TypeScript, no bundler, no runtime dependencies.
+- TypeScript (`strict`), one esbuild bundle, no runtime dependencies. Development tools are pinned to exact versions because `package-lock.json` is not committed.
+- Every change keeps `npm run typecheck`, `npm run lint` and `npm run coverage` green; the coverage thresholds only go up.
 - User-visible text in English.
 - Keep everything that touches a tool's internals inside its source object.
 
@@ -231,3 +245,4 @@ The internal ID (`milad.claude-session-manager`) and the command prefix (`claude
 | 0.21.0 | Terminal fallback for opening and creating sessions when the tool's VS Code extension is missing. |
 | 0.22.0 | Fix for the Claude usage warning in new windows (HTTP 429 from too many requests): read Claude Code's own cached usage, share one request across windows, back off after 429; click on a failed bar retries. |
 | 0.23.0 | Usage errors are hidden whenever there are numbers to show. |
+| Unreleased | Ported to TypeScript with no change in behaviour: `src/` modules, esbuild bundle, Jest tests that first recorded 0.23.0's behaviour, ESLint and Prettier, CI on three platforms with a coverage gate. |

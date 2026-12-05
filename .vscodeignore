@@ -1,7 +1,8 @@
 **
-!extension.js
+!out/extension.js
 !icon.svg
 !media/bar.woff
 !package.json
 !README.md
 !LICENSE
+!SECURITY.md

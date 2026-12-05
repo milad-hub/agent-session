@@ -1,0 +1,292 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import * as vscode from 'vscode';
+import { tempHome } from '../fixtures/env';
+import { load } from '../fixtures/impl';
+import { context, fakeView, flush, installTools, session } from '../fixtures/view';
+
+const mock = vscode as unknown as typeof import('../fixtures/mocks/vscode');
+const home = tempHome();
+const m = load();
+const NOW = Date.parse('2026-06-15T12:00:00Z');
+
+function initialTab(html: string) {
+  const key = /let tab = document\.body\.dataset\.(\w+);/.exec(html)?.[1];
+  return key && new RegExp(`<body data-${key}="([a-z]+)"`).exec(html)?.[1];
+}
+const nonces = (html: string) =>
+  [...html.matchAll(/nonce-([A-Za-z0-9+/=]+)'|nonce="([A-Za-z0-9+/=]+)"/g)].map((x) => x[1] ?? x[2]);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.useFakeTimers({ now: NOW, doNotFake: ['setImmediate'] });
+});
+
+afterEach(() => jest.useRealTimers());
+
+describe('webview html', () => {
+  it('shows a script-free page when no tool is installed', () => {
+    const html = m.html(undefined, []);
+    expect(html).toContain('Neither Claude Code nor Codex is installed.');
+    expect(html).not.toContain('<script');
+    expect(html).toContain("default-src 'none'; style-src 'nonce-");
+    expect(new Set(nonces(html)).size).toBe(1);
+  });
+
+  it('uses one fresh nonce per render for the CSP, style and script', () => {
+    const a = m.html('claude', ['claude', 'codex']);
+    const b = m.html('claude', ['claude', 'codex']);
+    expect(a).toMatch(/content="default-src 'none'; style-src 'nonce-[^']+'; script-src 'nonce-[^']+';"/);
+    expect(new Set(nonces(a)).size).toBe(1);
+    expect(nonces(a)).toHaveLength(4);
+    expect(nonces(a)[0]).not.toBe(nonces(b)[0]);
+  });
+
+  it('renders one tab button per tool, hidden with a single tool, and the saved tab', () => {
+    const both = m.html('codex', ['claude', 'codex']);
+    expect(both).toContain(
+      '<div class="tabs"><button data-kind="claude">Claude Code</button><button data-kind="codex">Codex</button></div>',
+    );
+    expect(initialTab(both)).toBe('codex');
+    const one = m.html('codex', ['codex']);
+    expect(one).toContain('<div class="tabs" hidden><button data-kind="codex">Codex</button></div>');
+    expect(initialTab(one)).toBe('codex');
+  });
+
+  it('keeps the panel structure', () => {
+    const html = m.html('claude', ['claude']);
+    for (const part of [
+      '<details id="usage"><summary>Account &amp; Usage</summary><div id="usage-body"></div></details>',
+      'New session</button>',
+      '<input id="search" type="text" placeholder="Search sessions" spellcheck="false">',
+      '<div id="list" tabindex="0"></div>',
+      "vscode.postMessage({ type: 'ready' });",
+      'title.textContent = s.title;',
+    ]) {
+      expect(html).toContain(part);
+    }
+  });
+});
+
+describe('status bar', () => {
+  const resetLabel = (ms: number) =>
+    new Date(ms).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+
+  it('builds the tooltip', () => {
+    const resetsAt = NOW + 3 * 3600 * 1000;
+    const md = m.usageTooltip('claude', {
+      plan: 'max',
+      limits: [
+        { label: 'Session (5hr)', percent: 42, resetsAt },
+        { label: 'Weekly (7 day)', percent: 3, resetsAt: null },
+      ],
+      extra: ['Weekly opus: 40%'],
+      email: 'me@example.com',
+      at: NOW - 2 * 60 * 1000,
+    });
+    expect(md.supportThemeIcons).toBe(true);
+    expect(md.value).toBe(
+      `**Claude Code** · max\n\nSession (5hr): **42%** used · resets in **03:00** (${resetLabel(resetsAt)})\n\n` +
+        'Weekly (7 day): **3%** used\n\nWeekly opus: 40%\n\nme@example.com\n\nUpdated 2m ago · click to open sessions',
+    );
+  });
+
+  it('asks to retry on an error or without limits', () => {
+    expect(m.usageTooltip('codex', { error: 'offline', at: NOW }).value).toBe(
+      '**Codex**\n\n$(warning) offline\n\nUpdated just now · **Click to retry**',
+    );
+    expect(m.usageTooltip('codex', {}).value).toBe('**Codex**\n\n**Click to retry**');
+  });
+
+  it('creates one item per tool, paints, retries and polls every minute', async () => {
+    const provider = {
+      kinds: ['claude', 'codex'],
+      usage: {} as Record<string, any>,
+      refreshUsage: jest.fn(async () => {}),
+    } as any;
+    const disposables = m.usageStatusBar(provider);
+    expect(mock.window.createStatusBarItem).toHaveBeenNthCalledWith(1, 'claudeSessionManager.usage.claude', 2, 102);
+    expect(mock.window.createStatusBarItem).toHaveBeenNthCalledWith(2, 'claudeSessionManager.usage.codex', 2, 101);
+    const [claudeItem, codexItem] = mock.window.createStatusBarItem.mock.results.map((r) => r.value);
+    expect(claudeItem).toMatchObject({
+      name: 'Claude Code usage',
+      color: '#FF8A3D',
+      command: { command: 'claudeSessionManager.showUsage', title: 'Show usage', arguments: ['claude'] },
+    });
+    expect(codexItem.color).toBe('#33B5FF');
+    expect(provider.refreshUsage.mock.calls).toEqual([['claude'], ['codex']]);
+
+    provider.onUsage('claude');
+    expect(claudeItem.hide).toHaveBeenCalled();
+    provider.usage.claude = {
+      limits: [
+        { label: 'Weekly (7 day)', percent: 10 },
+        { label: 'Session (5hr)', percent: 51 },
+      ],
+    };
+    provider.onUsage('claude');
+    expect(claudeItem.text).toBe('$(agent-bar-26) 51%');
+    expect(claudeItem.show).toHaveBeenCalled();
+    provider.usage.codex = { limits: [{ label: '2h window', percent: 7 }] };
+    provider.onUsage('codex');
+    expect(codexItem.text).toBe('$(agent-bar-4) 7%');
+    provider.usage.codex = { error: 'x' };
+    provider.onUsage('codex');
+    expect(codexItem.text).toBe('$(agent-bar-0) $(warning)');
+    provider.onUsage('other');
+
+    const retry = provider.retryUsage('claude');
+    expect(claudeItem.text).toBe('$(agent-bar-0) $(sync~spin)');
+    await retry;
+    expect(provider.refreshUsage).toHaveBeenLastCalledWith('claude', true);
+    await provider.retryUsage('other');
+
+    provider.refreshUsage.mockClear();
+    jest.advanceTimersByTime(60 * 1000);
+    expect(provider.refreshUsage.mock.calls).toEqual([['claude'], ['codex']]);
+    expect(disposables).toHaveLength(3);
+    disposables[2].dispose();
+    jest.advanceTimersByTime(5 * 60 * 1000);
+    expect(provider.refreshUsage).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('activate', () => {
+  function start(tools: { claude?: boolean; codex?: boolean }) {
+    installTools(home.root, tools);
+    m.claude.usage = jest.fn(async () => ({ limits: [{ label: 'Session (5hr)', percent: 1 }] }));
+    m.codex.usage = jest.fn(async () => ({ error: 'no codex' }));
+    m.claude.list = jest.fn(async () => [session('a', NOW), session('b', NOW - 1)]);
+    const ctx = context(home.root);
+    m.activate(ctx);
+    const provider = mock.window.registerWebviewViewProvider.mock.calls[0][1] as any;
+    const command = (id: string) => mock.commands.registerCommand.mock.calls.find(([name]) => name === id)![1];
+    return { ctx, provider, command };
+  }
+
+  it('registers the view, the commands and the watchers', () => {
+    const { ctx } = start({ claude: true, codex: true });
+    expect(mock.window.registerWebviewViewProvider.mock.calls[0][0]).toBe('claudeSessionManager.sessions');
+    expect(mock.commands.registerCommand.mock.calls.map(([id]) => id)).toEqual([
+      'claudeSessionManager.refresh',
+      'claudeSessionManager.showUsage',
+      'claudeSessionManager.open',
+      'claudeSessionManager.rename',
+      'claudeSessionManager.pin',
+      'claudeSessionManager.unpin',
+      'claudeSessionManager.lock',
+      'claudeSessionManager.unlock',
+      'claudeSessionManager.deleteAllUnlocked',
+      'claudeSessionManager.deleteOlderThan',
+      'claudeSessionManager.delete',
+      'claudeSessionManager.export',
+      'claudeSessionManager.import',
+    ]);
+    const patterns = mock.workspace.createFileSystemWatcher.mock.calls.map(([p]: any[]) => [p.base.fsPath, p.pattern]);
+    expect(patterns).toEqual([
+      [m.projectsDir, '*/*.jsonl'],
+      [m.codexSessionsDir, '**/*.jsonl'],
+    ]);
+    expect(ctx.subscriptions).toHaveLength(2 + 3 + 1 + 1 + 13);
+  });
+
+  it('shares the Claude usage file in global storage', async () => {
+    start({ claude: true });
+    const fetchMock = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({}),
+      headers: { get: () => null },
+    }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    await m.fetchClaudeUsage('tok', true);
+    expect(fs.existsSync(path.join(home.root, 'storage', 'claude-usage.json'))).toBe(true);
+  });
+
+  it('refreshes the list 1.5 s after the last file change', () => {
+    const { provider } = start({ claude: true });
+    provider.refresh = jest.fn();
+    const watcher = mock.workspace.createFileSystemWatcher.mock.results[0].value;
+    const later = watcher.onDidChange.mock.calls[0][0];
+    expect(watcher.onDidCreate.mock.calls[0][0]).toBe(later);
+    expect(watcher.onDidDelete.mock.calls[0][0]).toBe(later);
+    later();
+    jest.advanceTimersByTime(1000);
+    later();
+    jest.advanceTimersByTime(1499);
+    expect(provider.refresh).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(provider.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs the commands against the provider', async () => {
+    const { provider, command } = start({ claude: true, codex: true });
+    provider.refresh = jest.fn();
+    provider.usageAt = { claude: NOW };
+    command('claudeSessionManager.refresh')();
+    expect(provider.usageAt).toEqual({});
+    expect(provider.refresh).toHaveBeenCalled();
+
+    await command('claudeSessionManager.pin')({ sessionId: 'a' });
+    await command('claudeSessionManager.lock')({ sessionId: 'b' });
+    expect(provider.state.data).toMatchObject({ pinned: ['a'], locked: ['b'] });
+    await command('claudeSessionManager.unpin')({ sessionId: 'a' });
+    await command('claudeSessionManager.unlock')({ sessionId: 'b' });
+    expect(provider.state.data).toMatchObject({ pinned: [], locked: [] });
+
+    await command('claudeSessionManager.open')({ sessionId: 'b' });
+    await flush();
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('claude-vscode.editor.open', 'b');
+    mock.commands.executeCommand.mockClear();
+    await command('claudeSessionManager.open')({ sessionId: 'none' });
+    expect(mock.commands.executeCommand).not.toHaveBeenCalled();
+    mock.commands.executeCommand.mockRejectedValueOnce(new Error('editor gone'));
+    await command('claudeSessionManager.open')({ sessionId: 'a' });
+    await flush();
+    expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Sessions: editor gone');
+
+    await command('claudeSessionManager.rename')({ sessionId: 'a' });
+    expect(mock.window.showInputBox).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'New session name' }));
+    mock.window.showWarningMessage.mockResolvedValue(undefined);
+    await command('claudeSessionManager.delete')({ sessionId: 'a' });
+    expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(
+      'Delete "Title a"? This cannot be undone.',
+      { modal: true },
+      'Delete',
+    );
+    await command('claudeSessionManager.deleteAllUnlocked')();
+    expect(mock.window.showWarningMessage.mock.calls.at(-1)![0]).toMatch(/^Delete all 2 unlocked Claude Code sessions/);
+    await command('claudeSessionManager.deleteOlderThan')();
+    expect(mock.window.showQuickPick).toHaveBeenCalled();
+    await command('claudeSessionManager.export')({ sessionId: 'a' });
+    expect(mock.window.showOpenDialog).toHaveBeenLastCalledWith(expect.objectContaining({ openLabel: 'Export here' }));
+    await command('claudeSessionManager.import')();
+    expect(mock.window.showOpenDialog).toHaveBeenLastCalledWith(
+      expect.objectContaining({ openLabel: 'Import into Claude Code' }),
+    );
+  });
+
+  it('shows usage: retries without numbers, else focuses the tool tab', async () => {
+    const { provider, command } = start({ claude: true, codex: true });
+    provider.view = fakeView();
+    provider.refresh = jest.fn();
+    await flush();
+    const retry = jest.spyOn(provider, 'retryUsage');
+    await command('claudeSessionManager.showUsage')('other');
+    expect(retry).not.toHaveBeenCalled();
+    await command('claudeSessionManager.showUsage')('codex');
+    expect(retry).toHaveBeenCalledWith('codex');
+    await command('claudeSessionManager.showUsage')('claude');
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('claudeSessionManager.sessions.focus');
+    expect(provider.tab).toBe('claude');
+  });
+
+  it('disposes the Codex client on deactivate and with the subscriptions', () => {
+    const { ctx } = start({ claude: true });
+    const dispose = jest.spyOn(m.codexClient, 'dispose');
+    m.deactivate();
+    expect(dispose).toHaveBeenCalledTimes(1);
+    ctx.subscriptions.forEach((s) => s.dispose());
+    expect(dispose).toHaveBeenCalledTimes(2);
+  });
+});

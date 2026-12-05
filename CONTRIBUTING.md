@@ -2,7 +2,7 @@
 
 ## Getting set up
 
-Node 22 or newer (the pinned `@vscode/vsce` and `ovsx` need it), VS Code 1.90 or newer, and the `code` command on PATH.
+Node 22 (22.13 or newer) or Node 24 and newer (the pinned `@vscode/vsce`, `ovsx` and ESLint need it), VS Code 1.90 or newer, and the `code` command on PATH.
 
 ```bash
 git clone https://github.com/milad-hub/agent-session.git
@@ -10,15 +10,21 @@ cd agent-session
 npm install
 ```
 
-All extension code is in `extension.js`: plain CommonJS, no build step, no runtime dependencies. Open the folder in VS Code and press **F5** to start an Extension Development Host with the code from this folder. Disable the installed copy while debugging; both register the same IDs.
+The source is TypeScript in `src/`; esbuild bundles it into `out/extension.js`. The extension has no runtime dependencies. Open the folder in VS Code and press **F5**: it bundles, then starts an Extension Development Host with the code from this folder. Disable the installed copy while debugging; both register the same IDs.
 
 ## The commands that matter
 
 ```bash
-npm run package   # build the .vsix
-npm run deploy    # build the .vsix and install it into VS Code
-npm run font      # rebuild media/bar.woff and the icon list in package.json
+npm test            # Jest
+npm run coverage    # Jest with the coverage gate
+npm run typecheck   # tsc --noEmit
+npm run lint        # ESLint and Prettier
+npm run package     # build the .vsix
+npm run deploy      # build the .vsix and install it into VS Code
+npm run font        # rebuild media/bar.woff and the icon list in package.json
 ```
+
+Tests run against a mock of the VS Code API (`tests/fixtures/mocks/vscode.ts`) and, for the Codex client, a fake `codex app-server` (`tests/fixtures/fake-codex.js`). They never touch your real `~/.claude` or `~/.codex`.
 
 ## Rules that are easy to break
 
@@ -41,7 +47,7 @@ It refuses a dirty tree or a HEAD that is not `origin/main`, claims the `vX.Y.Z`
 
 ## What CI requires
 
-Every pull request runs on Ubuntu, macOS and Windows: a syntax check of every script and a full `vsce package`. All of it must be green before a branch can merge.
+Every pull request runs on Ubuntu, macOS and Windows: typecheck, lint, tests, a full `vsce package` and a smoke check of the built bundle. A separate job enforces the coverage thresholds in `config/jest.config.js`, and dependency review checks new dependencies. All of it must be green before a branch can merge. Coverage thresholds are a ratchet: raise them when coverage rises, never lower them.
 
 ## Pull requests
 

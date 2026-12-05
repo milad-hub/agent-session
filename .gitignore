@@ -1,0 +1,8 @@
+node_modules/
+tools/.deps/
+*.vsix
+artifacts/
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,223 @@
+# Agent Sessions
+
+A VS Code extension that manages the chat sessions of **Claude Code** and **Codex** for the repo that is open, and shows their usage limits.
+
+- Lists the sessions of the open repo, newest first, with the title on the left and the last-used time on the right.
+- Opens a session on click, starts a new one, renames, pins, locks, exports, imports and deletes.
+- Deletes in bulk: everything that is not locked, or everything not used for more than N days.
+- Shows account and usage (5-hour and weekly limits, reset countdowns) in the panel and as two rounded bars in the status bar.
+- Hides a tool that is not installed.
+
+Plain JavaScript, no build step, no runtime dependencies. All logic is in `extension.js`.
+
+---
+
+## Quick start
+
+Requirements: Node.js 18 or later, VS Code 1.90 or later, the `code` command on PATH.
+
+```powershell
+npm run deploy     # package agent-sessions-<version>.vsix and install it into VS Code
+npm run package    # only build the .vsix
+npm run font       # rebuild media/bar.woff and the icon list in package.json
+```
+
+After installing, run **Developer: Reload Window** in VS Code.
+
+To debug, open this folder in VS Code and press **F5** (`.vscode/launch.json`, "Run Extension"). That starts an Extension Development Host window with the code from this folder. Uninstall or disable the installed copy while debugging; both register the same IDs.
+
+Release steps: raise `version` in `package.json`, then `npm run deploy`.
+
+`npm run package` fetches `@vscode/vsce` with `npx` on first use. `npm run font` installs `svg2ttf` and `ttf2woff` into `tools/.deps/` on first use. Nothing else needs installing.
+
+---
+
+## Using it
+
+The panel is in the Activity Bar as **Agent Sessions**.
+
+| Part | What it does |
+|---|---|
+| Tabs | **Claude Code** and **Codex**. Hidden when only one tool is installed. The chosen tab is remembered. |
+| Account & Usage | Collapsible. Email, Session (5hr) and Weekly (7 day) bars with percent, "Resets at …" and a live countdown (`HH:mm:ss` for 5 hours; `1d 12h 32m`, then `HH:mm` under a day, for weekly). |
+| New session | Starts a new session of the selected tool. |
+| Search | Filters by session name as you type. |
+| Row | Click opens the session. Hover shows pin, lock, rename, export and delete buttons. Locked rows show a lock icon and have no delete button. |
+| Title bar icons | Import, Refresh, Delete Unlocked Sessions Older Than…, Delete All Unlocked Sessions. They act on the selected tab. |
+| Right-click menu | Open, Pin/Unpin, Lock/Unlock, Rename, Export, Delete. |
+| Keys | Ctrl/Shift + click selects several. Arrows move, Enter opens, Delete deletes, F2 renames. |
+| Status bar | One rounded bar per tool (orange Claude, blue Codex) with the 5-hour percent. Tooltip shows plan, all limits, reset times, credits, email. Click focuses the panel on that tool. When usage has an error, click retries at once instead (Codex also restarts its app-server) and shows a spinner meanwhile. |
+
+Locked sessions are never deleted, by any action. Bulk deletes include the session that is open right now unless it is locked.
+
+---
+
+## Project layout
+
+```
+extension.js              all extension code, including the webview HTML/CSS/JS
+package.json              manifest: views, commands, menus, icon contributions, npm scripts
+icon.svg                  Activity Bar icon
+media/bar.woff            icon font with 51 rounded bar glyphs (generated)
+tools/make-bar-font.js    generates media/bar.woff and contributes.icons in package.json
+tools/build.js            packages the .vsix, and installs it with --install
+.vscode/launch.json       F5 debug configuration
+.vscodeignore             keeps tools/, node_modules/ and .vsix out of the package
+```
+
+### Code map (`extension.js`)
+
+| Area | What is there |
+|---|---|
+| Paths | `claudeDir`, `claudeAccountFile`, `projectsDir`, `codexSessionsDir`. Respect `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. |
+| `claude` | Source object for Claude Code: `list`, `open`, `create`, `usage`, `rename`, `remove`, `exportTo`, `importFiles`. |
+| `CodexClient` | JSON-RPC client for `codex app-server` over stdio. |
+| `codex` | Source object for Codex, same shape as `claude`. |
+| `installedKinds` | Detects which tools exist. |
+| `SessionsView` | Webview view provider: state, selection, refresh, tab switching, usage cache. |
+| Action functions | `removeSessions`, `deleteSessions`, `deleteAllUnlocked`, `deleteOlderThan`, `renameSession`, `exportSessions`, `importSessions`. |
+| `html()` | The whole webview page. Talks to the extension with `postMessage`. |
+| `usageStatusBar` | The two status bar items. |
+| `activate` | File watchers, commands, registration. |
+
+Adding another tool means writing one more source object with the same methods and adding it to `sources`, `installedKinds` and `STATUS`.
+
+---
+
+## How it works
+
+### Which sessions are shown
+
+Only the sessions whose working folder is one of the open workspace folders, like Claude Code's own list.
+
+- **Claude Code**: the folder `~/.claude/projects/<encoded path>/`. The encoded path is the workspace path with every character that is not a letter or digit replaced by `-` (`c:\Users\Milad\Desktop\work` → `c--Users-Milad-Desktop-work`). Matched case-insensitively, because the drive letter case varies.
+- **Codex**: `thread/list` from the app-server, filtered by each thread's `cwd`. Paths are compared after removing the `\\?\` prefix, resolving and lowercasing.
+
+### Claude Code data
+
+| Thing | Where |
+|---|---|
+| Session | `~/.claude/projects/<encoded>/<sessionId>.jsonl`, one JSON record per line. |
+| Session extras | Folder with the same name as the session, next to it (subagent transcripts, tool results). Deleted, exported and imported together with the `.jsonl`. |
+| Title | Last `{"type":"custom-title","customTitle":…}` record, else last `ai-title` (`aiTitle`), else last `last-prompt` (`lastPrompt`), else the id. Read from the last 512 KB and first 256 KB of the file, cached by path and modified time. |
+| Last used | The file's modified time. |
+| Rename | Appends `{"type":"custom-title","sessionId":…,"customTitle":…}`, the same record Claude Code writes, then restores the file's modified time so the order does not change. |
+| Delete | Removes the `.jsonl` and its folder. |
+| Import | Copies the `.jsonl` (and a same-named folder next to it, if present) into the open repo's project folder. Asks before overwriting. |
+| Open | `claude-vscode.editor.open` with the session id (the command Claude Code's own list uses). Without the Claude Code extension: a terminal running `claude --resume <id>`. |
+| New | `claude-vscode.editor.open` without an id. Without the extension: a terminal running `claude`. |
+| Usage | Two sources; the newer one wins. (1) Claude Code's own copy in `~/.claude.json` → `cachedUsageUtilization` (`fetchedAtMs`, `accountUuid`, `utilization.five_hour` / `seven_day`), no network. (2) `GET https://api.anthropic.com/api/oauth/usage` with the token `claudeAiOauth.accessToken` from `~/.claude/.credentials.json` and header `anthropic-beta: oauth-2025-04-20`. The API answers 429 when asked too often, so the request is shared by all VS Code windows through `<globalStorage>/claude-usage.json`: at most one request per 5 minutes, and after a 429 a wait that doubles from 5 up to 30 minutes (or `retry-after`). Uses `utilization` and `resets_at`; a window whose reset time has passed counts as 0 %. Other `seven_day_*` entries are listed as extra weekly limits. Plan from `claudeAiOauth.subscriptionType`, email from `oauthAccount.emailAddress` in `~/.claude.json`. An error is shown only when there are no numbers at all. |
+
+### Codex data
+
+Everything except export and import goes through `codex app-server`, Codex's own local JSON-RPC server, so Codex's database stays consistent.
+
+| Thing | How |
+|---|---|
+| Server | `codex app-server` is started once and kept running; stdio, one JSON message per line. Handshake: request `initialize` with `{ clientInfo: { name, version } }`, then notification `initialized`. Every call times out after 30 s. If the process exits, it starts again on the next call. |
+| Executable | `codex` on PATH. If it is not on PATH, the copy bundled with the Codex VS Code extension (`openai.chatgpt`) at `<extension>/bin/<platform>/codex(.exe)`. |
+| List | `thread/list` `{ limit: 200, cursor }`, paged with `nextCursor`. Fields used: `id`, `name`, `preview`, `cwd`, `updatedAt` (seconds), `path` (rollout file). The default filters return the same threads Codex's own list shows. |
+| Rename | `thread/name/set` `{ threadId, name }`. |
+| Delete | `thread/delete` `{ threadId }`. Removes the rollout file and the database entry. |
+| Session file | `~/.codex/sessions/YYYY/MM/DD/rollout-<timestamp>-<id>.jsonl`. |
+| Export | Copies the rollout file. |
+| Import | Copies the rollout file into `~/.codex/sessions/YYYY/MM/DD/`, using the date in its name (today if there is none). Codex lists it on the next `thread/list`. The thread appears under the repo recorded inside the file, not necessarily the open one. |
+| Open | `vscode.openWith` on `openai-codex://route/local/<id>` with the editor `chatgpt.conversationEditor` (the Codex extension's own chat editor). Without the extension: a terminal running `codex resume <id>`. |
+| New | `chatgpt.newCodexPanel`. Without the extension: a terminal running `codex`. |
+| Usage | `account/rateLimits/read` (`rateLimits.primary` and `secondary` with `usedPercent`, `windowDurationMins`, `resetsAt` in seconds; `planType`, `credits`, `rateLimitReachedType`, `rateLimitResetCredits.availableCount`) and `account/read` (`account.email`, `account.planType`). |
+
+To get the full protocol schema of the installed Codex version:
+
+```powershell
+codex app-server generate-json-schema --out <folder>
+```
+
+### Install detection
+
+Checked once at startup, so a newly installed tool needs Reload Window.
+
+- Claude Code: the `anthropic.claude-code` extension, or `claude` on PATH.
+- Codex: `codex` on PATH, or the `openai.chatgpt` extension with its bundled `codex` executable.
+
+A tool that is not detected has no tab and no status bar item. With neither, the panel shows a short message.
+
+### State kept by the extension
+
+In VS Code's `globalState` for this extension, not in the session files, so Claude Code and Codex do not see it:
+
+| Key | Content |
+|---|---|
+| `pinned` | Session ids that are pinned. Pinned sessions sort first. |
+| `locked` | Session ids that are locked. |
+| `tab` | Last selected tab. |
+
+The webview also keeps the search text and whether Account & Usage is open, with `vscode.setState`.
+
+### Refresh
+
+- File watchers on `~/.claude/projects/*/*.jsonl` and `~/.codex/sessions/**/*.jsonl` refresh the list 1.5 s after the last change.
+- The list refreshes every 60 s while the panel is visible, so relative times stay current.
+- Usage is checked at most once a minute per window (Claude's network request at most once per 5 minutes across all windows). On an error, the last good numbers stay and the error is hidden; it shows only when there are no numbers.
+- The panel countdown ticks every second in the webview. The status bar tooltip is rebuilt once a minute.
+
+### Webview and menus
+
+The panel is a webview view, because a tree view cannot right-align text. Right-click entries come from `contributes.menus["webview/context"]`. Each row has a `data-vscode-context` with `webviewSection: "session"`, `sessionId`, `csmPinned` and `csmLocked`, and the menu `when` clauses use those keys. Commands receive that object as their argument; `SessionsView.resolve` turns it into the selected sessions (the whole selection when the clicked row is part of it).
+
+The Content Security Policy allows only inline style and script with a per-load nonce. Session titles are inserted with `textContent`; `innerHTML` is used only for the fixed SVG icons.
+
+### Status bar bars
+
+A status bar item can only show text and icons in one colour, so the rounded bars come from a custom icon font. `tools/make-bar-font.js` draws 51 glyphs (0 %, 2 %, … 100 %: a pill-shaped outline with a rounded fill inside), writes them as an SVG font, converts it to TTF and WOFF, saves `media/bar.woff`, and writes `contributes.icons` (`agent-bar-0` … `agent-bar-50`, code points U+E000 … U+E032) into `package.json`. The status bar text is `$(agent-bar-N) P%` with `N = round(P / 2)`.
+
+### Extension ID
+
+The internal ID (`milad.claude-session-manager`) and the command prefix (`claudeSessionManager.*`) are kept from the first version. Changing them would make VS Code treat it as a new extension and drop the saved pins and locks.
+
+---
+
+## Known limits and untested parts
+
+- Opening and creating sessions through the terminal fallback was tested with a stand-in for VS Code, not in a real terminal.
+- Opening a Codex session in the Codex editor (`openai-codex://` link) follows the Codex extension's code; it has not been confirmed by clicking.
+- The status bar bars were checked in a browser with the real font, not inside the VS Code status bar.
+- The Claude usage endpoint is not a documented public API and may change. A network failure shows as "fetch failed".
+- Everything that depends on the internals of Claude Code or Codex (file formats, command IDs, app-server methods) can break when those tools update. They were read from Claude Code extension 2.1.334, Codex CLI 0.172.0 and Codex extension 26.1123.
+
+---
+
+## Code conventions
+
+- No comments in code; names carry the meaning.
+- Plain CommonJS JavaScript, no TypeScript, no bundler, no runtime dependencies.
+- User-visible text in English.
+- Keep everything that touches a tool's internals inside its source object.
+
+---
+
+## Version history
+
+| Version | Change |
+|---|---|
+| 0.1.0 | Tree view of all projects with delete, export, import. |
+| 0.2.0 | Only the open repo's sessions; last-used date. |
+| 0.3.0 | Search by name. |
+| 0.4.0 | Rename (F2). |
+| 0.5.0 | Pin. |
+| 0.6.0 | Lock against delete; delete all unlocked. |
+| 0.7.0 | Click opens the session in Claude Code. |
+| 0.8.0 | Rebuilt as a webview: title left, time right; hover buttons, multi-select, keys. |
+| 0.9.0 | Delete unlocked sessions older than N days. |
+| 0.10.0 | Codex tab through `codex app-server`. |
+| 0.11.0 | Renamed to Agent Sessions (display name only). |
+| 0.12.0 | Account & Usage section. |
+| 0.13.0 | New session button. |
+| 0.14.0 – 0.15.0 | Reset countdowns. |
+| 0.16.0 | Usage bars and tooltip in the status bar. |
+| 0.17.0 | Status bar tooltip refreshed once a minute instead of every second. |
+| 0.18.0 | Solid block bars, brighter colours. |
+| 0.19.0 | Bulk delete actions as title bar icons. |
+| 0.20.0 | Rounded bars from a custom icon font; seconds on the 5-hour countdown; tools that are not installed are hidden; the Codex extension's bundled CLI is used as a fallback. |
+| 0.21.0 | Terminal fallback for opening and creating sessions when the tool's VS Code extension is missing. |
+| 0.22.0 | Fix for the Claude usage warning in new windows (HTTP 429 from too many requests): read Claude Code's own cached usage, share one request across windows, back off after 429; click on a failed bar retries. |
+| 0.23.0 | Usage errors are hidden whenever there are numbers to show. |

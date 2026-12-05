@@ -1,0 +1,553 @@
+{
+  "name": "claude-session-manager",
+  "displayName": "Agent Sessions",
+  "description": "Open, rename, pin, lock, delete, export and import Claude Code and Codex sessions",
+  "version": "0.23.0",
+  "publisher": "milad",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "main": "./extension.js",
+  "scripts": {
+    "package": "node tools/build.js",
+    "deploy": "node tools/build.js --install",
+    "font": "node tools/make-bar-font.js"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "claudeSessionManager",
+          "title": "Agent Sessions",
+          "icon": "icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "claudeSessionManager": [
+        {
+          "id": "claudeSessionManager.sessions",
+          "name": "Sessions",
+          "type": "webview"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "claudeSessionManager.refresh",
+        "title": "Refresh",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "claudeSessionManager.import",
+        "title": "Import Sessions",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "claudeSessionManager.deleteAllUnlocked",
+        "title": "Delete All Unlocked Sessions",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "claudeSessionManager.deleteOlderThan",
+        "title": "Delete Unlocked Sessions Older Than…",
+        "icon": "$(history)"
+      },
+      {
+        "command": "claudeSessionManager.open",
+        "title": "Open"
+      },
+      {
+        "command": "claudeSessionManager.rename",
+        "title": "Rename"
+      },
+      {
+        "command": "claudeSessionManager.pin",
+        "title": "Pin"
+      },
+      {
+        "command": "claudeSessionManager.unpin",
+        "title": "Unpin"
+      },
+      {
+        "command": "claudeSessionManager.lock",
+        "title": "Lock (protect from delete)"
+      },
+      {
+        "command": "claudeSessionManager.unlock",
+        "title": "Unlock"
+      },
+      {
+        "command": "claudeSessionManager.export",
+        "title": "Export"
+      },
+      {
+        "command": "claudeSessionManager.delete",
+        "title": "Delete"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "claudeSessionManager.import",
+          "when": "view == claudeSessionManager.sessions",
+          "group": "navigation@1"
+        },
+        {
+          "command": "claudeSessionManager.refresh",
+          "when": "view == claudeSessionManager.sessions",
+          "group": "navigation@2"
+        },
+        {
+          "command": "claudeSessionManager.deleteOlderThan",
+          "when": "view == claudeSessionManager.sessions",
+          "group": "navigation@3"
+        },
+        {
+          "command": "claudeSessionManager.deleteAllUnlocked",
+          "when": "view == claudeSessionManager.sessions",
+          "group": "navigation@4"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "claudeSessionManager.open",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session'",
+          "group": "0_open@0"
+        },
+        {
+          "command": "claudeSessionManager.pin",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && !csmPinned",
+          "group": "1_flags@0"
+        },
+        {
+          "command": "claudeSessionManager.unpin",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmPinned",
+          "group": "1_flags@0"
+        },
+        {
+          "command": "claudeSessionManager.lock",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && !csmLocked",
+          "group": "1_flags@1"
+        },
+        {
+          "command": "claudeSessionManager.unlock",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmLocked",
+          "group": "1_flags@1"
+        },
+        {
+          "command": "claudeSessionManager.rename",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session'",
+          "group": "2_actions@0"
+        },
+        {
+          "command": "claudeSessionManager.export",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session'",
+          "group": "2_actions@1"
+        },
+        {
+          "command": "claudeSessionManager.delete",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && !csmLocked",
+          "group": "2_actions@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "claudeSessionManager.open",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessionManager.rename",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessionManager.pin",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessionManager.unpin",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessionManager.lock",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessionManager.unlock",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessionManager.export",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessionManager.delete",
+          "when": "false"
+        }
+      ]
+    },
+    "icons": {
+      "agent-bar-0": {
+        "description": "Usage bar 0%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E000"
+        }
+      },
+      "agent-bar-1": {
+        "description": "Usage bar 2%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E001"
+        }
+      },
+      "agent-bar-2": {
+        "description": "Usage bar 4%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E002"
+        }
+      },
+      "agent-bar-3": {
+        "description": "Usage bar 6%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E003"
+        }
+      },
+      "agent-bar-4": {
+        "description": "Usage bar 8%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E004"
+        }
+      },
+      "agent-bar-5": {
+        "description": "Usage bar 10%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E005"
+        }
+      },
+      "agent-bar-6": {
+        "description": "Usage bar 12%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E006"
+        }
+      },
+      "agent-bar-7": {
+        "description": "Usage bar 14%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E007"
+        }
+      },
+      "agent-bar-8": {
+        "description": "Usage bar 16%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E008"
+        }
+      },
+      "agent-bar-9": {
+        "description": "Usage bar 18%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E009"
+        }
+      },
+      "agent-bar-10": {
+        "description": "Usage bar 20%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E00A"
+        }
+      },
+      "agent-bar-11": {
+        "description": "Usage bar 22%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E00B"
+        }
+      },
+      "agent-bar-12": {
+        "description": "Usage bar 24%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E00C"
+        }
+      },
+      "agent-bar-13": {
+        "description": "Usage bar 26%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E00D"
+        }
+      },
+      "agent-bar-14": {
+        "description": "Usage bar 28%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E00E"
+        }
+      },
+      "agent-bar-15": {
+        "description": "Usage bar 30%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E00F"
+        }
+      },
+      "agent-bar-16": {
+        "description": "Usage bar 32%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E010"
+        }
+      },
+      "agent-bar-17": {
+        "description": "Usage bar 34%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E011"
+        }
+      },
+      "agent-bar-18": {
+        "description": "Usage bar 36%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E012"
+        }
+      },
+      "agent-bar-19": {
+        "description": "Usage bar 38%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E013"
+        }
+      },
+      "agent-bar-20": {
+        "description": "Usage bar 40%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E014"
+        }
+      },
+      "agent-bar-21": {
+        "description": "Usage bar 42%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E015"
+        }
+      },
+      "agent-bar-22": {
+        "description": "Usage bar 44%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E016"
+        }
+      },
+      "agent-bar-23": {
+        "description": "Usage bar 46%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E017"
+        }
+      },
+      "agent-bar-24": {
+        "description": "Usage bar 48%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E018"
+        }
+      },
+      "agent-bar-25": {
+        "description": "Usage bar 50%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E019"
+        }
+      },
+      "agent-bar-26": {
+        "description": "Usage bar 52%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E01A"
+        }
+      },
+      "agent-bar-27": {
+        "description": "Usage bar 54%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E01B"
+        }
+      },
+      "agent-bar-28": {
+        "description": "Usage bar 56%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E01C"
+        }
+      },
+      "agent-bar-29": {
+        "description": "Usage bar 58%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E01D"
+        }
+      },
+      "agent-bar-30": {
+        "description": "Usage bar 60%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E01E"
+        }
+      },
+      "agent-bar-31": {
+        "description": "Usage bar 62%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E01F"
+        }
+      },
+      "agent-bar-32": {
+        "description": "Usage bar 64%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E020"
+        }
+      },
+      "agent-bar-33": {
+        "description": "Usage bar 66%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E021"
+        }
+      },
+      "agent-bar-34": {
+        "description": "Usage bar 68%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E022"
+        }
+      },
+      "agent-bar-35": {
+        "description": "Usage bar 70%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E023"
+        }
+      },
+      "agent-bar-36": {
+        "description": "Usage bar 72%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E024"
+        }
+      },
+      "agent-bar-37": {
+        "description": "Usage bar 74%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E025"
+        }
+      },
+      "agent-bar-38": {
+        "description": "Usage bar 76%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E026"
+        }
+      },
+      "agent-bar-39": {
+        "description": "Usage bar 78%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E027"
+        }
+      },
+      "agent-bar-40": {
+        "description": "Usage bar 80%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E028"
+        }
+      },
+      "agent-bar-41": {
+        "description": "Usage bar 82%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E029"
+        }
+      },
+      "agent-bar-42": {
+        "description": "Usage bar 84%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E02A"
+        }
+      },
+      "agent-bar-43": {
+        "description": "Usage bar 86%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E02B"
+        }
+      },
+      "agent-bar-44": {
+        "description": "Usage bar 88%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E02C"
+        }
+      },
+      "agent-bar-45": {
+        "description": "Usage bar 90%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E02D"
+        }
+      },
+      "agent-bar-46": {
+        "description": "Usage bar 92%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E02E"
+        }
+      },
+      "agent-bar-47": {
+        "description": "Usage bar 94%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E02F"
+        }
+      },
+      "agent-bar-48": {
+        "description": "Usage bar 96%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E030"
+        }
+      },
+      "agent-bar-49": {
+        "description": "Usage bar 98%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E031"
+        }
+      },
+      "agent-bar-50": {
+        "description": "Usage bar 100%",
+        "default": {
+          "fontPath": "media/bar.woff",
+          "fontCharacter": "\\E032"
+        }
+      }
+    }
+  }
+}

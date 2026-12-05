@@ -233,10 +233,34 @@ describe('activate', () => {
 
     await command('claudeSessionManager.open')({ sessionId: 'b' });
     await flush();
-    expect(
-      mock.window.createTerminal.mock.results.length + mock.commands.executeCommand.mock.calls.length,
-    ).toBeGreaterThan(0);
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('claude-vscode.editor.open', 'b');
+    mock.commands.executeCommand.mockClear();
     await command('claudeSessionManager.open')({ sessionId: 'none' });
+    expect(mock.commands.executeCommand).not.toHaveBeenCalled();
+    mock.commands.executeCommand.mockRejectedValueOnce(new Error('editor gone'));
+    await command('claudeSessionManager.open')({ sessionId: 'a' });
+    await flush();
+    expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Sessions: editor gone');
+
+    await command('claudeSessionManager.rename')({ sessionId: 'a' });
+    expect(mock.window.showInputBox).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'New session name' }));
+    mock.window.showWarningMessage.mockResolvedValue(undefined);
+    await command('claudeSessionManager.delete')({ sessionId: 'a' });
+    expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(
+      'Delete "Title a"? This cannot be undone.',
+      { modal: true },
+      'Delete',
+    );
+    await command('claudeSessionManager.deleteAllUnlocked')();
+    expect(mock.window.showWarningMessage.mock.calls.at(-1)![0]).toMatch(/^Delete all 2 unlocked Claude Code sessions/);
+    await command('claudeSessionManager.deleteOlderThan')();
+    expect(mock.window.showQuickPick).toHaveBeenCalled();
+    await command('claudeSessionManager.export')({ sessionId: 'a' });
+    expect(mock.window.showOpenDialog).toHaveBeenLastCalledWith(expect.objectContaining({ openLabel: 'Export here' }));
+    await command('claudeSessionManager.import')();
+    expect(mock.window.showOpenDialog).toHaveBeenLastCalledWith(
+      expect.objectContaining({ openLabel: 'Import into Claude Code' }),
+    );
   });
 
   it('shows usage: retries without numbers, else focuses the tool tab', async () => {
@@ -254,9 +278,12 @@ describe('activate', () => {
     expect(provider.tab).toBe('claude');
   });
 
-  it('disposes the Codex client on deactivate', () => {
+  it('disposes the Codex client on deactivate and with the subscriptions', () => {
+    const { ctx } = start({ claude: true });
     const dispose = jest.spyOn(m.codexClient, 'dispose');
     m.deactivate();
-    expect(dispose).toHaveBeenCalled();
+    expect(dispose).toHaveBeenCalledTimes(1);
+    ctx.subscriptions.forEach((s) => s.dispose());
+    expect(dispose).toHaveBeenCalledTimes(2);
   });
 });

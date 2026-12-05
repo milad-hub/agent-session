@@ -1,58 +1,61 @@
-import * as fs from 'fs';
-import * as path from 'path';
 import * as vscode from 'vscode';
 
-const NAMES = [
-  'claudeDir',
-  'claudeAccountFile',
-  'projectsDir',
-  'codexSessionsDir',
-  'encodeProject',
-  'normalizePath',
-  'readChunk',
-  'lastRecord',
-  'claudeTitle',
-  'relativeTime',
-  'formatDate',
-  'windowLabel',
-  'safeId',
-  'fetchClaudeUsage',
-  'claude',
-  'codex',
-  'codexClient',
-  'CodexClient',
-  'codexDayDir',
-  'onPath',
-  'bundledCodex',
-  'installedKinds',
-  'SessionsView',
-  'removeSessions',
-  'deleteSessions',
-  'deleteAllUnlocked',
-  'deleteOlderThan',
-  'renameSession',
-  'exportSessions',
-  'importSessions',
-  'html',
-  'meter',
-  'clock',
-  'usageTooltip',
-  'usageStatusBar',
-  'activate',
-];
-
 export function load(): any {
-  const file = path.join(__dirname, '..', '..', 'extension.js');
-  const source = fs.readFileSync(file, 'utf8');
-  const wrapped = `${source}\nmodule.exports.__internals = { ${NAMES.join(', ')}, setSharedUsageFile: v => { sharedUsageFile = v; } };`;
-  const mod = { exports: {} as any };
-  const localRequire = (id: string) => (id === 'vscode' ? vscode : jest.requireActual(id));
-  new Function('require', 'module', 'exports', '__filename', '__dirname', wrapped)(
-    localRequire,
-    mod,
-    mod.exports,
-    file,
-    path.dirname(file),
-  );
-  return { ...mod.exports.__internals, deactivate: mod.exports.deactivate };
+  let loaded: any;
+  jest.isolateModules(() => {
+    jest.doMock('vscode', () => vscode);
+    const src = (file: string) => jest.requireActual(`../../src/${file}`);
+    const paths = src('util/paths');
+    const files = src('util/files');
+    const time = src('util/time');
+    const ui = src('util/ui');
+    const titles = src('sources/claude/titles');
+    const usage = src('sources/claude/usage');
+    const client = src('sources/codex/client');
+    const executable = src('sources/codex/executable');
+    const commands = src('view/commands');
+    const statusBar = src('statusBar/usage');
+    const extension = src('extension');
+    loaded = {
+      claudeDir: paths.claudeDir,
+      claudeAccountFile: paths.claudeAccountFile,
+      projectsDir: paths.projectsDir,
+      codexSessionsDir: paths.codexSessionsDir,
+      encodeProject: paths.encodeProject,
+      normalizePath: paths.normalizePath,
+      readChunk: files.readChunk,
+      lastRecord: titles.lastRecord,
+      claudeTitle: titles.claudeTitle,
+      relativeTime: time.relativeTime,
+      formatDate: time.formatDate,
+      clock: time.clock,
+      windowLabel: src('sources/limits').windowLabel,
+      safeId: ui.safeId,
+      fetchClaudeUsage: usage.fetchClaudeUsage,
+      setSharedUsageFile: usage.setSharedUsageFile,
+      claude: src('sources/claude').claude,
+      codex: src('sources/codex').codex,
+      codexClient: client.codexClient,
+      CodexClient: client.CodexClient,
+      codexDayDir: src('sources/codex').codexDayDir,
+      onPath: executable.onPath,
+      bundledCodex: executable.bundledCodex,
+      installedKinds: src('sources').installedKinds,
+      SessionsView: src('view/sessionsView').SessionsView,
+      removeSessions: commands.removeSessions,
+      deleteSessions: commands.deleteSessions,
+      deleteAllUnlocked: commands.deleteAllUnlocked,
+      deleteOlderThan: commands.deleteOlderThan,
+      renameSession: commands.renameSession,
+      exportSessions: commands.exportSessions,
+      importSessions: commands.importSessions,
+      html: src('webview/html').html,
+      meter: statusBar.meter,
+      usageTooltip: statusBar.usageTooltip,
+      usageStatusBar: statusBar.usageStatusBar,
+      activate: extension.activate,
+      deactivate: extension.deactivate,
+    };
+  });
+  return loaded;
 }

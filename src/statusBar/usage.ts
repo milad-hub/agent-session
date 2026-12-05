@@ -1,0 +1,69 @@
+import * as vscode from 'vscode';
+import type { Kind, Usage } from '../sources/types';
+import { clock, relativeTime } from '../util/time';
+import type { SessionsView } from '../view/sessionsView';
+
+const STATUS: Record<Kind, { name: string; color: string; priority: number }> = {
+  claude: { name: 'Claude Code', color: '#FF8A3D', priority: 102 },
+  codex: { name: 'Codex', color: '#33B5FF', priority: 101 },
+};
+
+export function meter(percent: number): string {
+  return `$(agent-bar-${Math.round(Math.max(0, Math.min(100, percent)) / 2)})`;
+}
+
+export function usageTooltip(kind: Kind, u: Usage): vscode.MarkdownString {
+  const md = new vscode.MarkdownString();
+  md.appendMarkdown(`**${STATUS[kind].name}**${u.plan ? ` · ${u.plan}` : ''}\n\n`);
+  for (const l of u.limits || []) {
+    const when = l.resetsAt
+      ? ` · resets in **${clock(l.resetsAt - Date.now())}** (${new Date(l.resetsAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })})`
+      : '';
+    md.appendMarkdown(`${l.label}: **${l.percent}%** used${when}\n\n`);
+  }
+  for (const line of u.extra || []) md.appendMarkdown(`${line}\n\n`);
+  if (u.error) md.appendMarkdown(`$(warning) ${u.error}\n\n`);
+  if (u.email) md.appendMarkdown(`${u.email}\n\n`);
+  const updated = u.at ? `Updated ${relativeTime(u.at) === 'now' ? 'just now' : `${relativeTime(u.at)} ago`} · ` : '';
+  md.appendMarkdown(updated + (u.error || !u.limits?.length ? '**Click to retry**' : 'click to open sessions'));
+  md.supportThemeIcons = true;
+  return md;
+}
+
+export function usageStatusBar(provider: SessionsView): vscode.Disposable[] {
+  const items: Partial<Record<Kind, vscode.StatusBarItem>> = {};
+  for (const kind of provider.kinds) {
+    const s = STATUS[kind];
+    const item = vscode.window.createStatusBarItem(
+      `claudeSessionManager.usage.${kind}`,
+      vscode.StatusBarAlignment.Right,
+      s.priority,
+    );
+    item.name = `${s.name} usage`;
+    item.color = s.color;
+    item.command = { command: 'claudeSessionManager.showUsage', title: 'Show usage', arguments: [kind] };
+    items[kind] = item;
+  }
+  const paint = (kind: Kind) => {
+    const item = items[kind];
+    const u = provider.usage[kind];
+    if (!item) return;
+    if (!u) return item.hide();
+    const session = (u.limits || []).find((l) => l.label === 'Session (5hr)') || (u.limits || [])[0];
+    item.text = session ? `${meter(session.percent)} ${session.percent}%` : `${meter(0)} $(warning)`;
+    item.tooltip = usageTooltip(kind, u);
+    item.show();
+  };
+  provider.onUsage = paint;
+  provider.retryUsage = async (kind) => {
+    if (items[kind]) items[kind].text = `${meter(0)} $(sync~spin)`;
+    await provider.refreshUsage(kind, true);
+  };
+  const poll = () => provider.kinds.forEach((kind) => provider.refreshUsage(kind));
+  poll();
+  const timer = setInterval(() => {
+    poll();
+    provider.kinds.forEach(paint);
+  }, 60 * 1000);
+  return [...(Object.values(items) as vscode.StatusBarItem[]), { dispose: () => clearInterval(timer) }];
+}

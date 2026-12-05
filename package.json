@@ -17,7 +17,7 @@
   "engines": {
     "vscode": "^1.90.0"
   },
-  "main": "./extension.js",
+  "main": "./out/extension.js",
   "scripts": {
     "vscode:prepublish": "node scripts/bundle.js",
     "bundle": "node scripts/bundle.js --dev",
@@ -38,7 +38,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/jest": "30.0.0",
-    "@types/node": "20.9.0",
+    "@types/node": "20.19.43",
     "@types/vscode": "1.90.0",
     "esbuild": "0.28.2",
     "eslint": "10.16.0",

@@ -89,11 +89,14 @@ function prepare() {
   step('Install');
   npm(['install', '--no-audit', '--no-fund']);
   step('Checks');
-  node(['--check', 'extension.js']);
+  npm(['run', 'typecheck']);
+  npm(['run', 'lint']);
+  npm(['run', 'coverage']);
   step('Package');
   fs.rmSync(artifactsDir, { recursive: true, force: true });
   fs.mkdirSync(artifactsDir, { recursive: true });
   npm(['exec', '--yes', '--', VSCE, 'package', '--out', artifactsDir]);
+  node([path.join(__dirname, 'smoke.js')]);
   return { vsix: artifact('.vsix') };
 }
 

@@ -1,4 +1,26 @@
 import * as fs from 'fs';
+import * as path from 'path';
+
+export const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isSessionFile(name: string): boolean {
+  return name.endsWith('.jsonl') && SESSION_ID.test(name.slice(0, -'.jsonl'.length));
+}
+
+export function checkSessionFile(file: string): string {
+  const name = path.basename(file);
+  if (!isSessionFile(name) || fs.lstatSync(file, { throwIfNoEntry: false })?.isFile() === false) {
+    throw new Error(`Not a session file: ${name}`);
+  }
+  return file;
+}
+
+export function plainDir(dir: string): boolean {
+  const stat = fs.lstatSync(dir, { throwIfNoEntry: false });
+  if (!stat) return false;
+  if (!stat.isDirectory()) throw new Error(`Not a plain folder: ${dir}`);
+  return true;
+}
 
 export function readChunk(file: string, start: number, length: number): string {
   const fd = fs.openSync(file, 'r');
@@ -12,7 +34,7 @@ export function readChunk(file: string, start: number, length: number): string {
 }
 
 export function sidecarDir(file: string): string {
-  return file.slice(0, -'.jsonl'.length);
+  return checkSessionFile(file).slice(0, -'.jsonl'.length);
 }
 
 export function fileSize(file: string): number | undefined {

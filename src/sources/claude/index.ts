@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { readChunk, readJson, sidecarDir } from '../../util/files';
+import { checkSessionFile, isSessionFile, plainDir, readChunk, readJson, sidecarDir } from '../../util/files';
 import { claudeAccountFile, claudeDir, encodeProject, projectsDir, workspacePaths } from '../../util/paths';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
@@ -30,9 +30,9 @@ export const claude: SessionSource = {
   async list() {
     return claudeProjectDirs().flatMap((dir) =>
       fs
-        .readdirSync(dir)
-        .filter((n) => n.endsWith('.jsonl'))
-        .map((n) => {
+        .readdirSync(dir, { withFileTypes: true })
+        .filter((d) => d.isFile() && isSessionFile(d.name))
+        .map(({ name: n }) => {
           const file = path.join(dir, n);
           const stat = fs.statSync(file);
           return {
@@ -97,7 +97,7 @@ export const claude: SessionSource = {
   },
 
   async rename(item, name) {
-    const file = item.file!;
+    const file = checkSessionFile(item.file!);
     const stat = fs.statSync(file);
     const tail = stat.size ? readChunk(file, stat.size - 1, 1) : '\n';
     const record = JSON.stringify({ type: 'custom-title', sessionId: item.id, customTitle: name });
@@ -106,16 +106,23 @@ export const claude: SessionSource = {
   },
 
   async remove(item) {
-    const file = item.file!;
+    const file = checkSessionFile(item.file!);
+    plainDir(path.dirname(file));
+    const dir = sidecarDir(file);
+    const hasDir = plainDir(dir);
     fs.rmSync(file, { force: true });
-    fs.rmSync(sidecarDir(file), { recursive: true, force: true });
+    if (hasDir) fs.rmSync(dir, { recursive: true, force: true });
   },
 
   exportTo(item, dest) {
-    const file = item.file!;
-    fs.copyFileSync(file, path.join(dest, path.basename(file)));
+    const file = checkSessionFile(item.file!);
+    const copy = checkSessionFile(path.join(dest, path.basename(file)));
     const dir = sidecarDir(file);
-    if (fs.existsSync(dir)) fs.cpSync(dir, path.join(dest, path.basename(dir)), { recursive: true });
+    const target = path.join(dest, path.basename(dir));
+    plainDir(target);
+    const hasDir = plainDir(dir);
+    fs.copyFileSync(file, copy);
+    if (hasDir) fs.cpSync(dir, target, { recursive: true });
   },
 
   async importFiles(files) {
@@ -133,14 +140,25 @@ export const claude: SessionSource = {
     const target =
       claudeProjectDirs().find((d) => path.basename(d).toLowerCase() === encoded.toLowerCase()) ||
       path.join(projectsDir, encoded);
+    plainDir(target);
+    const valid = files.filter((f) => isSessionFile(path.basename(f)));
+    if (valid.length < files.length) {
+      vscode.window.showWarningMessage(
+        `Skipped ${files.length - valid.length} file(s) not named like a Claude Code session (<uuid>.jsonl).`,
+      );
+    }
+    const plan = valid.map((f) => {
+      const dest = checkSessionFile(path.join(target, path.basename(checkSessionFile(f))));
+      plainDir(sidecarDir(dest));
+      return { f, dest, dir: plainDir(sidecarDir(f)) ? sidecarDir(f) : undefined };
+    });
+    if (!plan.length) return 0;
     fs.mkdirSync(target, { recursive: true });
     let count = 0;
-    for (const f of files) {
-      const dest = path.join(target, path.basename(f));
+    for (const { f, dest, dir } of plan) {
       if (!(await confirmOverwrite(dest))) continue;
       fs.copyFileSync(f, dest);
-      const dir = sidecarDir(f);
-      if (fs.existsSync(dir)) fs.cpSync(dir, sidecarDir(dest), { recursive: true });
+      if (dir) fs.cpSync(dir, sidecarDir(dest), { recursive: true });
       count++;
     }
     return count;

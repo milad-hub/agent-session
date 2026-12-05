@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { tempHome } from '../fixtures/env';
+import { tempHome, uuid } from '../fixtures/env';
 import { load } from '../fixtures/impl';
 
 const mock = vscode as unknown as typeof import('../fixtures/mocks/vscode');
@@ -176,8 +176,10 @@ describe('codex source', () => {
     await m.codex.create();
     expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('chatgpt.newCodexPanel');
     mock.extensions.getExtension.mockReturnValue(undefined);
-    m.codex.open('t-1');
-    expect(mock.window.createTerminal.mock.results[0].value.sendText).toHaveBeenCalledWith('codex resume t-1');
+    m.codex.open(uuid('t-1'));
+    expect(mock.window.createTerminal.mock.results[0].value.sendText).toHaveBeenCalledWith(
+      `codex resume ${uuid('t-1')}`,
+    );
     m.codex.create();
     expect(mock.window.createTerminal.mock.results[1].value.sendText).toHaveBeenCalledWith('codex');
   });

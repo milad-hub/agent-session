@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { SESSION_ID } from './files';
 
 export async function confirmOverwrite(dest: string): Promise<boolean> {
   if (!fs.existsSync(dest)) return true;
@@ -13,7 +14,7 @@ export async function confirmOverwrite(dest: string): Promise<boolean> {
 }
 
 export function safeId(id: string): string {
-  if (!/^[A-Za-z0-9-]+$/.test(id)) throw new Error(`Unexpected session id: ${id}`);
+  if (!SESSION_ID.test(id)) throw new Error(`Unexpected session id: ${id}`);
   return id;
 }
 

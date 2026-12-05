@@ -4,7 +4,16 @@
   "description": "Open, rename, pin, lock, delete, export and import Claude Code and Codex sessions",
   "version": "0.23.0",
   "publisher": "milad",
+  "author": "Milad Jokar (https://github.com/milad-hub)",
   "license": "MIT",
+  "homepage": "https://github.com/milad-hub/agent-session#readme",
+  "bugs": {
+    "url": "https://github.com/milad-hub/agent-session/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/milad-hub/agent-session.git"
+  },
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -12,7 +21,9 @@
   "scripts": {
     "package": "node tools/build.js",
     "deploy": "node tools/build.js --install",
-    "font": "node tools/make-bar-font.js"
+    "font": "node tools/make-bar-font.js",
+    "release": "node scripts/publish.js",
+    "publish-extension": "node scripts/publish-extension.js"
   },
   "activationEvents": [
     "onStartupFinished"

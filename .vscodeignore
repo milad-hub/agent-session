@@ -1,5 +1,7 @@
-tools/**
-node_modules/**
-*.vsix
-.gitignore
-.vscode/**
+**
+!extension.js
+!icon.svg
+!media/bar.woff
+!package.json
+!README.md
+!LICENSE

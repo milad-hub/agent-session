@@ -26,7 +26,7 @@ After installing, run **Developer: Reload Window** in VS Code.
 
 To debug, open this folder in VS Code and press **F5** (`.vscode/launch.json`, "Run Extension"). That starts an Extension Development Host window with the code from this folder. Uninstall or disable the installed copy while debugging; both register the same IDs.
 
-Release steps: raise `version` in `package.json`, then `npm run deploy`.
+Release steps: raise `version` in `package.json`, merge to `main` and pull, then `npm run release`. It refuses a dirty tree or a HEAD that is not `origin/main`, claims the `v<version>` tag, runs the checks, packages and pushes the tag. The tag starts `.github/workflows/release.yml`, which publishes the VSIX to the VS Code Marketplace and Open VSX with trusted publishing (no stored token). `npm run publish-extension` with `VSCE_PAT` and `OVSX_PAT` set publishes from this machine instead.
 
 `npm run package` fetches `@vscode/vsce` with `npx` on first use. `npm run font` installs `svg2ttf` and `ttf2woff` into `tools/.deps/` on first use. Nothing else needs installing.
 
@@ -61,8 +61,13 @@ icon.svg                  Activity Bar icon
 media/bar.woff            icon font with 51 rounded bar glyphs (generated)
 tools/make-bar-font.js    generates media/bar.woff and contributes.icons in package.json
 tools/build.js            packages the .vsix, and installs it with --install
+scripts/release.js        shared release checks, tag claim and packaging
+scripts/publish.js        npm run release: local checks, then pushes the version tag
+scripts/publish-extension.js  publishes to the Marketplace and Open VSX (CI, or locally with tokens)
+.github/workflows/release.yml  runs on a v* tag and publishes with trusted publishing
 .vscode/launch.json       F5 debug configuration
-.vscodeignore             keeps tools/, node_modules/ and .vsix out of the package
+.vscodeignore             lists the only files that go into the package
+LICENSE                   MIT
 ```
 
 ### Code map (`extension.js`)

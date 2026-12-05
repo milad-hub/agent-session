@@ -1,0 +1,121 @@
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const rootDir = path.resolve(__dirname, '..');
+const artifactsDir = path.join(rootDir, 'artifacts');
+const npmCli = process.env.npm_execpath;
+const inCi = process.env.CI === 'true';
+const VSCE = '@vscode/vsce@4.1.1';
+const OVSX = 'ovsx@1.4.0';
+const PUBLISHER = 'milad445';
+const EXTENSION = 'agent-session';
+const { name, publisher, version } = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+const tag = `v${version}`;
+
+function fail(message) {
+  console.error(`ERROR: ${message}`);
+  process.exit(1);
+}
+
+function node(args) {
+  execFileSync(process.execPath, args, { cwd: rootDir, stdio: 'inherit' });
+}
+
+function npm(args) {
+  node([npmCli, ...args]);
+}
+
+function git(args) {
+  return execFileSync('git', args, { cwd: rootDir, encoding: 'utf8' }).trim();
+}
+
+function step(title) {
+  console.log(`\n== ${title}`);
+}
+
+function checkIdentity() {
+  if (publisher !== PUBLISHER || name !== EXTENSION) {
+    fail(`package.json is ${publisher}.${name}; releases are only made as ${PUBLISHER}.${EXTENSION}.`);
+  }
+}
+
+function checkRepository() {
+  if (!npmCli) {
+    fail('run this through npm (npm run release / publish-extension).');
+  }
+  if (inCi) {
+    const ref = process.env.GITHUB_REF_NAME;
+    if (ref && ref !== tag) {
+      fail(`tag ${ref} does not match package.json version ${version}.`);
+    }
+    checkIdentity();
+    return;
+  }
+  if (git(['status', '--porcelain'])) {
+    fail('the working tree has uncommitted changes. Commit or stash them first.');
+  }
+  git(['fetch', '--quiet', 'origin', 'main']);
+  if (git(['rev-parse', 'HEAD']) !== git(['rev-parse', 'origin/main'])) {
+    fail('HEAD is not origin/main. Release from an up-to-date main.');
+  }
+  checkIdentity();
+  claimTag();
+}
+
+function claimTag() {
+  const head = git(['rev-parse', 'HEAD']);
+  const remote = git(['ls-remote', '--tags', 'origin', `refs/tags/${tag}^{}`]).split(/\s+/)[0];
+  if (remote && remote !== head) {
+    fail(`${tag} on origin points at ${remote.slice(0, 7)}, not HEAD ${head.slice(0, 7)}. Bump the version.`);
+  }
+  let local = '';
+  try {
+    local = git(['rev-parse', '--verify', '--quiet', `${tag}^{commit}`]);
+  } catch {
+    local = '';
+  }
+  if (local && local !== head) {
+    fail(`${tag} already exists locally at ${local.slice(0, 7)}, not HEAD ${head.slice(0, 7)}. Bump the version.`);
+  }
+  if (!local) {
+    git(['tag', '-a', tag, '-m', `${name} ${version}`]);
+  }
+}
+
+function prepare() {
+  checkRepository();
+  step(`Releasing ${publisher}.${name} ${version}`);
+  step('Install');
+  npm(['install', '--no-audit', '--no-fund']);
+  step('Checks');
+  node(['--check', 'extension.js']);
+  step('Package');
+  fs.rmSync(artifactsDir, { recursive: true, force: true });
+  fs.mkdirSync(artifactsDir, { recursive: true });
+  npm(['exec', '--yes', '--', VSCE, 'package', '--out', artifactsDir]);
+  return { vsix: artifact('.vsix') };
+}
+
+function artifact(extension) {
+  const file = fs.readdirSync(artifactsDir).find((entry) => entry.endsWith(extension));
+  if (!file) {
+    fail(`no ${extension} was produced in ${artifactsDir}.`);
+  }
+  return path.join(artifactsDir, file);
+}
+
+function tagRelease() {
+  if (inCi) {
+    return;
+  }
+  step(`Tag ${tag}`);
+  if (git(['ls-remote', '--tags', 'origin', `refs/tags/${tag}`])) {
+    console.log(`${tag} is already on origin.`);
+    return;
+  }
+  git(['push', 'origin', tag]);
+  console.log(`Pushed ${tag}. The Release workflow publishes it to the Marketplace and Open VSX.`);
+}
+
+module.exports = { fail, npm, step, prepare, tagRelease, name, version, inCi, VSCE, OVSX };

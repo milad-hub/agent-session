@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { sources } from '../sources';
@@ -22,7 +23,31 @@ function describe(sessions: Item[]): string {
   return names.join('\n');
 }
 
-export async function removeSessions(provider: SessionsView, sessions: Item[], what: string): Promise<void> {
+const RECENT_MS = 10 * 60 * 1000;
+
+function fileTime(file: string): number {
+  try {
+    return fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs || 0;
+  } catch {
+    return Date.now();
+  }
+}
+
+function lastModified(s: Item): number {
+  return Math.max(s.mtimeMs || 0, s.file ? fileTime(s.file) : 0);
+}
+
+function recent(s: Item): boolean {
+  const at = lastModified(s);
+  return !at || at > Date.now() - RECENT_MS;
+}
+
+export async function removeSessions(
+  provider: SessionsView,
+  sessions: Item[],
+  what: string,
+  skipRecent = false,
+): Promise<void> {
   const source = sources[sessions[0].kind];
   const ok = await vscode.window.showWarningMessage(
     `Delete ${what}? This cannot be undone.`,
@@ -37,9 +62,14 @@ export async function removeSessions(provider: SessionsView, sessions: Item[], w
   if (ok !== 'Delete') return;
   const removed: Item[] = [];
   let lockedMeanwhile = 0;
+  let usedMeanwhile = 0;
   for (const s of sessions) {
     if (provider.flagged('locked').has(s.id)) {
       lockedMeanwhile++;
+      continue;
+    }
+    if (skipRecent && recent(s)) {
+      usedMeanwhile++;
       continue;
     }
     try {
@@ -51,6 +81,9 @@ export async function removeSessions(provider: SessionsView, sessions: Item[], w
   }
   if (lockedMeanwhile) {
     vscode.window.showInformationMessage(`Kept ${lockedMeanwhile} session(s) locked after the confirmation.`);
+  }
+  if (usedMeanwhile) {
+    vscode.window.showInformationMessage(`Kept ${usedMeanwhile} session(s) modified since they were listed.`);
   }
   const pinned = provider.flagged('pinned');
   const gone = removed.filter((s) => {
@@ -132,20 +165,33 @@ export async function unarchiveSessions(provider: SessionsView, arg?: SessionArg
   if (count) vscode.window.showInformationMessage(`Unarchived ${count} session(s).`);
 }
 
+function kept(locked: number, recent: number): string {
+  const parts = [locked ? `${locked} locked kept` : '', recent ? `${recent} recently modified skipped` : ''].filter(
+    Boolean,
+  );
+  return parts.length ? ` (${parts.join(', ')})` : '';
+}
+
 export async function deleteAllUnlocked(provider: SessionsView): Promise<void> {
   if (inArchive(provider)) return;
   const kind = provider.tab;
   const all = await provider.items(kind);
   if (inArchive(provider)) return;
-  const sessions = all.filter((s) => !s.locked);
+  const unlocked = all.filter((s) => !s.locked);
+  const sessions = unlocked.filter((s) => !recent(s));
   if (!sessions.length) {
-    vscode.window.showInformationMessage('No unlocked sessions to delete.');
+    vscode.window.showInformationMessage(
+      unlocked.length
+        ? `All ${unlocked.length} unlocked session(s) were modified in the last 10 minutes or have no known time, so none were deleted.`
+        : 'No unlocked sessions to delete.',
+    );
     return;
   }
   await removeSessions(
     provider,
     sessions,
-    `all ${sessions.length} unlocked ${sources[kind!].name} sessions in every folder of this workspace (${all.length - sessions.length} locked kept), including any session open right now`,
+    `${sessions.length} unlocked ${sources[kind!].name} session(s) in every folder of this workspace${kept(all.length - unlocked.length, unlocked.length - sessions.length)}`,
+    true,
   );
 }
 
@@ -171,17 +217,22 @@ export async function deleteOlderThan(provider: SessionsView): Promise<void> {
   const cutoff = Date.now() - days * 86400 * 1000;
   const all = await provider.items(kind);
   if (inArchive(provider)) return;
-  const old = all.filter((s) => s.mtimeMs < cutoff);
-  const sessions = old.filter((s) => !s.locked);
+  const old = all.filter((s) => lastModified(s) < cutoff);
+  const unlocked = old.filter((s) => !s.locked);
+  const sessions = unlocked.filter((s) => !recent(s));
   if (!sessions.length) {
-    vscode.window.showInformationMessage(`No unlocked ${name} sessions older than ${days} day(s).`);
+    vscode.window.showInformationMessage(
+      unlocked.length
+        ? `All ${unlocked.length} unlocked ${name} session(s) older than ${days} day(s) were modified in the last 10 minutes or have no known time, so none were deleted.`
+        : `No unlocked ${name} sessions older than ${days} day(s).`,
+    );
     return;
   }
-  const kept = old.length - sessions.length;
   await removeSessions(
     provider,
     sessions,
-    `${sessions.length} unlocked ${name} session(s) in every folder of this workspace not used for more than ${days} day(s)${kept ? ` (${kept} locked kept)` : ''}`,
+    `${sessions.length} unlocked ${name} session(s) in every folder of this workspace not used for more than ${days} day(s)${kept(old.length - unlocked.length, unlocked.length - sessions.length)}`,
+    true,
   );
 }
 

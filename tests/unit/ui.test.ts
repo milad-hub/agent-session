@@ -271,7 +271,11 @@ describe('activate', () => {
       'Delete',
     );
     await command('agentSession.deleteAllUnlocked')();
-    expect(mock.window.showWarningMessage.mock.calls.at(-1)![0]).toMatch(/^Delete all 2 unlocked Claude Code sessions/);
+    expect(mock.window.showInformationMessage).toHaveBeenLastCalledWith(
+      expect.stringMatching(
+        /^All \d+ unlocked session\(s\) were modified in the last 10 minutes or have no known time/,
+      ),
+    );
     await command('agentSession.deleteOlderThan')();
     expect(mock.window.showQuickPick).toHaveBeenCalled();
     command('agentSession.showArchived')();

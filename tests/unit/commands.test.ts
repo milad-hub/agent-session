@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as vscode from 'vscode';
 import { tempHome } from '../fixtures/env';
 import { load } from '../fixtures/impl';
@@ -153,7 +154,7 @@ describe('delete', () => {
     });
     m.codex.list = jest.fn(async () => []);
     await m.deleteAllUnlocked(view);
-    expect(mock.window.showWarningMessage.mock.calls[0][0]).toMatch(/^Delete all 4 unlocked Claude Code sessions/);
+    expect(mock.window.showWarningMessage.mock.calls[0][0]).toMatch(/^Delete 4 unlocked Claude Code session/);
     expect(removed()).toHaveLength(4);
     view.tab = 'claude';
     mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
@@ -190,7 +191,7 @@ describe('delete', () => {
     const view = provider({ locked: ['lockedOld'] });
     await m.deleteAllUnlocked(view);
     expect(mock.window.showWarningMessage.mock.calls[0][0]).toBe(
-      'Delete all 3 unlocked Claude Code sessions in every folder of this workspace (1 locked kept), including any session open right now? This cannot be undone.',
+      'Delete 3 unlocked Claude Code session(s) in every folder of this workspace (1 locked kept)? This cannot be undone.',
     );
     expect(removed()).toEqual(['fresh', 'week', 'month']);
     listed = [session('only', NOW)];
@@ -301,6 +302,79 @@ describe('archived list', () => {
     await m.deleteOlderThan(view);
     expect(mock.window.showWarningMessage).not.toHaveBeenCalled();
     expect(m.claude.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe('recently modified sessions', () => {
+  it('leaves sessions modified in the last 10 minutes out of both bulk deletes and says so', async () => {
+    listed = [session('now', NOW - 9 * 60 * 1000), session('older', NOW - 11 * 60 * 1000), session('held', NOW - DAY)];
+    const view = provider({ locked: ['held'] });
+    await m.deleteAllUnlocked(view);
+    expect(mock.window.showWarningMessage.mock.calls[0][0]).toBe(
+      'Delete 1 unlocked Claude Code session(s) in every folder of this workspace (1 locked kept, 1 recently modified skipped)? This cannot be undone.',
+    );
+    expect(removed()).toEqual(['older']);
+    listed = [session('now', NOW - 60 * 1000), session('older', NOW - 11 * 60 * 1000)];
+    mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => items[items.length - 1]);
+    mock.window.showInputBox.mockResolvedValueOnce('0.0001');
+    await m.deleteOlderThan(provider());
+    expect(mock.window.showWarningMessage.mock.calls[1][0]).toMatch(/\(1 recently modified skipped\)\?/);
+  });
+
+  it('keeps a session written to while the confirmation was open', async () => {
+    const file = `${home.root}/busy.jsonl`;
+    fs.writeFileSync(file, '');
+    const old = (NOW - DAY) / 1000;
+    fs.utimesSync(file, old, old);
+    listed = [session('busy', NOW - DAY, { file }), session('idle', NOW - DAY)];
+    mock.window.showWarningMessage.mockImplementationOnce(async () => {
+      fs.utimesSync(file, NOW / 1000, NOW / 1000);
+      return 'Delete';
+    });
+    await m.deleteAllUnlocked(provider());
+    expect(removed()).toEqual(['idle']);
+    expect(mock.window.showInformationMessage).toHaveBeenCalledWith(
+      'Kept 1 session(s) modified since they were listed.',
+    );
+  });
+
+  it('treats exactly 10 minutes as old and an unknown time as recent', async () => {
+    listed = [session('edge', NOW - 10 * 60 * 1000), session('newer', NOW - 10 * 60 * 1000 + 1), session('unknown', 0)];
+    await m.deleteAllUnlocked(provider());
+    expect(removed()).toEqual(['edge']);
+  });
+
+  it('counts a recently written file as not old and an unknown time as recent', async () => {
+    const file = `${home.root}/old.jsonl`;
+    fs.writeFileSync(file, '');
+    fs.utimesSync(file, NOW / 1000, NOW / 1000);
+    listed = [session('old', NOW - 8 * DAY, { file })];
+    mock.window.showQuickPick.mockImplementation(async (items: any[]) => items.find((i) => i.days === 7));
+    await m.deleteOlderThan(provider());
+    expect(mock.window.showInformationMessage).toHaveBeenLastCalledWith(
+      'No unlocked Claude Code sessions older than 7 day(s).',
+    );
+    listed = [session('unknown', 0)];
+    await m.deleteOlderThan(provider());
+    expect(mock.window.showInformationMessage).toHaveBeenLastCalledWith(
+      'All 1 unlocked Claude Code session(s) older than 7 day(s) were modified in the last 10 minutes or have no known time, so none were deleted.',
+    );
+    expect(removed()).toEqual([]);
+  });
+
+  it('treats a file it cannot read as recent', async () => {
+    listed = [session('unreadable', NOW - DAY, { file: `${home.root}/bad .jsonl` })];
+    await m.deleteAllUnlocked(provider());
+    expect(removed()).toEqual([]);
+  });
+
+  it('says why nothing was deleted when every unlocked session is recent', async () => {
+    listed = [session('now', NOW - 60 * 1000)];
+    await m.deleteAllUnlocked(provider());
+    expect(mock.window.showInformationMessage).toHaveBeenCalledWith(
+      'All 1 unlocked session(s) were modified in the last 10 minutes or have no known time, so none were deleted.',
+    );
+    expect(mock.window.showWarningMessage).not.toHaveBeenCalled();
   });
 });
 

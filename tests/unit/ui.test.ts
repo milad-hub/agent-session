@@ -231,7 +231,7 @@ describe('activate', () => {
     mock.commands.executeCommand.mockRejectedValueOnce(new Error('editor gone'));
     await command('claudeSessionManager.open')({ sessionId: 'a' });
     await flush();
-    expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Sessions: editor gone');
+    expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Session: editor gone');
 
     await command('claudeSessionManager.rename')({ sessionId: 'a' });
     expect(mock.window.showInputBox).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'New session name' }));

@@ -1,6 +1,6 @@
 {
   "name": "claude-session-manager",
-  "displayName": "Agent Sessions",
+  "displayName": "Agent Session",
   "description": "Open, rename, pin, lock, delete, export and import Claude Code and Codex sessions",
   "version": "0.23.0",
   "publisher": "milad",
@@ -58,7 +58,7 @@
       "activitybar": [
         {
           "id": "claudeSessionManager",
-          "title": "Agent Sessions",
+          "title": "Agent Session",
           "icon": "icon.svg"
         }
       ]

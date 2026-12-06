@@ -85,6 +85,34 @@ export async function deleteSessions(provider: SessionsView, arg?: SessionArg): 
   await removeSessions(provider, sessions, what);
 }
 
+export async function archiveSessions(provider: SessionsView, arg?: SessionArg): Promise<void> {
+  const sessions = (await provider.resolve(arg)).filter((s) => !s.locked && sources[s.kind].archive);
+  const archived: Item[] = [];
+  for (const s of sessions) {
+    if (provider.flagged('locked').has(s.id)) continue;
+    try {
+      await sources[s.kind].archive!(s);
+      archived.push(s);
+    } catch (e) {
+      report(e);
+    }
+  }
+  provider.refresh();
+  if (!archived.length) return;
+  const names = archived.slice(0, 3).map((s) => `"${s.label}"`);
+  if (archived.length > 3) names.push(`and ${archived.length - 3} more`);
+  const undo = await vscode.window.showInformationMessage(`Archived ${names.join(', ')}.`, 'Unarchive');
+  if (undo !== 'Unarchive') return;
+  for (const s of archived) {
+    try {
+      await sources[s.kind].unarchive!(s.id);
+    } catch (e) {
+      report(e);
+    }
+  }
+  provider.refresh();
+}
+
 export async function deleteAllUnlocked(provider: SessionsView): Promise<void> {
   const kind = provider.tab;
   const all = await provider.items(kind);

@@ -39,6 +39,8 @@ export interface SessionSource {
   list(): Promise<Session[]>;
   open(session: Session, inTerminal?: boolean): unknown;
   keepPin(id: string): boolean;
+  archive?(item: Session): Promise<unknown>;
+  unarchive?(id: string): Promise<unknown>;
   create(): unknown;
   usage(force?: boolean): Promise<Usage>;
   rename(item: Session, name: string): Promise<unknown>;

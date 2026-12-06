@@ -4,6 +4,7 @@ import type { Kind } from './sources/types';
 import { usageStatusBar } from './statusBar/usage';
 import { codexSessionsDir, projectsDir } from './util/paths';
 import {
+  archiveSessions,
   deleteAllUnlocked,
   deleteOlderThan,
   deleteSessions,
@@ -72,6 +73,9 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('claudeSessionManager.deleteAllUnlocked', () => deleteAllUnlocked(provider)),
     vscode.commands.registerCommand('claudeSessionManager.deleteOlderThan', () => deleteOlderThan(provider)),
     vscode.commands.registerCommand('claudeSessionManager.delete', (arg?: SessionArg) => deleteSessions(provider, arg)),
+    vscode.commands.registerCommand('claudeSessionManager.archive', (arg?: SessionArg) =>
+      archiveSessions(provider, arg),
+    ),
     vscode.commands.registerCommand('claudeSessionManager.export', (arg?: SessionArg) => exportSessions(provider, arg)),
     vscode.commands.registerCommand('claudeSessionManager.import', () => importSessions(provider)),
   );

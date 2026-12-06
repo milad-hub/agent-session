@@ -143,6 +143,10 @@ describe('codex source', () => {
     expect(m.codexClient.call).toHaveBeenCalledWith('thread/name/set', { threadId: 't1', name: 'New' });
     expect(m.codexClient.call).toHaveBeenCalledWith('thread/delete', { threadId: 't1' });
     expect(m.codex.keepPin('t1')).toBe(false);
+    await m.codex.archive({ id: 't1' });
+    await m.codex.unarchive('t1');
+    expect(m.codexClient.call).toHaveBeenCalledWith('thread/archive', { threadId: 't1' });
+    expect(m.codexClient.call).toHaveBeenCalledWith('thread/unarchive', { threadId: 't1' });
   });
 
   it('exports the rollout file, and fails without one', () => {

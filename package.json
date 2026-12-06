@@ -124,6 +124,10 @@
         "title": "Export"
       },
       {
+        "command": "claudeSessionManager.archive",
+        "title": "Archive"
+      },
+      {
         "command": "claudeSessionManager.delete",
         "title": "Delete"
       }
@@ -188,9 +192,14 @@
           "group": "2_actions@1"
         },
         {
+          "command": "claudeSessionManager.archive",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmKind == 'codex' && !csmLocked",
+          "group": "2_actions@2"
+        },
+        {
           "command": "claudeSessionManager.delete",
           "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && !csmLocked",
-          "group": "2_actions@2"
+          "group": "2_actions@3"
         }
       ],
       "commandPalette": [
@@ -224,6 +233,10 @@
         },
         {
           "command": "claudeSessionManager.delete",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessionManager.archive",
           "when": "false"
         }
       ]

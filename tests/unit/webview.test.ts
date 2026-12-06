@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import { JSDOM } from 'jsdom';
 import { tempHome } from '../fixtures/env';
 import { load } from '../fixtures/impl';
@@ -59,8 +60,20 @@ describe('panel script', () => {
       { type: 'select', keys: ['k1'] },
       { type: 'open', key: 'k1' },
     ]);
-    expect(p.context('Beta')).toMatchObject({ webviewSection: 'session', key: 'k2' });
+    expect(p.context('Beta')).toMatchObject({ webviewSection: 'session', key: 'k2', csmKind: 'claude' });
     expect(p.context('Beta')).not.toHaveProperty('single');
+  });
+
+  it('marks Codex rows and locked rows for the Archive menu entry', () => {
+    const p = panel();
+    p.send({ type: 'setTab', kind: 'codex' });
+    p.send({ type: 'data', kind: 'codex', sessions: [rows[0], { ...rows[1], locked: true }] });
+    expect(p.context('Alpha')).toMatchObject({ csmKind: 'codex', csmLocked: false });
+    expect(p.context('Beta')).toMatchObject({ csmKind: 'codex', csmLocked: true });
+    const menu = JSON.parse(fs.readFileSync('package.json', 'utf8')).contributes.menus['webview/context'];
+    expect(menu.find((e: any) => e.command === 'claudeSessionManager.archive').when).toBe(
+      "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmKind == 'codex' && !csmLocked",
+    );
   });
 
   it('sends a row button for its own row only, even inside a selection', () => {

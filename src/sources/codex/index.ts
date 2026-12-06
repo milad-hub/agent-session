@@ -109,6 +109,14 @@ export const codex: SessionSource = {
     return false;
   },
 
+  archive(item) {
+    return codexClient.call('thread/archive', { threadId: item.id });
+  },
+
+  unarchive(id) {
+    return codexClient.call('thread/unarchive', { threadId: id });
+  },
+
   exportTo(item, dest) {
     if (!item.file || !fs.existsSync(item.file)) throw new Error(`No rollout file for "${item.label}"`);
     fs.copyFileSync(item.file, path.join(dest, path.basename(item.file)));

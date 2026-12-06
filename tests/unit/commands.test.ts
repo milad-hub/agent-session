@@ -200,6 +200,65 @@ describe('delete', () => {
   });
 });
 
+describe('archive', () => {
+  const codex = (id: string, extra: Record<string, unknown> = {}) => ({
+    ...session(id, NOW),
+    kind: 'codex',
+    key: `codex:${id}`,
+    ...extra,
+  });
+
+  it('archives the chosen unlocked Codex sessions, keeps pins, and unarchives only those archived', async () => {
+    const view = provider({ pinned: ['a'] });
+    view.tab = 'codex';
+    const rows = [codex('a'), codex('bad'), codex('b'), codex('c'), codex('d'), codex('held', { locked: true })];
+    view.resolve = jest.fn(async () => rows);
+    m.codex.archive = jest.fn(async (s: any) => {
+      if (s.id === 'bad') throw new Error('no such thread');
+    });
+    m.codex.unarchive = jest.fn(async (id: string) => {
+      if (id === 'b') throw new Error('unarchive failed');
+    });
+    mock.window.showInformationMessage.mockResolvedValueOnce('Unarchive');
+    await m.archiveSessions(view, { key: 'codex:a' });
+    expect((m.codex.archive as jest.Mock).mock.calls.map(([s]) => s.id)).toEqual(['a', 'bad', 'b', 'c', 'd']);
+    expect(mock.window.showWarningMessage).not.toHaveBeenCalled();
+    expect(mock.window.showInformationMessage).toHaveBeenCalledWith(
+      'Archived "Title a", "Title b", "Title c", and 1 more.',
+      'Unarchive',
+    );
+    expect((m.codex.unarchive as jest.Mock).mock.calls.map(([id]) => id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(mock.window.showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/no such thread/));
+    expect(mock.window.showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/unarchive failed/));
+    expect(view.state.data.pinned).toEqual(['a']);
+    expect(view.refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips a session locked while the archive runs', async () => {
+    const view = provider();
+    view.resolve = jest.fn(async () => [codex('a'), codex('b')]);
+    m.codex.archive = jest.fn(async () => {
+      await view.state.update('locked', ['b']);
+    });
+    await m.archiveSessions(view);
+    expect((m.codex.archive as jest.Mock).mock.calls.map(([s]) => s.id)).toEqual(['a']);
+  });
+
+  it('does nothing more when Unarchive is not chosen or nothing was archived', async () => {
+    const view = provider();
+    view.resolve = jest.fn(async () => [codex('a')]);
+    m.codex.archive = jest.fn(async () => {});
+    m.codex.unarchive = jest.fn(async () => {});
+    await m.archiveSessions(view);
+    expect(m.codex.unarchive).not.toHaveBeenCalled();
+    expect(view.refresh).toHaveBeenCalledTimes(1);
+    view.resolve = jest.fn(async () => [{ ...session('week', NOW), kind: 'claude' }]);
+    await m.archiveSessions(view);
+    expect(m.codex.archive).toHaveBeenCalledTimes(1);
+    expect(mock.window.showInformationMessage).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('delete older than', () => {
   it('offers presets and deletes unlocked sessions older than the cutoff', async () => {
     const view = provider({ locked: ['lockedOld'] });

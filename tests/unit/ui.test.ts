@@ -1,3 +1,4 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { tempHome } from '../fixtures/env';
 import { load } from '../fixtures/impl';
@@ -198,8 +199,9 @@ describe('activate', () => {
     expect(patterns).toEqual([
       [m.projectsDir, '*/*.jsonl'],
       [m.codexSessionsDir, '**/*.jsonl'],
+      [path.dirname(m.claudeAccountFile), path.basename(m.claudeAccountFile)],
     ]);
-    expect(ctx.subscriptions).toHaveLength(2 + 3 + 1 + 1 + 17);
+    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 17);
   });
 
   it('refreshes the list 1.5 s after the last file change', () => {
@@ -216,6 +218,21 @@ describe('activate', () => {
     expect(provider.refresh).not.toHaveBeenCalled();
     jest.advanceTimersByTime(1);
     expect(provider.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-reads Claude usage 1 s after Claude Code writes its account file, in every window', () => {
+    const { provider } = start({ claude: true });
+    provider.refreshUsage = jest.fn();
+    const watcher = mock.workspace.createFileSystemWatcher.mock.results[2].value;
+    const later = watcher.onDidChange.mock.calls[0][0];
+    expect(watcher.onDidCreate.mock.calls[0][0]).toBe(later);
+    later();
+    later();
+    jest.advanceTimersByTime(999);
+    expect(provider.refreshUsage).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(provider.refreshUsage).toHaveBeenCalledTimes(1);
+    expect(provider.refreshUsage).toHaveBeenCalledWith('claude', true);
   });
 
   it('runs the commands against the provider', async () => {

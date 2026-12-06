@@ -6,6 +6,7 @@ export const claudeDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir()
 export const claudeAccountFile = process.env.CLAUDE_CONFIG_DIR
   ? path.join(claudeDir, '.claude.json')
   : path.join(os.homedir(), '.claude.json');
+export const claudeSettingsFile = path.join(claudeDir, 'settings.json');
 export const projectsDir = path.join(claudeDir, 'projects');
 export const claudeArchiveDir = path.join(claudeDir, 'agent-session-archive');
 export const codexSessionsDir = path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'sessions');

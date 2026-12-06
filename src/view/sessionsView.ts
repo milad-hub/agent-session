@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { installedKinds, sources } from '../sources';
+import { lockNote } from '../sources/claude';
 import { codexClient } from '../sources/codex/client';
 import type { Item, Kind, SessionSource, Usage } from '../sources/types';
 import { formatDate, relativeTime } from '../util/time';
@@ -129,6 +130,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
     let sessions: object[] = [];
     let error: string | undefined;
     try {
+      const note = kind === 'claude' && !this.archived ? lockNote() : '';
       sessions = (await this.items(kind)).map((s) => ({
         key: s.key,
         title: s.label,
@@ -140,6 +142,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
           `Last used: ${new Date(s.mtimeMs).toLocaleString()}`,
           s.size != null ? `${(s.size / 1024).toFixed(0)} KB` : '',
           s.id,
+          s.locked ? note : '',
         ]
           .filter(Boolean)
           .join('\n'),

@@ -2,7 +2,14 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { checkSessionFile, isSessionFile, plainDir, readChunk, readJson, sidecarDir } from '../../util/files';
-import { claudeAccountFile, claudeArchiveDir, encodeProject, projectsDir, workspacePaths } from '../../util/paths';
+import {
+  claudeAccountFile,
+  claudeArchiveDir,
+  claudeSettingsFile,
+  encodeProject,
+  projectsDir,
+  workspacePaths,
+} from '../../util/paths';
 import { relativeTime } from '../../util/time';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
@@ -39,6 +46,15 @@ function skipFailing<T>(read: () => T[]): T[] {
   } catch {
     return [];
   }
+}
+
+export function lockNote(): string {
+  const days = readJson(claudeSettingsFile)?.cleanupPeriodDays;
+  const period =
+    Number.isInteger(days) && days >= 1
+      ? `${days} day(s) (cleanupPeriodDays in your user settings; project or managed settings can override it)`
+      : 'cleanupPeriodDays, 30 days unless set';
+  return `Locked against this extension's deletes only. Claude Code itself deletes sessions not used for ${period}. To keep it, unlock it, then archive it.`;
 }
 
 function inArchive(file: string): boolean {

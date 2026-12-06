@@ -71,7 +71,7 @@ describe('panel script', () => {
     expect(p.last()).toEqual({ type: 'select', keys: ['k1', 'k2'] });
     p.button('Alpha', 'Rename');
     expect(p.last()).toEqual({ type: 'cmd', cmd: 'rename', key: 'k1', single: true });
-    p.button('Beta', 'Delete');
+    p.button('Beta', 'Move to Trash');
     expect(p.last()).toEqual({ type: 'cmd', cmd: 'delete', key: 'k2', single: true });
   });
 

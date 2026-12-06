@@ -92,7 +92,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
   async items(kind: Kind | undefined = this.tab): Promise<Item[]> {
     if (!kind || !this.kinds.includes(kind)) return [];
     const seq = (this.itemsSeq[kind] = (this.itemsSeq[kind] || 0) + 1);
-    const list = await sources[kind].list(kind === 'codex' && this.archived);
+    const list = await sources[kind].list(this.archived && !!sources[kind].archive);
     const pinned = this.flagged('pinned');
     const locked = this.flagged('locked');
     const items = list
@@ -148,7 +148,13 @@ export class SessionsView implements vscode.WebviewViewProvider {
       error = (e as Error).message;
     }
     if (seq !== this.seq || !this.view) return;
-    this.view.webview.postMessage({ type: 'data', kind, sessions, error, archived: kind === 'codex' && this.archived });
+    this.view.webview.postMessage({
+      type: 'data',
+      kind,
+      sessions,
+      error,
+      archived: this.archived && !!sources[kind].archive,
+    });
   }
 
   async setTab(kind: Kind): Promise<void> {
@@ -162,13 +168,13 @@ export class SessionsView implements vscode.WebviewViewProvider {
   }
 
   showArchived(on: boolean): void {
-    if (on && this.tab !== 'codex') return;
+    if (on && !(this.tab && sources[this.tab].archive)) return;
     this.archived = on;
     this.selection = new Set();
     this.cache = {};
     this.view?.webview.postMessage({ type: 'setArchived', archived: on });
     vscode.commands.executeCommand('setContext', 'agentSession.archived', on);
-    vscode.commands.executeCommand('setContext', 'agentSession.codexTab', this.tab === 'codex');
+    vscode.commands.executeCommand('setContext', 'agentSession.archivable', !!(this.tab && sources[this.tab].archive));
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {

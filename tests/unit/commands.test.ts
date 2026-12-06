@@ -216,8 +216,8 @@ describe('archive', () => {
     m.codex.archive = jest.fn(async (s: any) => {
       if (s.id === 'bad') throw new Error('no such thread');
     });
-    m.codex.unarchive = jest.fn(async (id: string) => {
-      if (id === 'b') throw new Error('unarchive failed');
+    m.codex.unarchive = jest.fn(async (s: any) => {
+      if (s.id === 'b') throw new Error('unarchive failed');
     });
     mock.window.showInformationMessage.mockResolvedValueOnce('Unarchive');
     await m.archiveSessions(view, { key: 'codex:a' });
@@ -227,7 +227,7 @@ describe('archive', () => {
       'Archived "Title a", "Title b", "Title c", and 1 more.',
       'Unarchive',
     );
-    expect((m.codex.unarchive as jest.Mock).mock.calls.map(([id]) => id)).toEqual(['a', 'b', 'c', 'd']);
+    expect((m.codex.unarchive as jest.Mock).mock.calls.map(([s]) => s.id)).toEqual(['a', 'b', 'c', 'd']);
     expect(mock.window.showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/no such thread/));
     expect(mock.window.showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/unarchive failed/));
     expect(view.state.data.pinned).toEqual(['a']);
@@ -265,8 +265,8 @@ describe('archived list', () => {
   it('unarchives the chosen sessions and reports failures', async () => {
     const view = provider();
     view.resolve = jest.fn(async () => [codex('a'), codex('bad')]);
-    m.codex.unarchive = jest.fn(async (id: string) => {
-      if (id === 'bad') throw new Error('gone');
+    m.codex.unarchive = jest.fn(async (s: any) => {
+      if (s.id === 'bad') throw new Error('gone');
     });
     await m.unarchiveSessions(view, { key: 'codex:a' });
     expect(mock.window.showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/gone/));

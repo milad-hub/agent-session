@@ -105,7 +105,7 @@ export async function archiveSessions(provider: SessionsView, arg?: SessionArg):
   if (undo !== 'Unarchive') return;
   for (const s of archived) {
     try {
-      await sources[s.kind].unarchive!(s.id);
+      await sources[s.kind].unarchive!(s);
     } catch (e) {
       report(e);
     }
@@ -122,7 +122,7 @@ export async function unarchiveSessions(provider: SessionsView, arg?: SessionArg
   let count = 0;
   for (const s of await provider.resolve(arg)) {
     try {
-      await sources[s.kind].unarchive!(s.id);
+      await sources[s.kind].unarchive!(s);
       count++;
     } catch (e) {
       report(e);

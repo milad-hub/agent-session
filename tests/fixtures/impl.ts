@@ -14,7 +14,7 @@ export function load(): any {
     jest.doMock('vscode', () => vscode);
     const src = (file: string) => jest.requireActual(`../../src/${file}`);
     const paths = src('util/paths');
-    [paths.claudeDir, paths.claudeAccountFile, paths.projectsDir].forEach((p: string) =>
+    [paths.claudeDir, paths.claudeAccountFile, paths.projectsDir, paths.claudeArchiveDir].forEach((p: string) =>
       insideTestHome(p, process.env.CLAUDE_CONFIG_DIR),
     );
     insideTestHome(paths.codexSessionsDir, process.env.CODEX_HOME);
@@ -31,6 +31,7 @@ export function load(): any {
       claudeDir: paths.claudeDir,
       claudeAccountFile: paths.claudeAccountFile,
       projectsDir: paths.projectsDir,
+      claudeArchiveDir: paths.claudeArchiveDir,
       codexSessionsDir: paths.codexSessionsDir,
       encodeProject: paths.encodeProject,
       normalizePath: paths.normalizePath,

@@ -1,9 +1,9 @@
 {
-  "name": "claude-session-manager",
+  "name": "agent-session",
   "displayName": "Agent Session",
   "description": "Open, rename, pin, lock, delete, export and import Claude Code and Codex sessions",
   "version": "0.23.0",
-  "publisher": "milad",
+  "publisher": "milad445",
   "author": "Milad Jokar (https://github.com/milad-hub)",
   "license": "MIT",
   "homepage": "https://github.com/milad-hub/agent-session#readme",
@@ -59,16 +59,16 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "claudeSessionManager",
+          "id": "agentSession",
           "title": "Agent Session",
           "icon": "icon.svg"
         }
       ]
     },
     "views": {
-      "claudeSessionManager": [
+      "agentSession": [
         {
-          "id": "claudeSessionManager.sessions",
+          "id": "agentSession.sessions",
           "name": "Sessions",
           "type": "webview"
         }
@@ -76,208 +76,208 @@
     },
     "commands": [
       {
-        "command": "claudeSessionManager.refresh",
+        "command": "agentSession.refresh",
         "title": "Refresh",
         "icon": "$(refresh)"
       },
       {
-        "command": "claudeSessionManager.import",
+        "command": "agentSession.import",
         "title": "Import Sessions",
         "icon": "$(cloud-download)"
       },
       {
-        "command": "claudeSessionManager.deleteAllUnlocked",
+        "command": "agentSession.deleteAllUnlocked",
         "title": "Delete All Unlocked Sessions",
         "icon": "$(clear-all)"
       },
       {
-        "command": "claudeSessionManager.deleteOlderThan",
+        "command": "agentSession.deleteOlderThan",
         "title": "Delete Unlocked Sessions Older Than…",
         "icon": "$(history)"
       },
       {
-        "command": "claudeSessionManager.open",
+        "command": "agentSession.open",
         "title": "Open"
       },
       {
-        "command": "claudeSessionManager.rename",
+        "command": "agentSession.rename",
         "title": "Rename"
       },
       {
-        "command": "claudeSessionManager.pin",
+        "command": "agentSession.pin",
         "title": "Pin"
       },
       {
-        "command": "claudeSessionManager.unpin",
+        "command": "agentSession.unpin",
         "title": "Unpin"
       },
       {
-        "command": "claudeSessionManager.lock",
+        "command": "agentSession.lock",
         "title": "Lock (protect from delete)"
       },
       {
-        "command": "claudeSessionManager.unlock",
+        "command": "agentSession.unlock",
         "title": "Unlock"
       },
       {
-        "command": "claudeSessionManager.export",
+        "command": "agentSession.export",
         "title": "Export"
       },
       {
-        "command": "claudeSessionManager.archive",
+        "command": "agentSession.archive",
         "title": "Archive"
       },
       {
-        "command": "claudeSessionManager.unarchive",
+        "command": "agentSession.unarchive",
         "title": "Unarchive"
       },
       {
-        "command": "claudeSessionManager.showArchived",
+        "command": "agentSession.showArchived",
         "title": "Show Archived Codex Sessions",
         "icon": "$(archive)"
       },
       {
-        "command": "claudeSessionManager.showActive",
+        "command": "agentSession.showActive",
         "title": "Show Active Codex Sessions",
         "icon": "$(list-flat)"
       },
       {
-        "command": "claudeSessionManager.delete",
+        "command": "agentSession.delete",
         "title": "Delete"
       }
     ],
     "menus": {
       "view/title": [
         {
-          "command": "claudeSessionManager.import",
-          "when": "view == claudeSessionManager.sessions && !claudeSessionManager.archived",
+          "command": "agentSession.import",
+          "when": "view == agentSession.sessions && !agentSession.archived",
           "group": "navigation@1"
         },
         {
-          "command": "claudeSessionManager.refresh",
-          "when": "view == claudeSessionManager.sessions",
+          "command": "agentSession.refresh",
+          "when": "view == agentSession.sessions",
           "group": "navigation@2"
         },
         {
-          "command": "claudeSessionManager.deleteOlderThan",
-          "when": "view == claudeSessionManager.sessions && !claudeSessionManager.archived",
+          "command": "agentSession.deleteOlderThan",
+          "when": "view == agentSession.sessions && !agentSession.archived",
           "group": "navigation@3"
         },
         {
-          "command": "claudeSessionManager.deleteAllUnlocked",
-          "when": "view == claudeSessionManager.sessions && !claudeSessionManager.archived",
+          "command": "agentSession.deleteAllUnlocked",
+          "when": "view == agentSession.sessions && !agentSession.archived",
           "group": "navigation@4"
         },
         {
-          "command": "claudeSessionManager.showArchived",
-          "when": "view == claudeSessionManager.sessions && claudeSessionManager.codexTab && !claudeSessionManager.archived",
+          "command": "agentSession.showArchived",
+          "when": "view == agentSession.sessions && agentSession.codexTab && !agentSession.archived",
           "group": "navigation@0"
         },
         {
-          "command": "claudeSessionManager.showActive",
-          "when": "view == claudeSessionManager.sessions && claudeSessionManager.archived",
+          "command": "agentSession.showActive",
+          "when": "view == agentSession.sessions && agentSession.archived",
           "group": "navigation@0"
         }
       ],
       "webview/context": [
         {
-          "command": "claudeSessionManager.open",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session'",
+          "command": "agentSession.open",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session'",
           "group": "0_open@0"
         },
         {
-          "command": "claudeSessionManager.pin",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && !csmPinned && !csmArchived",
+          "command": "agentSession.pin",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionPinned && !agentSessionArchived",
           "group": "1_flags@0"
         },
         {
-          "command": "claudeSessionManager.unpin",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmPinned && !csmArchived",
+          "command": "agentSession.unpin",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && agentSessionPinned && !agentSessionArchived",
           "group": "1_flags@0"
         },
         {
-          "command": "claudeSessionManager.lock",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && !csmLocked && !csmArchived",
+          "command": "agentSession.lock",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionLocked && !agentSessionArchived",
           "group": "1_flags@1"
         },
         {
-          "command": "claudeSessionManager.unlock",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmLocked && !csmArchived",
+          "command": "agentSession.unlock",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && agentSessionLocked && !agentSessionArchived",
           "group": "1_flags@1"
         },
         {
-          "command": "claudeSessionManager.rename",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && !csmArchived",
+          "command": "agentSession.rename",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived",
           "group": "2_actions@0"
         },
         {
-          "command": "claudeSessionManager.export",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && !csmArchived",
+          "command": "agentSession.export",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived",
           "group": "2_actions@1"
         },
         {
-          "command": "claudeSessionManager.archive",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmKind == 'codex' && !csmLocked && !csmArchived",
+          "command": "agentSession.archive",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && agentSessionKind == 'codex' && !agentSessionLocked && !agentSessionArchived",
           "group": "2_actions@2"
         },
         {
-          "command": "claudeSessionManager.unarchive",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmArchived",
+          "command": "agentSession.unarchive",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && agentSessionArchived",
           "group": "2_actions@2"
         },
         {
-          "command": "claudeSessionManager.delete",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && !csmLocked",
+          "command": "agentSession.delete",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionLocked",
           "group": "2_actions@3"
         }
       ],
       "commandPalette": [
         {
-          "command": "claudeSessionManager.open",
+          "command": "agentSession.open",
           "when": "false"
         },
         {
-          "command": "claudeSessionManager.rename",
+          "command": "agentSession.rename",
           "when": "false"
         },
         {
-          "command": "claudeSessionManager.pin",
+          "command": "agentSession.pin",
           "when": "false"
         },
         {
-          "command": "claudeSessionManager.unpin",
+          "command": "agentSession.unpin",
           "when": "false"
         },
         {
-          "command": "claudeSessionManager.lock",
+          "command": "agentSession.lock",
           "when": "false"
         },
         {
-          "command": "claudeSessionManager.unlock",
+          "command": "agentSession.unlock",
           "when": "false"
         },
         {
-          "command": "claudeSessionManager.export",
+          "command": "agentSession.export",
           "when": "false"
         },
         {
-          "command": "claudeSessionManager.delete",
+          "command": "agentSession.delete",
           "when": "false"
         },
         {
-          "command": "claudeSessionManager.archive",
+          "command": "agentSession.archive",
           "when": "false"
         },
         {
-          "command": "claudeSessionManager.unarchive",
+          "command": "agentSession.unarchive",
           "when": "false"
         },
         {
-          "command": "claudeSessionManager.showArchived",
+          "command": "agentSession.showArchived",
           "when": "false"
         },
         {
-          "command": "claudeSessionManager.showActive",
+          "command": "agentSession.showActive",
           "when": "false"
         }
       ]

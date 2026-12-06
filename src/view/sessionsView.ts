@@ -167,8 +167,8 @@ export class SessionsView implements vscode.WebviewViewProvider {
     this.selection = new Set();
     this.cache = {};
     this.view?.webview.postMessage({ type: 'setArchived', archived: on });
-    vscode.commands.executeCommand('setContext', 'claudeSessionManager.archived', on);
-    vscode.commands.executeCommand('setContext', 'claudeSessionManager.codexTab', this.tab === 'codex');
+    vscode.commands.executeCommand('setContext', 'agentSession.archived', on);
+    vscode.commands.executeCommand('setContext', 'agentSession.codexTab', this.tab === 'codex');
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -185,7 +185,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
       if (msg.type === 'open') this.target({ key: msg.key }).then((s) => s && openSession(s, this.cache[s.kind]));
       if (msg.type === 'new') Promise.resolve(this.source.create()).catch(report);
       if (msg.type === 'cmd')
-        vscode.commands.executeCommand(`claudeSessionManager.${msg.cmd}`, { key: msg.key, single: msg.single });
+        vscode.commands.executeCommand(`agentSession.${msg.cmd}`, { key: msg.key, single: msg.single });
     });
     const timer = setInterval(() => view.visible && this.refresh(), 60 * 1000);
     view.onDidChangeVisibility(() => view.visible && this.refresh());

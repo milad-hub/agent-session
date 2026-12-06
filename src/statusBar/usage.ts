@@ -37,13 +37,13 @@ export function usageStatusBar(provider: SessionsView): vscode.Disposable[] {
   for (const kind of provider.kinds) {
     const s = STATUS[kind];
     const item = vscode.window.createStatusBarItem(
-      `claudeSessionManager.usage.${kind}`,
+      `agentSession.usage.${kind}`,
       vscode.StatusBarAlignment.Right,
       s.priority,
     );
     item.name = `${s.name} usage`;
     item.color = s.color;
-    item.command = { command: 'claudeSessionManager.showUsage', title: 'Show usage', arguments: [kind] };
+    item.command = { command: 'agentSession.showUsage', title: 'Show usage', arguments: [kind] };
     items[kind] = item;
   }
   const paint = (kind: Kind) => {

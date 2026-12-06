@@ -42,7 +42,7 @@ export class CodexClient {
     };
     proc.on('error', fail);
     proc.on('exit', () => fail(new Error('Codex app-server exited. Is the Codex CLI installed and on PATH?')));
-    this.ready = this.send('initialize', { clientInfo: { name: 'claude-session-manager', version: '1' } }).then(() => {
+    this.ready = this.send('initialize', { clientInfo: { name: 'agent-session', version: '1' } }).then(() => {
       proc.stdin!.write(JSON.stringify({ method: 'initialized' }) + '\n');
     });
   }

@@ -28,7 +28,7 @@ Tests run against a mock of the VS Code API (`tests/fixtures/mocks/vscode.ts`) a
 
 ## Rules that are easy to break
 
-- **Extension ID and command IDs.** `name`, `publisher` and the `claudeSessionManager.*` IDs are tied to the pins and locks users have saved: VS Code keys that state by extension ID. They change only together with the planned migration that carries pins and locks over. Never rename them on their own.
+- **Extension ID and command IDs.** `name` and `publisher` form the extension ID, and VS Code keys the pins and locks users have saved by it, so changing either drops that state: never rename them without a migration. The `agentSession.*` command IDs only affect keybindings, but renaming them breaks those too.
 - **README.md is the specification.** Every change updates its feature table, the data-format sections it touches, and the version history.
 - **No comments in code.** Names carry the meaning.
 - **No runtime dependencies.** Development tools only.

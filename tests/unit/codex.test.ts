@@ -290,18 +290,123 @@ describe('CodexClient', () => {
     }
   });
 
-  it('times out a request after 30 seconds', async () => {
-    jest.useFakeTimers();
+  function fakeProc() {
+    const { PassThrough } = jest.requireActual('stream');
+    const { EventEmitter } = jest.requireActual('events');
+    const proc = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(),
+      stdout: new PassThrough(),
+      kill: jest.fn(),
+    });
+    const sent: any[] = [];
+    proc.stdin.on('data', (d: Buffer) =>
+      d
+        .toString()
+        .trim()
+        .split('\n')
+        .forEach((l) => sent.push(JSON.parse(l))),
+    );
+    const answer = (id: number, result: unknown) => proc.stdout.write(JSON.stringify({ id, result }) + '\n');
+    spawnSpy.mockImplementationOnce((() => proc) as any);
+    return { proc, sent, answer };
+  }
+
+  const tick = () => new Promise((r) => jest.requireActual('timers').setImmediate(r));
+
+  it('times out after 30 seconds, closes that process and starts a new one next time', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
     const client = new m.CodexClient();
-    client.proc = { stdin: { write: jest.fn() } };
-    client.pending = new Map();
-    client.nextId = 0;
-    const pending = client.send('slow', {});
-    expect(client.proc.stdin.write).toHaveBeenCalledWith(JSON.stringify({ id: 1, method: 'slow', params: {} }) + '\n');
-    jest.advanceTimersByTime(30000);
-    await expect(pending).rejects.toThrow('Codex slow timed out');
-    expect(client.pending.size).toBe(0);
-    jest.useRealTimers();
+    try {
+      const first = fakeProc();
+      const call = client.call('slow');
+      await tick();
+      first.answer(1, {});
+      await tick();
+      jest.advanceTimersByTime(30000);
+      await expect(call).rejects.toThrow(
+        'Codex slow timed out and the app-server was restarted. A change may still have happened.',
+      );
+      expect(first.proc.kill).toHaveBeenCalled();
+      expect(first.proc.stdin.writableEnded).toBe(true);
+      expect(client.proc).toBeUndefined();
+      const second = fakeProc();
+      const again = client.call('echo');
+      await tick();
+      second.answer(1, {});
+      await tick();
+      first.proc.emit('exit');
+      first.answer(2, 'stale');
+      second.answer(2, 'fresh');
+      await expect(again).resolves.toBe('fresh');
+      expect(client.proc).toBe(second.proc);
+    } finally {
+      client.dispose();
+      jest.useRealTimers();
+    }
+  });
+
+  it('restarts when initialize hangs, and ignores a write error on a closed stdin', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+    const client = new m.CodexClient();
+    try {
+      const first = fakeProc();
+      const call = client.call('echo');
+      await tick();
+      jest.advanceTimersByTime(30000);
+      await expect(call).rejects.toThrow('Codex initialize timed out');
+      expect(() => first.proc.stdin.emit('error', new Error('EPIPE'))).not.toThrow();
+      const second = fakeProc();
+      const again = client.call('echo', 'ok');
+      await tick();
+      second.answer(1, {});
+      await tick();
+      second.answer(2, 'ok');
+      await expect(again).resolves.toBe('ok');
+    } finally {
+      client.dispose();
+      jest.useRealTimers();
+    }
+  });
+
+  it('drops a connection whose stdin fails and fails its pending calls', async () => {
+    const client = new m.CodexClient();
+    const first = fakeProc();
+    const call = client.call('echo');
+    await tick();
+    first.proc.stdin.emit('error', new Error('EPIPE'));
+    await expect(call).rejects.toThrow('Codex app-server was restarted. A change may still have happened.');
+    expect(client.proc).toBeUndefined();
+    expect(first.proc.kill).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a call that was waiting for a process disposed meanwhile', async () => {
+    const client = new m.CodexClient();
+    const first = fakeProc();
+    const call = client.call('echo');
+    await tick();
+    first.answer(1, {});
+    client.dispose();
+    await expect(call).rejects.toThrow('Codex app-server was restarted. Try again.');
+  });
+
+  it('kills the whole process tree on Windows', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    const client = new m.CodexClient();
+    try {
+      const first = fakeProc();
+      Object.assign(first.proc, { pid: 4242 });
+      client.call('echo').catch(() => {});
+      spawnSpy.mockImplementationOnce((() => ({})) as any);
+      client.dispose();
+      expect(spawnSpy).toHaveBeenLastCalledWith('taskkill', ['/pid', '4242', '/T', '/F'], {
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+      expect(first.proc.kill).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(process, 'platform', platform);
+    }
   });
 
   it('disposes safely when never started', () => {

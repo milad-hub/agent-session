@@ -7,21 +7,16 @@ interface Waiter {
   reject(error: Error): void;
 }
 
-export class CodexClient {
-  proc?: ChildProcess;
-  pending!: Map<number, Waiter>;
-  nextId!: number;
-  ready?: Promise<void>;
+class Connection {
+  readonly pending = new Map<number, Waiter>();
+  nextId = 0;
+  closed = false;
+  ready: Promise<void>;
 
-  start(): void {
-    const bundled = onPath('codex') ? undefined : bundledCodex();
-    const options: SpawnOptions = { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true };
-    this.proc = bundled
-      ? spawn(bundled, ['app-server'], options)
-      : spawn('codex app-server', { ...options, shell: true });
-    this.pending = new Map();
-    this.nextId = 0;
-    const proc = this.proc;
+  constructor(
+    readonly proc: ChildProcess,
+    private readonly onTimeout: (conn: Connection) => void,
+  ) {
     readline.createInterface({ input: proc.stdout! }).on('line', (line) => {
       let msg;
       try {
@@ -35,42 +30,91 @@ export class CodexClient {
       if (msg.error) waiter.reject(new Error(msg.error.message || JSON.stringify(msg.error)));
       else waiter.resolve(msg.result);
     });
-    const fail = (err: Error) => {
-      for (const w of this.pending.values()) w.reject(err);
-      this.pending.clear();
-      if (this.proc === proc) this.proc = undefined;
-    };
-    proc.on('error', fail);
-    proc.on('exit', () => fail(new Error('Codex app-server exited. Is the Codex CLI installed and on PATH?')));
-    this.ready = this.send('initialize', { clientInfo: { name: 'agent-session', version: '1' } }).then(() => {
-      proc.stdin!.write(JSON.stringify({ method: 'initialized' }) + '\n');
-    });
+    this.ready = this.send('initialize', { clientInfo: { name: 'agent-session', version: '1' } }).then(() =>
+      this.write({ method: 'initialized' }),
+    );
+    this.ready.catch(() => {});
+  }
+
+  fail(err: Error): void {
+    for (const w of this.pending.values()) w.reject(err);
+    this.pending.clear();
+  }
+
+  write(msg: unknown): void {
+    this.proc.stdin!.write(JSON.stringify(msg) + '\n');
   }
 
   send(method: string, params?: unknown): Promise<any> {
+    if (this.closed) return Promise.reject(new Error('Codex app-server was restarted. Try again.'));
     const id = ++this.nextId;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`Codex ${method} timed out`));
+        reject(
+          new Error(`Codex ${method} timed out and the app-server was restarted. A change may still have happened.`),
+        );
+        this.onTimeout(this);
       }, 30000);
       this.pending.set(id, {
         resolve: (v) => (clearTimeout(timer), resolve(v)),
         reject: (e) => (clearTimeout(timer), reject(e)),
       });
-      this.proc!.stdin!.write(JSON.stringify({ id, method, params }) + '\n');
+      this.write({ id, method, params });
     });
   }
 
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.fail(new Error('Codex app-server was restarted. A change may still have happened.'));
+    this.proc.stdin!.end();
+    if (process.platform === 'win32' && this.proc.pid) {
+      spawn('taskkill', ['/pid', String(this.proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    } else {
+      this.proc.kill();
+    }
+  }
+}
+
+export class CodexClient {
+  conn?: Connection;
+
+  get proc(): ChildProcess | undefined {
+    return this.conn?.proc;
+  }
+
+  start(): Connection {
+    const bundled = onPath('codex') ? undefined : bundledCodex();
+    const options: SpawnOptions = { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true };
+    const proc = bundled
+      ? spawn(bundled, ['app-server'], options)
+      : spawn('codex app-server', { ...options, shell: true });
+    const conn = new Connection(proc, (c) => this.drop(c));
+    const fail = (err: Error) => {
+      conn.fail(err);
+      if (this.conn === conn) this.conn = undefined;
+    };
+    proc.stdin!.on('error', () => this.drop(conn));
+    proc.on('error', fail);
+    proc.on('exit', () => fail(new Error('Codex app-server exited. Is the Codex CLI installed and on PATH?')));
+    this.conn = conn;
+    return conn;
+  }
+
+  private drop(conn: Connection): void {
+    if (this.conn === conn) this.conn = undefined;
+    conn.close();
+  }
+
   async call(method: string, params?: unknown): Promise<any> {
-    if (!this.proc) this.start();
-    await this.ready;
-    return this.send(method, params);
+    const conn = this.conn ?? this.start();
+    await conn.ready;
+    return conn.send(method, params);
   }
 
   dispose(): void {
-    if (this.proc) this.proc.kill();
-    this.proc = undefined;
+    if (this.conn) this.drop(this.conn);
   }
 }
 

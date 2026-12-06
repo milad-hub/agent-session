@@ -16,6 +16,7 @@ let tab = document.body.dataset.tab;
 let sessions = [];
 let error = null;
 let loading = true;
+let archived = false;
 let selected = new Set();
 let anchor = null;
 const usageBox = document.getElementById('usage');
@@ -149,7 +150,7 @@ function row(s) {
   const el = document.createElement('div');
   el.className = 'row' + (selected.has(s.key) ? ' selected' : '');
   el.title = s.tooltip;
-  el.dataset.vscodeContext = JSON.stringify({ webviewSection: 'session', key: s.key, csmPinned: s.pinned, csmLocked: s.locked, csmKind: tab, preventDefaultContextMenuItems: true });
+  el.dataset.vscodeContext = JSON.stringify({ webviewSection: 'session', key: s.key, csmPinned: s.pinned, csmLocked: s.locked, csmKind: tab, csmArchived: archived, preventDefaultContextMenuItems: true });
   const icon = document.createElement('span');
   icon.className = 'icon';
   icon.innerHTML = ICONS[s.pinned ? 'pin' : 'chat'];
@@ -159,7 +160,7 @@ function row(s) {
   title.textContent = s.title;
   const actions = document.createElement('span');
   actions.className = 'actions';
-  actions.append(
+  if (!archived) actions.append(
     s.pinned ? button('unpin', 'unpin', 'Unpin', s.key) : button('pin', 'pin', 'Pin', s.key),
     s.locked ? button('unlock', 'unlock', 'Unlock', s.key) : button('lock', 'lock', 'Lock', s.key),
     button('rename', 'rename', 'Rename', s.key),
@@ -217,7 +218,7 @@ function render() {
   const items = visible();
   if (!items.length) {
     if (loading) return message('Loading…');
-    return message(sessions.length ? 'No matching sessions.' : 'No sessions for this repo.');
+    return message(sessions.length ? 'No matching sessions.' : archived ? 'No archived sessions for this repo.' : 'No sessions for this repo.');
   }
   list.replaceChildren(...items.map(row));
 }
@@ -238,7 +239,7 @@ list.addEventListener('keydown', e => {
     vscode.postMessage({ type: 'open', key: target });
   } else if (e.key === 'Delete' && target) {
     vscode.postMessage({ type: 'cmd', cmd: 'delete', key: target });
-  } else if (e.key === 'F2' && target) {
+  } else if (e.key === 'F2' && target && !archived) {
     vscode.postMessage({ type: 'cmd', cmd: 'rename', key: target, single: true });
   }
 });
@@ -251,6 +252,16 @@ search.addEventListener('input', () => {
 
 window.addEventListener('message', e => {
   const msg = e.data;
+  if (msg.type === 'setArchived') {
+    archived = msg.archived;
+    sessions = [];
+    selected = new Set();
+    anchor = null;
+    loading = true;
+    search.placeholder = archived ? 'Search archived sessions' : 'Search sessions';
+    render();
+    return;
+  }
   if (msg.type === 'setTab') {
     if (msg.kind === tab) return;
     tab = msg.kind;
@@ -277,6 +288,8 @@ window.addEventListener('message', e => {
   if (msg.type !== 'data') return;
   loading = false;
   error = msg.error || null;
+  archived = !!msg.archived;
+  search.placeholder = archived ? 'Search archived sessions' : 'Search sessions';
   sessions = msg.sessions;
   reconcile();
   render();

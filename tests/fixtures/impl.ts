@@ -54,6 +54,7 @@ export function load(): any {
       openSession: commands.openSession,
       removeSessions: commands.removeSessions,
       archiveSessions: commands.archiveSessions,
+      unarchiveSessions: commands.unarchiveSessions,
       deleteSessions: commands.deleteSessions,
       deleteAllUnlocked: commands.deleteAllUnlocked,
       deleteOlderThan: commands.deleteOlderThan,

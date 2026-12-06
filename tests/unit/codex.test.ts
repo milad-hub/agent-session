@@ -90,6 +90,8 @@ describe('codex source', () => {
     ]);
     expect(m.codexClient.call).toHaveBeenNthCalledWith(1, 'thread/list', { limit: 200, cursor: null });
     expect(m.codexClient.call).toHaveBeenNthCalledWith(2, 'thread/list', { limit: 200, cursor: 'c2' });
+    await m.codex.list(true);
+    expect(m.codexClient.call).toHaveBeenNthCalledWith(3, 'thread/list', { limit: 200, cursor: null, archived: true });
   });
 
   it('maps rate limits, credits and the account', async () => {

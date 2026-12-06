@@ -113,9 +113,30 @@ export async function archiveSessions(provider: SessionsView, arg?: SessionArg):
   provider.refresh();
 }
 
+function inArchive(provider: SessionsView): boolean {
+  if (provider.archived) vscode.window.showInformationMessage('Go back to the active sessions first.');
+  return provider.archived;
+}
+
+export async function unarchiveSessions(provider: SessionsView, arg?: SessionArg): Promise<void> {
+  let count = 0;
+  for (const s of await provider.resolve(arg)) {
+    try {
+      await sources[s.kind].unarchive!(s.id);
+      count++;
+    } catch (e) {
+      report(e);
+    }
+  }
+  provider.refresh();
+  if (count) vscode.window.showInformationMessage(`Unarchived ${count} session(s).`);
+}
+
 export async function deleteAllUnlocked(provider: SessionsView): Promise<void> {
+  if (inArchive(provider)) return;
   const kind = provider.tab;
   const all = await provider.items(kind);
+  if (inArchive(provider)) return;
   const sessions = all.filter((s) => !s.locked);
   if (!sessions.length) {
     vscode.window.showInformationMessage('No unlocked sessions to delete.');
@@ -129,6 +150,7 @@ export async function deleteAllUnlocked(provider: SessionsView): Promise<void> {
 }
 
 export async function deleteOlderThan(provider: SessionsView): Promise<void> {
+  if (inArchive(provider)) return;
   const kind = provider.tab;
   if (!kind) return;
   const name = sources[kind].name;
@@ -147,7 +169,9 @@ export async function deleteOlderThan(provider: SessionsView): Promise<void> {
     days = Number(input);
   }
   const cutoff = Date.now() - days * 86400 * 1000;
-  const old = (await provider.items(kind)).filter((s) => s.mtimeMs < cutoff);
+  const all = await provider.items(kind);
+  if (inArchive(provider)) return;
+  const old = all.filter((s) => s.mtimeMs < cutoff);
   const sessions = old.filter((s) => !s.locked);
   if (!sessions.length) {
     vscode.window.showInformationMessage(`No unlocked ${name} sessions older than ${days} day(s).`);
@@ -208,7 +232,7 @@ export async function exportSessions(provider: SessionsView, arg?: SessionArg): 
 
 export async function importSessions(provider: SessionsView): Promise<void> {
   const source = provider.source;
-  if (!source) return;
+  if (!source || inArchive(provider)) return;
   const files = await vscode.window.showOpenDialog({
     canSelectMany: true,
     filters: { [`${source.name} session`]: ['jsonl'] },

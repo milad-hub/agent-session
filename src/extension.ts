@@ -5,6 +5,7 @@ import { usageStatusBar } from './statusBar/usage';
 import { codexSessionsDir, projectsDir } from './util/paths';
 import {
   archiveSessions,
+  unarchiveSessions,
   deleteAllUnlocked,
   deleteOlderThan,
   deleteSessions,
@@ -75,6 +76,15 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('claudeSessionManager.delete', (arg?: SessionArg) => deleteSessions(provider, arg)),
     vscode.commands.registerCommand('claudeSessionManager.archive', (arg?: SessionArg) =>
       archiveSessions(provider, arg),
+    ),
+    vscode.commands.registerCommand('claudeSessionManager.unarchive', (arg?: SessionArg) =>
+      unarchiveSessions(provider, arg),
+    ),
+    ...[true, false].map((on) =>
+      vscode.commands.registerCommand(`claudeSessionManager.${on ? 'showArchived' : 'showActive'}`, () => {
+        provider.showArchived(on);
+        provider.refresh();
+      }),
     ),
     vscode.commands.registerCommand('claudeSessionManager.export', (arg?: SessionArg) => exportSessions(provider, arg)),
     vscode.commands.registerCommand('claudeSessionManager.import', () => importSessions(provider)),

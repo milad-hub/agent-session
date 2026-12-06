@@ -128,6 +128,20 @@
         "title": "Archive"
       },
       {
+        "command": "claudeSessionManager.unarchive",
+        "title": "Unarchive"
+      },
+      {
+        "command": "claudeSessionManager.showArchived",
+        "title": "Show Archived Codex Sessions",
+        "icon": "$(archive)"
+      },
+      {
+        "command": "claudeSessionManager.showActive",
+        "title": "Show Active Codex Sessions",
+        "icon": "$(list-flat)"
+      },
+      {
         "command": "claudeSessionManager.delete",
         "title": "Delete"
       }
@@ -136,7 +150,7 @@
       "view/title": [
         {
           "command": "claudeSessionManager.import",
-          "when": "view == claudeSessionManager.sessions",
+          "when": "view == claudeSessionManager.sessions && !claudeSessionManager.archived",
           "group": "navigation@1"
         },
         {
@@ -146,13 +160,23 @@
         },
         {
           "command": "claudeSessionManager.deleteOlderThan",
-          "when": "view == claudeSessionManager.sessions",
+          "when": "view == claudeSessionManager.sessions && !claudeSessionManager.archived",
           "group": "navigation@3"
         },
         {
           "command": "claudeSessionManager.deleteAllUnlocked",
-          "when": "view == claudeSessionManager.sessions",
+          "when": "view == claudeSessionManager.sessions && !claudeSessionManager.archived",
           "group": "navigation@4"
+        },
+        {
+          "command": "claudeSessionManager.showArchived",
+          "when": "view == claudeSessionManager.sessions && claudeSessionManager.codexTab && !claudeSessionManager.archived",
+          "group": "navigation@0"
+        },
+        {
+          "command": "claudeSessionManager.showActive",
+          "when": "view == claudeSessionManager.sessions && claudeSessionManager.archived",
+          "group": "navigation@0"
         }
       ],
       "webview/context": [
@@ -163,37 +187,42 @@
         },
         {
           "command": "claudeSessionManager.pin",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && !csmPinned",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && !csmPinned && !csmArchived",
           "group": "1_flags@0"
         },
         {
           "command": "claudeSessionManager.unpin",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmPinned",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmPinned && !csmArchived",
           "group": "1_flags@0"
         },
         {
           "command": "claudeSessionManager.lock",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && !csmLocked",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && !csmLocked && !csmArchived",
           "group": "1_flags@1"
         },
         {
           "command": "claudeSessionManager.unlock",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmLocked",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmLocked && !csmArchived",
           "group": "1_flags@1"
         },
         {
           "command": "claudeSessionManager.rename",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session'",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && !csmArchived",
           "group": "2_actions@0"
         },
         {
           "command": "claudeSessionManager.export",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session'",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && !csmArchived",
           "group": "2_actions@1"
         },
         {
           "command": "claudeSessionManager.archive",
-          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmKind == 'codex' && !csmLocked",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmKind == 'codex' && !csmLocked && !csmArchived",
+          "group": "2_actions@2"
+        },
+        {
+          "command": "claudeSessionManager.unarchive",
+          "when": "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmArchived",
           "group": "2_actions@2"
         },
         {
@@ -237,6 +266,18 @@
         },
         {
           "command": "claudeSessionManager.archive",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessionManager.unarchive",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessionManager.showArchived",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessionManager.showActive",
           "when": "false"
         }
       ]

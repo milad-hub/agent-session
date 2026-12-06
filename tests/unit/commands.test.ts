@@ -259,6 +259,51 @@ describe('archive', () => {
   });
 });
 
+describe('archived list', () => {
+  const codex = (id: string) => ({ ...session(id, NOW), kind: 'codex', key: `codex:${id}` });
+
+  it('unarchives the chosen sessions and reports failures', async () => {
+    const view = provider();
+    view.resolve = jest.fn(async () => [codex('a'), codex('bad')]);
+    m.codex.unarchive = jest.fn(async (id: string) => {
+      if (id === 'bad') throw new Error('gone');
+    });
+    await m.unarchiveSessions(view, { key: 'codex:a' });
+    expect(mock.window.showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/gone/));
+    expect(mock.window.showInformationMessage).toHaveBeenCalledWith('Unarchived 1 session(s).');
+    expect(view.refresh).toHaveBeenCalled();
+    view.resolve = jest.fn(async () => []);
+    await m.unarchiveSessions(view);
+    expect(mock.window.showInformationMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses bulk deletes while the archived list is shown', async () => {
+    const view = provider();
+    view.archived = true;
+    await m.deleteAllUnlocked(view);
+    await m.deleteOlderThan(view);
+    expect(mock.window.showInformationMessage).toHaveBeenCalledWith('Go back to the active sessions first.');
+    expect(mock.window.showQuickPick).not.toHaveBeenCalled();
+    expect(m.claude.remove).not.toHaveBeenCalled();
+    await m.importSessions(view);
+    expect(mock.window.showOpenDialog).not.toHaveBeenCalled();
+  });
+
+  it('does not delete archived sessions when the list is switched during a bulk delete', async () => {
+    const view = provider();
+    m.claude.list = jest.fn(async () => {
+      view.archived = true;
+      return [...listed];
+    });
+    await m.deleteAllUnlocked(view);
+    mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => items.find((i) => i.days === 1));
+    view.archived = false;
+    await m.deleteOlderThan(view);
+    expect(mock.window.showWarningMessage).not.toHaveBeenCalled();
+    expect(m.claude.remove).not.toHaveBeenCalled();
+  });
+});
+
 describe('delete older than', () => {
   it('offers presets and deletes unlocked sessions older than the cutoff', async () => {
     const view = provider({ locked: ['lockedOld'] });

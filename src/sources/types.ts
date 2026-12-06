@@ -36,7 +36,7 @@ export interface Usage {
 export interface SessionSource {
   kind: Kind;
   name: string;
-  list(): Promise<Session[]>;
+  list(archived?: boolean): Promise<Session[]>;
   open(session: Session, inTerminal?: boolean): unknown;
   keepPin(id: string): boolean;
   archive?(item: Session): Promise<unknown>;

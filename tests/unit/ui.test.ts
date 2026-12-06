@@ -188,6 +188,9 @@ describe('activate', () => {
       'claudeSessionManager.deleteOlderThan',
       'claudeSessionManager.delete',
       'claudeSessionManager.archive',
+      'claudeSessionManager.unarchive',
+      'claudeSessionManager.showArchived',
+      'claudeSessionManager.showActive',
       'claudeSessionManager.export',
       'claudeSessionManager.import',
     ]);
@@ -196,7 +199,7 @@ describe('activate', () => {
       [m.projectsDir, '*/*.jsonl'],
       [m.codexSessionsDir, '**/*.jsonl'],
     ]);
-    expect(ctx.subscriptions).toHaveLength(2 + 3 + 1 + 1 + 14);
+    expect(ctx.subscriptions).toHaveLength(2 + 3 + 1 + 1 + 17);
   });
 
   it('refreshes the list 1.5 s after the last file change', () => {
@@ -254,6 +257,9 @@ describe('activate', () => {
     expect(mock.window.showWarningMessage.mock.calls.at(-1)![0]).toMatch(/^Delete all 2 unlocked Claude Code sessions/);
     await command('claudeSessionManager.deleteOlderThan')();
     expect(mock.window.showQuickPick).toHaveBeenCalled();
+    command('claudeSessionManager.showArchived')();
+    expect(provider.archived).toBe(false);
+    await command('claudeSessionManager.unarchive')({ key: 'claude:/x/a.jsonl' });
     await command('claudeSessionManager.archive')({ key: 'claude:/x/a.jsonl' });
     expect(mock.window.showInformationMessage).not.toHaveBeenCalledWith(
       expect.stringMatching(/^Archived/),

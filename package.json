@@ -144,6 +144,16 @@
       {
         "command": "agentSession.delete",
         "title": "Delete"
+      },
+      {
+        "command": "agentSession.enableLiveClaudeUsage",
+        "title": "Enable Live Claude Usage",
+        "category": "Agent Session"
+      },
+      {
+        "command": "agentSession.disableLiveClaudeUsage",
+        "title": "Disable Live Claude Usage",
+        "category": "Agent Session"
       }
     ],
     "menus": {

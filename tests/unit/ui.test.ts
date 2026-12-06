@@ -173,6 +173,51 @@ describe('activate', () => {
     return { ctx, provider, command };
   }
 
+  it('turns live Claude usage on and off, and reports a failure', async () => {
+    const fs = jest.requireActual('fs');
+    const { provider, command } = start({ claude: true });
+    provider.refreshUsage = jest.fn();
+    const settings = path.join(m.claudeDir, 'settings.json');
+    process.env.PATH = path.dirname(process.execPath);
+    command('agentSession.enableLiveClaudeUsage')();
+    expect(mock.window.showInformationMessage).toHaveBeenLastCalledWith(
+      'Live Claude usage is on. It updates after every Claude Code reply; your status line still shows as before.',
+    );
+    expect(provider.refreshUsage).toHaveBeenLastCalledWith('claude', true);
+    command('agentSession.disableLiveClaudeUsage')();
+    expect(mock.window.showInformationMessage).toHaveBeenLastCalledWith(
+      'Live Claude usage is off. Your status line setting is restored.',
+    );
+    fs.writeFileSync(settings, '{ broken');
+    try {
+      command('agentSession.enableLiveClaudeUsage')();
+      expect(mock.window.showErrorMessage).toHaveBeenLastCalledWith(
+        `Agent Session: ${settings} is not valid JSON. Fix it, then try again.`,
+      );
+    } finally {
+      fs.rmSync(settings);
+    }
+  });
+
+  it('reports a status line script it cannot update on start', () => {
+    const fs = jest.requireActual('fs');
+    fs.mkdirSync(m.liveDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(m.claudeDir, 'settings.json'),
+      JSON.stringify({
+        statusLine: { command: `node "${path.join(m.liveDir, 'statusline.js').replace(/\\/g, '/')}"` },
+      }),
+    );
+    fs.mkdirSync(path.join(m.liveDir, 'statusline.js'));
+    try {
+      start({ claude: true });
+      expect(mock.window.showErrorMessage).toHaveBeenCalled();
+    } finally {
+      fs.rmSync(m.liveDir, { recursive: true, force: true });
+      fs.rmSync(path.join(m.claudeDir, 'settings.json'), { force: true });
+    }
+  });
+
   it('registers the view, the commands and the watchers', () => {
     const { ctx } = start({ claude: true, codex: true });
     expect(mock.window.registerWebviewViewProvider.mock.calls[0][0]).toBe('agentSession.sessions');
@@ -194,14 +239,17 @@ describe('activate', () => {
       'agentSession.showActive',
       'agentSession.export',
       'agentSession.import',
+      'agentSession.enableLiveClaudeUsage',
+      'agentSession.disableLiveClaudeUsage',
     ]);
     const patterns = mock.workspace.createFileSystemWatcher.mock.calls.map(([p]: any[]) => [p.base.fsPath, p.pattern]);
     expect(patterns).toEqual([
       [m.projectsDir, '*/*.jsonl'],
       [m.codexSessionsDir, '**/*.jsonl'],
       [path.dirname(m.claudeAccountFile), path.basename(m.claudeAccountFile)],
+      [m.liveDir, 'usage.json'],
     ]);
-    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 17);
+    expect(ctx.subscriptions).toHaveLength(2 + 3 + 3 + 1 + 1 + 19);
   });
 
   it('refreshes the list 1.5 s after the last file change', () => {

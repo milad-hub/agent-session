@@ -52,7 +52,7 @@ The panel is in the Activity Bar as **Agent Sessions**.
 | Title bar icons | Import, Refresh, Delete Unlocked Sessions Older Than…, Delete All Unlocked Sessions. They act on the selected tab. |
 | Right-click menu | Open, Pin/Unpin, Lock/Unlock, Rename, Export, Delete. |
 | Keys | Ctrl/Shift + click selects several. Arrows move, Enter opens, Delete deletes, F2 renames. |
-| Status bar | One rounded bar per tool (orange Claude, blue Codex) with the 5-hour percent. Tooltip shows plan, all limits, reset times, credits, email. Click focuses the panel on that tool. When usage has an error, click retries at once instead (Codex also restarts its app-server) and shows a spinner meanwhile. |
+| Status bar | One rounded bar per tool (orange Claude, blue Codex) with the 5-hour percent. Tooltip shows plan, all limits, reset times, credits, email and when the numbers were taken. Click focuses the panel on that tool. When usage has an error, click checks again at once instead (Claude re-reads its local cache; Codex restarts its app-server) and shows a spinner meanwhile. |
 
 Locked sessions are never deleted, by any action. Bulk deletes include the session that is open right now unless it is locked.
 
@@ -94,7 +94,7 @@ LICENSE                   MIT
 | `util/paths.ts` | `claudeDir`, `claudeAccountFile`, `projectsDir`, `codexSessionsDir` (respect `CLAUDE_CONFIG_DIR` and `CODEX_HOME`), path encoding, open folders. |
 | `util/files.ts`, `util/time.ts`, `util/ui.ts` | Chunked reads, JSON reads, time formatting, overwrite prompt, id check, terminal fallback, error report. |
 | `sources/types.ts` | `Session`, `Item`, `Usage`, `Limit` and the `SessionSource` interface. |
-| `sources/claude/` | Source object for Claude Code (`list`, `open`, `create`, `usage`, `rename`, `remove`, `exportTo`, `importFiles`), title parsing, the shared usage request. |
+| `sources/claude/` | Source object for Claude Code (`list`, `open`, `create`, `usage`, `rename`, `remove`, `exportTo`, `importFiles`), title parsing; usage read from Claude Code's local cache. |
 | `sources/codex/` | `CodexClient` (JSON-RPC over `codex app-server`), executable lookup, the source object for Codex. |
 | `sources/index.ts` | `sources` and `installedKinds`. |
 | `view/sessionsView.ts` | Webview view provider: state, selection, refresh, tab switching, usage cache. |
@@ -129,7 +129,7 @@ Only the sessions whose working folder is one of the open workspace folders, lik
 | Import | Copies the `.jsonl` (and a same-named folder next to it, if present) into the open repo's project folder. Asks before overwriting. Files not named `<uuid>.jsonl` are skipped, with a count. |
 | Open | `claude-vscode.editor.open` with the session id (the command Claude Code's own list uses). Without the Claude Code extension: a terminal running `claude --resume <id>`. |
 | New | `claude-vscode.editor.open` without an id. Without the extension: a terminal running `claude`. |
-| Usage | Two sources; the newer one wins. (1) Claude Code's own copy in `~/.claude.json` → `cachedUsageUtilization` (`fetchedAtMs`, `accountUuid`, `utilization.five_hour` / `seven_day`), no network. (2) `GET https://api.anthropic.com/api/oauth/usage` with the token `claudeAiOauth.accessToken` from `~/.claude/.credentials.json` and header `anthropic-beta: oauth-2025-04-20`. The API answers 429 when asked too often, so the request is shared by all VS Code windows through `<globalStorage>/claude-usage.json`: at most one request per 5 minutes, and after a 429 a wait that doubles from 5 up to 30 minutes (or `retry-after`). Uses `utilization` and `resets_at`; a window whose reset time has passed counts as 0 %. Other `seven_day_*` entries are listed as extra weekly limits. Plan from `claudeAiOauth.subscriptionType`, email from `oauthAccount.emailAddress` in `~/.claude.json`. An error is shown only when there are no numbers at all. |
+| Usage | Read only from Claude Code's own copy in `~/.claude.json` → `cachedUsageUtilization` (`fetchedAtMs`, `accountUuid`, `utilization.five_hour` / `seven_day`). No network request and no credential is used. The entry is used only under the same conditions Claude Code itself applies: its `accountUuid` equals `oauthAccount.accountUuid` (or both are missing) and it is at most one hour old. Otherwise, or when it holds no usable numbers, the panel says "Open Claude Code to refresh usage." Uses `utilization` and `resets_at`; a window whose reset time has passed counts as 0 %, extra weekly windows included. Other `seven_day_*` entries are listed as extra weekly limits. Plan from `oauthAccount.organizationType` without its `claude_` prefix, email from `oauthAccount.emailAddress`. The panel shows "As of N min ago" when the numbers are older than a minute. |
 
 ### Codex data
 
@@ -180,7 +180,7 @@ The webview also keeps the search text and whether Account & Usage is open, with
 
 - File watchers on `~/.claude/projects/*/*.jsonl` and `~/.codex/sessions/**/*.jsonl` refresh the list 1.5 s after the last change.
 - The list refreshes every 60 s while the panel is visible, so relative times stay current.
-- Usage is checked at most once a minute per window (Claude's network request at most once per 5 minutes across all windows). On an error, the last good numbers stay and the error is hidden; it shows only when there are no numbers.
+- Usage is checked at most once a minute per tool, and at once when an error is clicked. Each answer replaces the previous one, so an error or an expired cache is shown as it is.
 - The panel countdown ticks every second in the webview. The status bar tooltip is rebuilt once a minute.
 
 ### Webview and menus
@@ -204,7 +204,7 @@ The internal ID (`milad.claude-session-manager`) and the command prefix (`claude
 - Opening and creating sessions through the terminal fallback was tested with a stand-in for VS Code, not in a real terminal.
 - Opening a Codex session in the Codex editor (`openai-codex://` link) follows the Codex extension's code; it has not been confirmed by clicking.
 - The status bar bars were checked in a browser with the real font, not inside the VS Code status bar.
-- The Claude usage endpoint is not a documented public API and may change. A network failure shows as "fetch failed".
+- Claude usage depends on Claude Code keeping `cachedUsageUtilization` in `~/.claude.json`; if Claude Code has not run for an hour, no numbers are shown.
 - Everything that depends on the internals of Claude Code or Codex (file formats, command IDs, app-server methods) can break when those tools update. They were read from Claude Code extension 2.1.334, Codex CLI 0.172.0 and Codex extension 26.1123.
 
 ---
@@ -245,4 +245,4 @@ The internal ID (`milad.claude-session-manager`) and the command prefix (`claude
 | 0.21.0 | Terminal fallback for opening and creating sessions when the tool's VS Code extension is missing. |
 | 0.22.0 | Fix for the Claude usage warning in new windows (HTTP 429 from too many requests): read Claude Code's own cached usage, share one request across windows, back off after 429; click on a failed bar retries. |
 | 0.23.0 | Usage errors are hidden whenever there are numbers to show. |
-| Unreleased | Only `<uuid>.jsonl` Claude session files are listed, renamed, deleted, exported or imported, and a linked session folder is refused, so a stray file can no longer make delete remove a repository's whole session folder. The terminal fallback of Open accepts only a UUID session id. Ported to TypeScript with no change in behaviour: `src/` modules, esbuild bundle, Jest tests that first recorded 0.23.0's behaviour, ESLint and Prettier, CI on three platforms with a coverage gate. |
+| Unreleased | Claude usage no longer calls Anthropic with Claude Code's login token: it is read only from Claude Code's own cache in `~/.claude.json`, under the same account and one-hour checks Claude Code applies, so it also works with a macOS Keychain login. Usage errors are shown again instead of old numbers. Only `<uuid>.jsonl` Claude session files are listed, renamed, deleted, exported or imported, and a linked session folder is refused, so a stray file can no longer make delete remove a repository's whole session folder. The terminal fallback of Open accepts only a UUID session id. Ported to TypeScript with no change in behaviour: `src/` modules, esbuild bundle, Jest tests that first recorded 0.23.0's behaviour, ESLint and Prettier, CI on three platforms with a coverage gate. |

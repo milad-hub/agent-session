@@ -3,148 +3,59 @@ import * as path from 'path';
 import { tempHome } from '../fixtures/env';
 import { load } from '../fixtures/impl';
 
-const home = tempHome();
+tempHome();
 const m = load();
 const NOW = Date.parse('2026-06-15T12:00:00Z');
-const shared = path.join(home.root, 'storage', 'claude-usage.json');
+const HOUR = 60 * 60 * 1000;
 const fetchMock = jest.fn();
 
-function response(status: number, body: unknown = {}, headers: Record<string, string> = {}) {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-    headers: { get: (name: string) => headers[name.toLowerCase()] ?? null },
-  };
-}
-
-function writeShared(value: unknown) {
-  fs.mkdirSync(path.dirname(shared), { recursive: true });
-  fs.writeFileSync(shared, JSON.stringify(value));
-}
-
-const readShared = () => JSON.parse(fs.readFileSync(shared, 'utf8'));
-
-function signIn(token: string | undefined, account: unknown = {}) {
+function account(cache: unknown, oauth: Record<string, unknown> = { accountUuid: 'acc-1' }) {
   fs.writeFileSync(
-    path.join(m.claudeDir, '.credentials.json'),
-    JSON.stringify({ claudeAiOauth: { accessToken: token, subscriptionType: 'max' } }),
+    m.claudeAccountFile,
+    JSON.stringify({
+      oauthAccount: { emailAddress: 'me@example.com', organizationType: 'claude_max', ...oauth },
+      cachedUsageUtilization: cache,
+    }),
   );
-  fs.writeFileSync(m.claudeAccountFile, JSON.stringify(account));
 }
+
+const cache = (extra: Record<string, unknown> = {}) => ({
+  fetchedAtMs: NOW - 1000,
+  accountUuid: 'acc-1',
+  utilization: { five_hour: { utilization: 70 } },
+  ...extra,
+});
+
+const unavailable = { email: 'me@example.com', plan: 'max', error: 'Open Claude Code to refresh usage.' };
 
 beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
   fetchMock.mockReset();
   global.fetch = fetchMock as unknown as typeof fetch;
-  fs.rmSync(path.dirname(shared), { recursive: true, force: true });
-  m.setSharedUsageFile(shared);
 });
 
-afterEach(() => jest.useRealTimers());
-
-describe('fetchClaudeUsage', () => {
-  it('calls the usage endpoint and shares the result', async () => {
-    fetchMock.mockResolvedValue(response(200, { five_hour: { utilization: 10 } }));
-    const result = await m.fetchClaudeUsage('tok', false);
-    expect(fetchMock).toHaveBeenCalledWith('https://api.anthropic.com/api/oauth/usage', {
-      headers: { Authorization: 'Bearer tok', 'anthropic-beta': 'oauth-2025-04-20' },
-      signal: expect.anything(),
-    });
-    expect(result).toEqual({ at: NOW, data: { five_hour: { utilization: 10 } } });
-    expect(readShared()).toEqual(result);
-  });
-
-  it('reuses a shared result younger than 5 minutes unless forced', async () => {
-    writeShared({ at: NOW - 4 * 60 * 1000, data: { x: 1 } });
-    expect(await m.fetchClaudeUsage('tok', false)).toEqual({ at: NOW - 4 * 60 * 1000, data: { x: 1 } });
-    expect(fetchMock).not.toHaveBeenCalled();
-    fetchMock.mockResolvedValue(response(200, { y: 2 }));
-    expect(await m.fetchClaudeUsage('tok', true)).toEqual({ at: NOW, data: { y: 2 } });
-  });
-
-  it('waits until nextTryAt unless forced', async () => {
-    writeShared({ nextTryAt: NOW + 1000, error: 'wait' });
-    expect(await m.fetchClaudeUsage('tok', false)).toEqual({ nextTryAt: NOW + 1000, error: 'wait' });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('claims the next minute before the request goes out', async () => {
-    let during: unknown;
-    fetchMock.mockImplementation(async () => {
-      during = readShared();
-      return response(200, {});
-    });
-    await m.fetchClaudeUsage('tok', false);
-    expect(during).toEqual({ nextTryAt: NOW + 60 * 1000 });
-  });
-
-  it('backs off on 429, doubling from 5 to 30 minutes or following retry-after', async () => {
-    fetchMock.mockResolvedValue(response(429));
-    const first = await m.fetchClaudeUsage('tok', true);
-    expect(first.backoff).toBe(5 * 60 * 1000);
-    expect(first.nextTryAt).toBe(NOW + 5 * 60 * 1000);
-    expect(first.error).toMatch(/^Rate limited by Anthropic\. Next try at .+\.$/);
-    expect((await m.fetchClaudeUsage('tok', true)).backoff).toBe(10 * 60 * 1000);
-    writeShared({ backoff: 25 * 60 * 1000 });
-    expect((await m.fetchClaudeUsage('tok', true)).backoff).toBe(30 * 60 * 1000);
-    fetchMock.mockResolvedValue(response(429, {}, { 'retry-after': '3600' }));
-    expect((await m.fetchClaudeUsage('tok', true)).backoff).toBe(3600 * 1000);
-  });
-
-  it('keeps the previous data with an error on other failures', async () => {
-    writeShared({ at: NOW - 10 * 60 * 1000, data: { old: true } });
-    fetchMock.mockResolvedValue(response(401));
-    expect(await m.fetchClaudeUsage('tok', false)).toEqual({
-      at: NOW - 10 * 60 * 1000,
-      data: { old: true },
-      nextTryAt: NOW + 5 * 60 * 1000,
-      error: 'Login expired. Open Claude Code to refresh it.',
-    });
-    fetchMock.mockResolvedValue(response(500));
-    expect((await m.fetchClaudeUsage('tok', true)).error).toBe('Usage unavailable (500).');
-    fetchMock.mockRejectedValue(Object.assign(new Error('fetch failed'), { cause: { code: 'ENOTFOUND' } }));
-    const failed = await m.fetchClaudeUsage('tok', true);
-    expect(failed.error).toBe('Usage request failed: ENOTFOUND');
-    expect(failed.nextTryAt).toBe(NOW + 2 * 60 * 1000);
-    fetchMock.mockRejectedValue(new Error('boom'));
-    expect((await m.fetchClaudeUsage('tok', true)).error).toBe('Usage request failed: boom');
-  });
-
-  it('works without a shared file', async () => {
-    m.setSharedUsageFile(undefined);
-    fetchMock.mockResolvedValue(response(200, { z: 1 }));
-    expect(await m.fetchClaudeUsage('tok', false)).toEqual({ at: NOW, data: { z: 1 } });
-    expect(fs.existsSync(shared)).toBe(false);
-  });
+afterEach(() => {
+  jest.useRealTimers();
+  expect(fetchMock).not.toHaveBeenCalled();
 });
 
 describe('claude.usage', () => {
-  const account = (extra: unknown = {}) => ({
-    oauthAccount: { emailAddress: 'me@example.com', accountUuid: 'acc-1' },
-    ...(extra as object),
-  });
-
-  it('asks to sign in without a token', async () => {
-    signIn(undefined, account());
-    expect(await m.claude.usage()).toEqual({ email: 'me@example.com', error: 'Sign in to Claude Code to see usage.' });
-  });
-
-  it('maps the fetched windows and extra weekly limits', async () => {
-    signIn('tok', account());
-    fetchMock.mockResolvedValue(
-      response(200, {
-        five_hour: { utilization: 41.6, resets_at: '2026-06-15T14:00:00Z' },
-        seven_day: { utilization: 12, resets_at: null },
-        seven_day_opus: { utilization: 39.5 },
-        seven_day_sonnet_4: { utilization: null },
-        seven_day_x: null,
+  it('maps the cached windows and extra weekly limits, keeping the cache time', async () => {
+    account(
+      cache({
+        utilization: {
+          five_hour: { utilization: 41.6, resets_at: '2026-06-15T14:00:00Z' },
+          seven_day: { utilization: 12, resets_at: null },
+          seven_day_opus: { utilization: 39.5 },
+          seven_day_sonnet_4: { utilization: null },
+          seven_day_x: null,
+        },
       }),
     );
     expect(await m.claude.usage()).toEqual({
       email: 'me@example.com',
       plan: 'max',
-      at: NOW,
+      at: NOW - 1000,
       extra: ['Weekly opus: 40%'],
       limits: [
         { label: 'Session (5hr)', percent: 42, resetsAt: Date.parse('2026-06-15T14:00:00Z') },
@@ -154,41 +65,92 @@ describe('claude.usage', () => {
   });
 
   it('counts a window whose reset time has passed as 0 % and drops missing windows', async () => {
-    signIn('tok', account());
-    fetchMock.mockResolvedValue(
-      response(200, {
-        five_hour: { utilization: 90, resets_at: '2026-06-15T11:00:00Z' },
-        seven_day: { utilization: null },
+    account(
+      cache({
+        utilization: {
+          five_hour: { utilization: 90, resets_at: '2026-06-15T11:00:00Z' },
+          seven_day: { utilization: null },
+        },
       }),
     );
     expect((await m.claude.usage()).limits).toEqual([{ label: 'Session (5hr)', percent: 0, resetsAt: null }]);
   });
 
-  it('uses the newer of the fetched result and Claude Code own cache', async () => {
-    const cache = { fetchedAtMs: NOW - 1000, accountUuid: 'acc-1', utilization: { five_hour: { utilization: 70 } } };
-    signIn('tok', account({ cachedUsageUtilization: cache }));
-    writeShared({ at: NOW - 2000, data: { five_hour: { utilization: 20 } } });
-    const local = await m.claude.usage();
-    expect(local.limits[0].percent).toBe(70);
-    expect(local.at).toBe(NOW - 1000);
-    writeShared({ at: NOW - 500, data: { five_hour: { utilization: 20 } } });
-    expect((await m.claude.usage()).limits[0].percent).toBe(20);
+  it('treats extra weekly windows like the main ones', async () => {
+    account(
+      cache({
+        utilization: {
+          five_hour: { utilization: 1 },
+          seven_day_opus: { utilization: 90, resets_at: '2026-06-15T11:00:00Z' },
+          seven_day_sonnet: { utilization: 'x' },
+        },
+      }),
+    );
+    expect((await m.claude.usage()).extra).toEqual(['Weekly opus: 0%']);
   });
 
-  it('ignores the local cache of another account, and accepts one without an account id', async () => {
-    const cache = { fetchedAtMs: NOW, accountUuid: 'other', utilization: { five_hour: { utilization: 70 } } };
-    signIn('tok', account({ cachedUsageUtilization: cache }));
-    writeShared({ nextTryAt: NOW + 1000, error: 'later' });
-    expect(await m.claude.usage()).toEqual({ email: 'me@example.com', plan: 'max', error: 'later' });
-    signIn('tok', account({ cachedUsageUtilization: { utilization: { five_hour: { utilization: 5 } } } }));
-    const noId = await m.claude.usage();
-    expect(noId.limits[0].percent).toBe(5);
-    expect(noId.at).toBe(0);
+  it('says how old the numbers are from one minute on', async () => {
+    account(cache({ fetchedAtMs: NOW - 59 * 1000 }));
+    expect((await m.claude.usage()).note).toBeUndefined();
+    account(cache({ fetchedAtMs: NOW - 40 * 60 * 1000 }));
+    expect((await m.claude.usage()).note).toBe('As of 40 min ago');
   });
 
-  it('reports a generic error when nothing is known', async () => {
-    signIn('tok', {});
-    writeShared({ nextTryAt: NOW + 1000 });
-    expect(await m.claude.usage()).toEqual({ email: undefined, plan: 'max', error: 'Usage unavailable.' });
+  it('says to open Claude Code when the cache has no usable numbers', async () => {
+    account(cache({ utilization: {} }));
+    expect(await m.claude.usage()).toEqual(unavailable);
+    account(cache({ utilization: { five_hour: { utilization: 'x' }, seven_day: { utilization: Infinity } } }));
+    expect(await m.claude.usage()).toEqual(unavailable);
+    account(cache({ utilization: { five_hour: null, seven_day_opus: { utilization: 5 } } }));
+    expect(await m.claude.usage()).toEqual(unavailable);
+  });
+
+  it('never reads the credentials file', async () => {
+    const credentials = path.join(m.claudeDir, '.credentials.json');
+    fs.writeFileSync(credentials, JSON.stringify({ claudeAiOauth: { accessToken: 'tok' } }));
+    const read = jest.spyOn(jest.requireActual<typeof fs>('fs'), 'readFileSync');
+    account(cache());
+    expect((await m.claude.usage()).limits[0].percent).toBe(70);
+    expect(read.mock.calls.map(([f]) => String(f))).not.toContain(credentials);
+    read.mockRestore();
+  });
+
+  it('accepts the cache only for the same account, like Claude Code', async () => {
+    account(cache({ accountUuid: 'other' }));
+    expect(await m.claude.usage()).toEqual(unavailable);
+    account(cache({ accountUuid: undefined }));
+    expect(await m.claude.usage()).toEqual(unavailable);
+    account(cache(), {});
+    expect(await m.claude.usage()).toEqual(unavailable);
+    account(cache({ accountUuid: undefined }), {});
+    expect((await m.claude.usage()).limits[0].percent).toBe(70);
+  });
+
+  it('accepts the cache only up to one hour old, like Claude Code', async () => {
+    account(cache({ fetchedAtMs: NOW }));
+    expect((await m.claude.usage()).at).toBe(NOW);
+    account(cache({ fetchedAtMs: NOW - HOUR }));
+    expect((await m.claude.usage()).at).toBe(NOW - HOUR);
+    account(cache({ fetchedAtMs: NOW - HOUR - 1 }));
+    expect(await m.claude.usage()).toEqual(unavailable);
+    account(cache({ fetchedAtMs: NOW + 1 }));
+    expect(await m.claude.usage()).toEqual(unavailable);
+    account(cache({ fetchedAtMs: undefined }));
+    expect(await m.claude.usage()).toEqual(unavailable);
+  });
+
+  it('says to open Claude Code when there is no cache or no account file', async () => {
+    account(undefined);
+    expect(await m.claude.usage()).toEqual(unavailable);
+    account(cache({ utilization: undefined }));
+    expect(await m.claude.usage()).toEqual(unavailable);
+    account(cache(), { accountUuid: 'acc-1', organizationType: 42 });
+    expect((await m.claude.usage()).plan).toBeUndefined();
+    fs.rmSync(m.claudeAccountFile);
+    expect(await m.claude.usage()).toEqual({
+      email: undefined,
+      plan: undefined,
+      error: 'Open Claude Code to refresh usage.',
+    });
   });
 });

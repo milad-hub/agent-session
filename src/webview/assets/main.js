@@ -74,6 +74,7 @@ function renderUsage() {
       parts.push(reset);
     }
   }
+  if (u.note) parts.push(note(u.note));
   if (u.error) parts.push(note(u.error));
   usageBody.replaceChildren(...parts);
   tick();

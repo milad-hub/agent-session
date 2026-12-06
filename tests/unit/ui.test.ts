@@ -1,5 +1,3 @@
-import * as fs from 'fs';
-import * as path from 'path';
 import * as vscode from 'vscode';
 import { tempHome } from '../fixtures/env';
 import { load } from '../fixtures/impl';
@@ -96,6 +94,9 @@ describe('status bar', () => {
       '**Codex**\n\n$(warning) offline\n\nUpdated just now · **Click to retry**',
     );
     expect(m.usageTooltip('codex', {}).value).toBe('**Codex**\n\n**Click to retry**');
+    expect(m.usageTooltip('claude', { error: 'Open Claude Code to refresh usage.' }).value).toBe(
+      '**Claude Code**\n\n$(warning) Open Claude Code to refresh usage.\n\n**Click to recheck local usage**',
+    );
   });
 
   it('creates one item per tool, paints, retries and polls every minute', async () => {
@@ -188,19 +189,6 @@ describe('activate', () => {
       [m.codexSessionsDir, '**/*.jsonl'],
     ]);
     expect(ctx.subscriptions).toHaveLength(2 + 3 + 1 + 1 + 13);
-  });
-
-  it('shares the Claude usage file in global storage', async () => {
-    start({ claude: true });
-    const fetchMock = jest.fn(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({}),
-      headers: { get: () => null },
-    }));
-    global.fetch = fetchMock as unknown as typeof fetch;
-    await m.fetchClaudeUsage('tok', true);
-    expect(fs.existsSync(path.join(home.root, 'storage', 'claude-usage.json'))).toBe(true);
   });
 
   it('refreshes the list 1.5 s after the last file change', () => {

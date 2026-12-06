@@ -25,7 +25,8 @@ export function usageTooltip(kind: Kind, u: Usage): vscode.MarkdownString {
   if (u.error) md.appendMarkdown(`$(warning) ${u.error}\n\n`);
   if (u.email) md.appendMarkdown(`${u.email}\n\n`);
   const updated = u.at ? `Updated ${relativeTime(u.at) === 'now' ? 'just now' : `${relativeTime(u.at)} ago`} · ` : '';
-  md.appendMarkdown(updated + (u.error || !u.limits?.length ? '**Click to retry**' : 'click to open sessions'));
+  const retry = kind === 'claude' ? '**Click to recheck local usage**' : '**Click to retry**';
+  md.appendMarkdown(updated + (u.error || !u.limits?.length ? retry : 'click to open sessions'));
   md.supportThemeIcons = true;
   return md;
 }

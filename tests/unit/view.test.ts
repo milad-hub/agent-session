@@ -272,7 +272,7 @@ describe('webview messages', () => {
     mock.commands.executeCommand.mockRejectedValueOnce(new Error('no editor'));
     web.send({ type: 'new' });
     await flush();
-    expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Sessions: no editor');
+    expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Session: no editor');
   });
 
   it('refreshes every minute and on becoming visible, until disposed', () => {

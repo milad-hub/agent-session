@@ -26,5 +26,5 @@ export function runInTerminal(name: string, command: string, args: string[]): vo
 }
 
 export function report(e: unknown): void {
-  vscode.window.showErrorMessage(`Agent Sessions: ${(e as Error).message || e}`);
+  vscode.window.showErrorMessage(`Agent Session: ${(e as Error).message || e}`);
 }

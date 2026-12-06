@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as vscode from 'vscode';
 import { tempHome } from '../fixtures/env';
 import { load } from '../fixtures/impl';
@@ -127,6 +128,34 @@ describe('refresh', () => {
         },
       ],
     });
+  });
+
+  it('tells on a locked Claude row that Claude Code still cleans it up', async () => {
+    const settings = `${home.claude}/settings.json`;
+    m.claude.list = jest.fn(async () => [session('a', NOW), session('b', NOW)]);
+    const view = new m.SessionsView(context(home.root, { locked: ['a'] }));
+    const web = fakeView();
+    view.view = web;
+    const tooltips = async () => {
+      await view.refresh();
+      return web.webview.postMessage.mock.calls.at(-1)[0].sessions.map((r: any) => r.tooltip.split('\n').at(-1));
+    };
+    expect(await tooltips()).toEqual([
+      "Locked against this extension's deletes only. Claude Code itself deletes sessions not used for cleanupPeriodDays, 30 days unless set. To keep it, unlock it, then archive it.",
+      'b',
+    ]);
+    fs.writeFileSync(settings, 'null');
+    expect((await tooltips())[0]).toMatch(/30 days unless set/);
+    fs.writeFileSync(settings, JSON.stringify({ cleanupPeriodDays: 14 }));
+    try {
+      expect((await tooltips())[0]).toBe(
+        "Locked against this extension's deletes only. Claude Code itself deletes sessions not used for 14 day(s) (cleanupPeriodDays in your user settings; project or managed settings can override it). To keep it, unlock it, then archive it.",
+      );
+      view.archived = true;
+      expect((await tooltips())[0]).toBe('a');
+    } finally {
+      fs.rmSync(settings);
+    }
   });
 
   it('reports a listing error', async () => {

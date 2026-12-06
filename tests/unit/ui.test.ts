@@ -238,12 +238,14 @@ describe('activate', () => {
     mock.window.showWarningMessage.mockResolvedValue(undefined);
     await command('claudeSessionManager.delete')({ key: 'claude:/x/a.jsonl' });
     expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(
-      'Delete "Title a"? This cannot be undone.',
-      { modal: true, detail: '"Title a"' },
-      'Delete',
+      'Move to Trash: "Title a"?',
+      { modal: true, detail: expect.stringMatching(/^"Title a"\n\nYou can restore them from the trash/) },
+      'Move to Trash',
     );
     await command('claudeSessionManager.deleteAllUnlocked')();
-    expect(mock.window.showWarningMessage.mock.calls.at(-1)![0]).toMatch(/^Delete all 2 unlocked Claude Code sessions/);
+    expect(mock.window.showWarningMessage.mock.calls.at(-1)![0]).toMatch(
+      /^Move to Trash: all 2 unlocked Claude Code sessions/,
+    );
     await command('claudeSessionManager.deleteOlderThan')();
     expect(mock.window.showQuickPick).toHaveBeenCalled();
     await command('claudeSessionManager.export')({ key: 'claude:/x/a.jsonl' });

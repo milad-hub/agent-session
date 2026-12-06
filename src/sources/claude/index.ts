@@ -35,6 +35,7 @@ function claudeProjectDirs(): { dir: string; folder: string }[] {
 export const claude: SessionSource = {
   kind: 'claude',
   name: 'Claude Code',
+  removeLabel: 'Move to Trash',
 
   async list() {
     return claudeProjectDirs().flatMap(({ dir, folder }) =>
@@ -62,7 +63,7 @@ export const claude: SessionSource = {
     return vscode.commands.executeCommand('claude-vscode.editor.open', session.id);
   },
 
-  has(id) {
+  keepPin(id) {
     return fs
       .readdirSync(projectsDir, { withFileTypes: true })
       .some((d) => d.isDirectory() && fs.existsSync(path.join(projectsDir, d.name, `${id}.jsonl`)));
@@ -120,9 +121,23 @@ export const claude: SessionSource = {
     const file = checkSessionFile(item.file!);
     plainDir(path.dirname(file));
     const dir = sidecarDir(file);
-    const hasDir = plainDir(dir);
-    fs.rmSync(file, { force: true });
-    if (hasDir) fs.rmSync(dir, { recursive: true, force: true });
+    const folder = plainDir(dir) ? fs.lstatSync(dir).ino : undefined;
+    try {
+      await vscode.workspace.fs.delete(vscode.Uri.file(file), { useTrash: true });
+    } catch (e) {
+      throw new Error(`Could not move ${file} to the trash: ${(e as Error).message}`, { cause: e });
+    }
+    try {
+      if (folder !== undefined && plainDir(dir)) {
+        if (fs.lstatSync(dir).ino !== folder) throw new Error('it was replaced meanwhile');
+        await vscode.workspace.fs.delete(vscode.Uri.file(dir), { recursive: true, useTrash: true });
+      }
+    } catch (e) {
+      throw new Error(
+        `Moved ${path.basename(file)} to the trash, but its folder ${dir} was not moved: ${(e as Error).message}`,
+        { cause: e },
+      );
+    }
   },
 
   exportTo(item, dest) {

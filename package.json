@@ -87,12 +87,12 @@
       },
       {
         "command": "claudeSessionManager.deleteAllUnlocked",
-        "title": "Delete All Unlocked Sessions",
+        "title": "Remove All Unlocked Sessions",
         "icon": "$(clear-all)"
       },
       {
         "command": "claudeSessionManager.deleteOlderThan",
-        "title": "Delete Unlocked Sessions Older Than…",
+        "title": "Remove Unlocked Sessions Older Than…",
         "icon": "$(history)"
       },
       {
@@ -113,7 +113,7 @@
       },
       {
         "command": "claudeSessionManager.lock",
-        "title": "Lock (protect from delete)"
+        "title": "Lock (protect from removal)"
       },
       {
         "command": "claudeSessionManager.unlock",
@@ -125,7 +125,7 @@
       },
       {
         "command": "claudeSessionManager.delete",
-        "title": "Delete"
+        "title": "Remove"
       }
     ],
     "menus": {

@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { sources } from '../sources';
-import type { Item } from '../sources/types';
+import type { Item, Kind, SessionSource } from '../sources/types';
 import { report } from '../util/ui';
 import type { SessionArg, SessionsView } from './sessionsView';
 
@@ -22,13 +22,22 @@ function describe(sessions: Item[]): string {
   return names.join('\n');
 }
 
+const RESTORE: Record<Kind, string> = {
+  claude:
+    'You can restore them from the trash: put the .jsonl file and its folder, if any, back in their project folder.',
+  codex:
+    'Archiving also archives the threads these sessions started, and unarchiving brings those back too. Unarchive them from the next notification or from Codex.',
+};
+
 export async function removeSessions(provider: SessionsView, sessions: Item[], what: string): Promise<void> {
+  const kind = sessions[0].kind;
+  const source = sources[kind];
   const ok = await vscode.window.showWarningMessage(
-    `Delete ${what}? This cannot be undone.`,
-    { modal: true, detail: describe(sessions) },
-    'Delete',
+    `${source.removeLabel}: ${what}?`,
+    { modal: true, detail: `${describe(sessions)}\n\n${RESTORE[kind]}` },
+    source.removeLabel,
   );
-  if (ok !== 'Delete') return;
+  if (ok !== source.removeLabel) return;
   const removed: Item[] = [];
   let lockedMeanwhile = 0;
   for (const s of sessions) {
@@ -48,11 +57,16 @@ export async function removeSessions(provider: SessionsView, sessions: Item[], w
   }
   const gone = removed.filter((s) => {
     try {
-      return !sources[s.kind].has?.(s.id);
+      return !source.keepPin(s.id);
     } catch {
       return false;
     }
   });
+  if (removed.length) reportRemoved(provider, source, removed);
+  if (!gone.length) {
+    provider.refresh();
+    return;
+  }
   await provider.setFlag(
     'pinned',
     gone.map((s) => s.id),
@@ -60,11 +74,30 @@ export async function removeSessions(provider: SessionsView, sessions: Item[], w
   );
 }
 
+async function reportRemoved(provider: SessionsView, source: SessionSource, removed: Item[]): Promise<void> {
+  if (!source.restore) {
+    vscode.window.showInformationMessage(`Moved ${removed.length} session(s) to the trash.`);
+    return;
+  }
+  const names = removed.slice(0, 3).map((s) => `"${s.label}"`);
+  if (removed.length > 3) names.push(`and ${removed.length - 3} more`);
+  const undo = await vscode.window.showInformationMessage(`Archived ${names.join(', ')}.`, 'Unarchive');
+  if (undo !== 'Unarchive') return;
+  for (const s of removed) {
+    try {
+      await source.restore(s.id);
+    } catch (e) {
+      report(e);
+    }
+  }
+  provider.refresh();
+}
+
 export async function deleteSessions(provider: SessionsView, arg?: SessionArg): Promise<void> {
   const chosen = await provider.resolve(arg);
   const sessions = chosen.filter((s) => !s.locked);
   if (!sessions.length) {
-    if (chosen.length) vscode.window.showInformationMessage('Locked sessions cannot be deleted. Unlock them first.');
+    if (chosen.length) vscode.window.showInformationMessage('Locked sessions cannot be removed. Unlock them first.');
     return;
   }
   const skipped = chosen.length - sessions.length;
@@ -79,7 +112,7 @@ export async function deleteAllUnlocked(provider: SessionsView): Promise<void> {
   const all = await provider.items(kind);
   const sessions = all.filter((s) => !s.locked);
   if (!sessions.length) {
-    vscode.window.showInformationMessage('No unlocked sessions to delete.');
+    vscode.window.showInformationMessage('No unlocked sessions to remove.');
     return;
   }
   await removeSessions(
@@ -95,7 +128,7 @@ export async function deleteOlderThan(provider: SessionsView): Promise<void> {
   const name = sources[kind].name;
   const presets = [1, 3, 7, 14, 30, 90].map((d) => ({ label: `${d} day${d > 1 ? 's' : ''}`, days: d }));
   const pick = await vscode.window.showQuickPick([...presets, { label: 'Custom…', days: 0 }], {
-    placeHolder: `Delete unlocked ${name} sessions not used for more than…`,
+    placeHolder: `Remove unlocked ${name} sessions not used for more than…`,
   });
   if (!pick) return;
   let days = pick.days;

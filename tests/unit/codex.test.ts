@@ -136,12 +136,15 @@ describe('codex source', () => {
     expect(await m.codex.usage()).toEqual({ email: undefined, plan: undefined, extra: [], limits: [] });
   });
 
-  it('renames and deletes through the app-server', async () => {
+  it('renames, archives and unarchives through the app-server, and keeps pins', async () => {
     m.codexClient.call = jest.fn(async () => 'done');
     await m.codex.rename({ id: 't1' }, 'New');
     await m.codex.remove({ id: 't1' });
+    await m.codex.restore('t1');
     expect(m.codexClient.call).toHaveBeenCalledWith('thread/name/set', { threadId: 't1', name: 'New' });
-    expect(m.codexClient.call).toHaveBeenCalledWith('thread/delete', { threadId: 't1' });
+    expect(m.codexClient.call).toHaveBeenCalledWith('thread/archive', { threadId: 't1' });
+    expect(m.codexClient.call).toHaveBeenCalledWith('thread/unarchive', { threadId: 't1' });
+    expect(m.codex.keepPin('t1')).toBe(true);
   });
 
   it('exports the rollout file, and fails without one', () => {

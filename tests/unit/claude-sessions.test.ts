@@ -177,6 +177,58 @@ describe('changes', () => {
     await m.claude.remove({ id: uuid('gone'), file });
     await m.claude.remove({ id: uuid('bare'), file: bare });
     expect(fs.readdirSync(projectDir)).toEqual([]);
+    const trash = (mock.workspace.fs.delete as jest.Mock).mock.calls.map(([uri, options]) => [uri.fsPath, options]);
+    expect(trash).toEqual([
+      [file, { useTrash: true }],
+      [path.join(projectDir, uuid('gone')), { recursive: true, useTrash: true }],
+      [bare, { useTrash: true }],
+    ]);
+  });
+
+  it('keeps the file when the trash refuses it, and never deletes it for good', async () => {
+    const file = session('stuck', { type: 'user' });
+    (mock.workspace.fs.delete as jest.Mock).mockRejectedValueOnce(new Error('no trash'));
+    await expect(m.claude.remove({ id: uuid('stuck'), file })).rejects.toThrow(
+      `Could not move ${file} to the trash: no trash`,
+    );
+    expect(fs.existsSync(file)).toBe(true);
+  });
+
+  it('leaves a folder that was replaced or created while the file was moved', async () => {
+    const file = session('swap', { type: 'user' });
+    const dir = path.join(projectDir, uuid('swap'));
+    fs.mkdirSync(dir);
+    (mock.workspace.fs.delete as jest.Mock).mockImplementationOnce(async (uri: any) => {
+      fs.rmSync(uri.fsPath);
+      fs.renameSync(dir, `${dir}-old`);
+      fs.mkdirSync(dir);
+    });
+    await expect(m.claude.remove({ id: uuid('swap'), file })).rejects.toThrow(
+      /was not moved: it was replaced meanwhile/,
+    );
+    expect(fs.existsSync(dir)).toBe(true);
+    const late = session('late', { type: 'user' });
+    const lateDir = path.join(projectDir, uuid('late'));
+    (mock.workspace.fs.delete as jest.Mock).mockImplementationOnce(async (uri: any) => {
+      fs.rmSync(uri.fsPath);
+      fs.mkdirSync(lateDir);
+    });
+    await m.claude.remove({ id: uuid('late'), file: late });
+    expect(fs.existsSync(lateDir)).toBe(true);
+  });
+
+  it('says so when the file went to the trash but its folder did not', async () => {
+    const file = session('half', { type: 'user' });
+    const dir = path.join(projectDir, uuid('half'));
+    fs.mkdirSync(dir);
+    (mock.workspace.fs.delete as jest.Mock)
+      .mockImplementationOnce(async (uri: any) => fs.rmSync(uri.fsPath))
+      .mockRejectedValueOnce(new Error('busy'));
+    await expect(m.claude.remove({ id: uuid('half'), file })).rejects.toThrow(
+      `Moved ${uuid('half')}.jsonl to the trash, but its folder ${dir} was not moved: busy`,
+    );
+    expect(fs.existsSync(file)).toBe(false);
+    expect(fs.existsSync(dir)).toBe(true);
   });
 
   it('exports the file and the sidecar folder', () => {
@@ -342,10 +394,10 @@ describe('open and create', () => {
 
   it('knows whether a session id still has a file in any project folder', () => {
     session('here', { type: 'user' });
-    expect(m.claude.has(uuid('here'))).toBe(true);
-    expect(m.claude.has(uuid('nowhere'))).toBe(false);
+    expect(m.claude.keepPin(uuid('here'))).toBe(true);
+    expect(m.claude.keepPin(uuid('nowhere'))).toBe(false);
     fs.rmSync(m.projectsDir, { recursive: true, force: true });
-    expect(() => m.claude.has(uuid('here'))).toThrow();
+    expect(() => m.claude.keepPin(uuid('here'))).toThrow();
   });
 
   it('falls back to a terminal in the session folder, else the first folder', () => {

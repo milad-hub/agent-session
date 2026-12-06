@@ -35,9 +35,11 @@ export interface Usage {
 export interface SessionSource {
   kind: Kind;
   name: string;
+  removeLabel: string;
   list(): Promise<Session[]>;
   open(session: Session, inTerminal?: boolean): unknown;
-  has?(id: string): boolean;
+  keepPin(id: string): boolean;
+  restore?(id: string): Promise<unknown>;
   create(): unknown;
   usage(force?: boolean): Promise<Usage>;
   rename(item: Session, name: string): Promise<unknown>;

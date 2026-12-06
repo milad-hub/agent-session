@@ -36,8 +36,6 @@ function claudeProjectDirs(): { dir: string; folder: string }[] {
 export const claude: SessionSource = {
   kind: 'claude',
   name: 'Claude Code',
-  removeLabel: 'Move to Trash',
-
   async list() {
     return claudeProjectDirs().flatMap(({ dir, folder }) =>
       fs
@@ -135,18 +133,28 @@ export const claude: SessionSource = {
     const dir = sidecarDir(file);
     const folder = plainDir(dir) ? fs.lstatSync(dir).ino : undefined;
     try {
-      await vscode.workspace.fs.delete(vscode.Uri.file(file), { useTrash: true });
+      fs.rmSync(file);
     } catch (e) {
-      throw new Error(`Could not move ${file} to the trash: ${(e as Error).message}`, { cause: e });
+      throw new Error(`Could not delete ${file}: ${(e as Error).message}`, { cause: e });
     }
     try {
       if (folder !== undefined && plainDir(dir)) {
-        if (fs.lstatSync(dir).ino !== folder) throw new Error('it was replaced meanwhile');
-        await vscode.workspace.fs.delete(vscode.Uri.file(dir), { recursive: true, useTrash: true });
+        const doomed = `${dir}.deleting`;
+        fs.renameSync(dir, doomed);
+        if (fs.lstatSync(doomed).ino !== folder) {
+          fs.renameSync(doomed, dir);
+          throw new Error('it was replaced meanwhile');
+        }
+        try {
+          fs.rmSync(doomed, { recursive: true });
+        } catch (e) {
+          fs.renameSync(doomed, dir);
+          throw e;
+        }
       }
     } catch (e) {
       throw new Error(
-        `Moved ${path.basename(file)} to the trash, but its folder ${dir} was not moved: ${(e as Error).message}`,
+        `Deleted ${path.basename(file)}, but its folder ${dir} was not deleted: ${(e as Error).message}`,
         { cause: e },
       );
     }

@@ -5,6 +5,7 @@ import { jsonl, tempHome, uuid } from '../fixtures/env';
 import { load } from '../fixtures/impl';
 
 const mock = vscode as unknown as typeof import('../fixtures/mocks/vscode');
+const realFs = jest.requireActual<typeof fs>('fs');
 const home = tempHome();
 const m = load();
 const workspace = path.join(home.root, 'Work Repo');
@@ -170,63 +171,69 @@ describe('changes', () => {
     );
   });
 
-  it('removes the session file and its sidecar folder', async () => {
+  it('deletes the session file and its sidecar folder', async () => {
     const file = session('gone', { type: 'user' });
     fs.mkdirSync(path.join(projectDir, uuid('gone'), 'tool-results'), { recursive: true });
     const bare = session('bare', { type: 'user' });
     await m.claude.remove({ id: uuid('gone'), file });
     await m.claude.remove({ id: uuid('bare'), file: bare });
     expect(fs.readdirSync(projectDir)).toEqual([]);
-    const trash = (mock.workspace.fs.delete as jest.Mock).mock.calls.map(([uri, options]) => [uri.fsPath, options]);
-    expect(trash).toEqual([
-      [file, { useTrash: true }],
-      [path.join(projectDir, uuid('gone')), { recursive: true, useTrash: true }],
-      [bare, { useTrash: true }],
-    ]);
   });
 
-  it('keeps the file when the trash refuses it, and never deletes it for good', async () => {
+  it('keeps the folder when the file cannot be deleted', async () => {
     const file = session('stuck', { type: 'user' });
-    (mock.workspace.fs.delete as jest.Mock).mockRejectedValueOnce(new Error('no trash'));
-    await expect(m.claude.remove({ id: uuid('stuck'), file })).rejects.toThrow(
-      `Could not move ${file} to the trash: no trash`,
-    );
+    const dir = path.join(projectDir, uuid('stuck'));
+    fs.mkdirSync(dir);
+    const rm = jest.spyOn(realFs, 'rmSync').mockImplementationOnce(() => {
+      throw new Error('busy');
+    });
+    await expect(m.claude.remove({ id: uuid('stuck'), file })).rejects.toThrow(`Could not delete ${file}: busy`);
+    rm.mockRestore();
     expect(fs.existsSync(file)).toBe(true);
+    expect(fs.existsSync(dir)).toBe(true);
   });
 
-  it('leaves a folder that was replaced or created while the file was moved', async () => {
+  it('leaves a folder that was replaced or created while the file was deleted', async () => {
+    const real = realFs.rmSync;
     const file = session('swap', { type: 'user' });
     const dir = path.join(projectDir, uuid('swap'));
     fs.mkdirSync(dir);
-    (mock.workspace.fs.delete as jest.Mock).mockImplementationOnce(async (uri: any) => {
-      fs.rmSync(uri.fsPath);
+    const rm = jest.spyOn(realFs, 'rmSync').mockImplementationOnce((p) => {
+      real(p);
       fs.renameSync(dir, `${dir}-old`);
       fs.mkdirSync(dir);
     });
     await expect(m.claude.remove({ id: uuid('swap'), file })).rejects.toThrow(
-      /was not moved: it was replaced meanwhile/,
+      /was not deleted: it was replaced meanwhile/,
     );
     expect(fs.existsSync(dir)).toBe(true);
+    expect(fs.existsSync(`${dir}.deleting`)).toBe(false);
     const late = session('late', { type: 'user' });
     const lateDir = path.join(projectDir, uuid('late'));
-    (mock.workspace.fs.delete as jest.Mock).mockImplementationOnce(async (uri: any) => {
-      fs.rmSync(uri.fsPath);
+    rm.mockImplementationOnce((p) => {
+      real(p);
       fs.mkdirSync(lateDir);
     });
     await m.claude.remove({ id: uuid('late'), file: late });
+    rm.mockRestore();
     expect(fs.existsSync(lateDir)).toBe(true);
   });
 
-  it('says so when the file went to the trash but its folder did not', async () => {
+  it('says so when the file was deleted but its folder was not', async () => {
+    const real = realFs.rmSync;
     const file = session('half', { type: 'user' });
     const dir = path.join(projectDir, uuid('half'));
     fs.mkdirSync(dir);
-    (mock.workspace.fs.delete as jest.Mock)
-      .mockImplementationOnce(async (uri: any) => fs.rmSync(uri.fsPath))
-      .mockRejectedValueOnce(new Error('busy'));
+    const rm = jest
+      .spyOn(realFs, 'rmSync')
+      .mockImplementationOnce((p) => real(p))
+      .mockImplementationOnce(() => {
+        throw new Error('busy');
+      });
     await expect(m.claude.remove({ id: uuid('half'), file })).rejects.toThrow(
-      `Moved ${uuid('half')}.jsonl to the trash, but its folder ${dir} was not moved: busy`,
+      `Deleted ${uuid('half')}.jsonl, but its folder ${dir} was not deleted: busy`,
     );
+    rm.mockRestore();
     expect(fs.existsSync(file)).toBe(false);
     expect(fs.existsSync(dir)).toBe(true);
   });

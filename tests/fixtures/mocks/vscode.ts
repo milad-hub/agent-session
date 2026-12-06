@@ -45,11 +45,6 @@ const disposable = (): Disposable => ({ dispose: jest.fn() });
 
 export const workspace = {
   workspaceFolders: undefined as { uri: Uri; name: string; index: number }[] | undefined,
-  fs: {
-    delete: jest.fn(async (uri: { fsPath: string }, options?: { recursive?: boolean }) => {
-      jest.requireActual<typeof import('fs')>('fs').rmSync(uri.fsPath, { recursive: !!options?.recursive });
-    }) as jest.Mock,
-  },
   createFileSystemWatcher: jest.fn(() => ({
     onDidCreate: jest.fn() as jest.Mock,
     onDidDelete: jest.fn() as jest.Mock,

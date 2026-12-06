@@ -8,8 +8,6 @@ const home = tempHome();
 const m = load();
 const NOW = Date.parse('2026-06-15T12:00:00Z');
 const DAY = 86400 * 1000;
-const TRASH =
-  '\n\nYou can restore them from the trash: put the .jsonl file and its folder, if any, back in their project folder.';
 const key = (id: string) => `claude:/x/${id}.jsonl`;
 let listed: any[] = [];
 
@@ -34,7 +32,7 @@ beforeEach(() => {
   m.claude.remove = jest.fn(async (s: any) => {
     listed = listed.filter((l) => l.file !== s.file);
   });
-  mock.window.showWarningMessage.mockResolvedValue('Move to Trash');
+  mock.window.showWarningMessage.mockResolvedValue('Delete');
 });
 
 afterEach(() => jest.useRealTimers());
@@ -47,9 +45,9 @@ describe('delete', () => {
     view.selection = new Set([key('week')]);
     await m.deleteSessions(view, { key: key('week') });
     expect(mock.window.showWarningMessage).toHaveBeenCalledWith(
-      'Move to Trash: "Title week"?',
-      { modal: true, detail: `"Title week"${TRASH}` },
-      'Move to Trash',
+      'Delete "Title week"? This cannot be undone.',
+      { modal: true, detail: `"Title week"` },
+      'Delete',
     );
     expect(removed()).toEqual(['week']);
     expect(view.state.data.pinned).toEqual(['fresh']);
@@ -59,7 +57,9 @@ describe('delete', () => {
     const view = provider({ locked: ['lockedOld'] });
     view.selection = new Set([key('week'), key('month'), key('lockedOld')]);
     await m.deleteSessions(view, undefined);
-    expect(mock.window.showWarningMessage.mock.calls[0][0]).toBe('Move to Trash: 2 sessions (1 locked skipped)?');
+    expect(mock.window.showWarningMessage.mock.calls[0][0]).toBe(
+      'Delete 2 sessions (1 locked skipped)? This cannot be undone.',
+    );
     expect(removed().sort()).toEqual(['month', 'week']);
   });
 
@@ -67,7 +67,7 @@ describe('delete', () => {
     const view = provider({ locked: ['lockedOld'] });
     await m.deleteSessions(view, { key: key('lockedOld') });
     expect(mock.window.showInformationMessage).toHaveBeenCalledWith(
-      'Locked sessions cannot be removed. Unlock them first.',
+      'Locked sessions cannot be deleted. Unlock them first.',
     );
     await m.deleteSessions(view, { key: key('missing') });
     expect(mock.window.showInformationMessage).toHaveBeenCalledTimes(1);
@@ -89,14 +89,14 @@ describe('delete', () => {
     view.selection = new Set(listed.map((l) => l.key ?? key(l.id)));
     await m.deleteSessions(view);
     expect(mock.window.showWarningMessage.mock.calls[0][1].detail).toBe(
-      '"Title a"\n"Title b"\n"Title c"\n"Title d"\n"Title e"\nand 2 more\nFolders: /repo/one, /repo/two' + TRASH,
+      '"Title a"\n"Title b"\n"Title c"\n"Title d"\n"Title e"\nand 2 more\nFolders: /repo/one, /repo/two',
     );
   });
 
   it('names the one folder of a single session', async () => {
     listed = [session('solo', NOW, { folder: '/repo/one' })];
     await m.deleteSessions(provider(), { key: key('solo') });
-    expect(mock.window.showWarningMessage.mock.calls[0][1].detail).toBe('"Title solo"\nFolder: /repo/one' + TRASH);
+    expect(mock.window.showWarningMessage.mock.calls[0][1].detail).toBe('"Title solo"\nFolder: /repo/one');
   });
 
   it('keeps sessions locked after the confirmation and says so', async () => {
@@ -104,7 +104,7 @@ describe('delete', () => {
     view.selection = new Set([key('week'), key('month')]);
     mock.window.showWarningMessage.mockImplementationOnce(async () => {
       await view.state.update('locked', ['month']);
-      return 'Move to Trash';
+      return 'Delete';
     });
     await m.deleteSessions(view);
     expect(removed()).toEqual(['week']);
@@ -125,71 +125,24 @@ describe('delete', () => {
     expect(view.state.data.pinned).toEqual(['week', 'month']);
     const codex = { ...session('t', NOW), kind: 'codex', key: 'codex:t' };
     m.codex.remove = jest.fn(async () => {});
-    mock.window.showWarningMessage.mockResolvedValueOnce('Archive');
     await view.setFlag('pinned', ['t'], true);
     await m.removeSessions(view, [codex], 'x');
     expect(m.codex.remove).toHaveBeenCalled();
-    expect(view.state.data.pinned).toEqual(['week', 'month', 't']);
-  });
-
-  it('says where Claude sessions went', async () => {
-    const view = provider();
-    await m.deleteSessions(view, { key: key('week') });
-    expect(mock.window.showInformationMessage).toHaveBeenCalledWith('Moved 1 session(s) to the trash.');
-    m.claude.remove = jest.fn(async () => {
-      throw new Error('no trash');
-    });
-    await m.deleteSessions(view, { key: key('month') });
-    expect(mock.window.showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/no trash/));
-    expect(mock.window.showInformationMessage).toHaveBeenCalledTimes(1);
-  });
-
-  it('archives Codex sessions and unarchives only those archived', async () => {
-    const view = provider();
-    view.refresh = jest.fn();
-    const codex = (id: string) => ({ ...session(id, NOW), kind: 'codex', key: `codex:${id}` });
-    m.codex.remove = jest.fn(async (s: any) => {
-      if (s.id === 'bad') throw new Error('no such thread');
-    });
-    m.codex.restore = jest.fn(async (id: string) => {
-      if (id === 'b') throw new Error('restore failed');
-    });
-    mock.window.showWarningMessage.mockResolvedValueOnce('Archive');
-    mock.window.showInformationMessage.mockResolvedValueOnce('Unarchive');
-    await m.removeSessions(view, [codex('a'), codex('bad'), codex('b')], '3 sessions');
-    const [title, options, button] = mock.window.showWarningMessage.mock.calls[0];
-    expect(title).toBe('Archive: 3 sessions?');
-    expect(options.detail).toMatch(
-      /Archiving also archives the threads these sessions started, and unarchiving brings those back too/,
+    expect(mock.window.showWarningMessage.mock.calls.at(-1)[1].detail).toBe(
+      '"Title t"\n\nThis also deletes the threads these sessions started.',
     );
-    expect(button).toBe('Archive');
-    expect(mock.window.showInformationMessage).toHaveBeenCalledWith('Archived "Title a", "Title b".', 'Unarchive');
-    await jest.runAllTimersAsync();
-    expect((m.codex.restore as jest.Mock).mock.calls.map(([id]) => id)).toEqual(['a', 'b']);
-    expect(mock.window.showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/restore failed/));
-    expect(mock.window.showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/no such thread/));
-    expect(view.refresh).toHaveBeenCalled();
+    expect(view.state.data.pinned).toEqual(['week', 'month']);
   });
 
-  it('leaves archived Codex sessions alone when Unarchive is not chosen', async () => {
+  it('does not touch pin storage when no deleted session was pinned', async () => {
     const view = provider();
-    view.refresh = jest.fn();
-    m.codex.remove = jest.fn(async () => {});
-    m.codex.restore = jest.fn(async () => {});
     view.state.update = jest.fn(async () => {
       throw new Error('storage full');
     });
-    mock.window.showWarningMessage.mockResolvedValueOnce('Archive');
-    const codex = ['a', 'b', 'c', 'd'].map((id) => ({ ...session(id, NOW), kind: 'codex', key: `codex:${id}` }));
-    await m.removeSessions(view, codex, 'x');
-    await jest.runAllTimersAsync();
-    expect(mock.window.showInformationMessage).toHaveBeenCalledWith(
-      'Archived "Title a", "Title b", "Title c", and 1 more.',
-      'Unarchive',
-    );
+    await m.deleteSessions(view, { key: key('week') });
+    expect(removed()).toEqual(['week']);
     expect(view.state.update).not.toHaveBeenCalled();
     expect(view.refresh).toHaveBeenCalledTimes(1);
-    expect(m.codex.restore).not.toHaveBeenCalled();
   });
 
   it('keeps the tool chosen when a bulk delete started, even if the tab changes meanwhile', async () => {
@@ -200,9 +153,7 @@ describe('delete', () => {
     });
     m.codex.list = jest.fn(async () => []);
     await m.deleteAllUnlocked(view);
-    expect(mock.window.showWarningMessage.mock.calls[0][0]).toMatch(
-      /^Move to Trash: all 4 unlocked Claude Code sessions/,
-    );
+    expect(mock.window.showWarningMessage.mock.calls[0][0]).toMatch(/^Delete all 4 unlocked Claude Code sessions/);
     expect(removed()).toHaveLength(4);
     view.tab = 'claude';
     mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
@@ -211,7 +162,7 @@ describe('delete', () => {
     });
     listed = [session('old', NOW - 2 * DAY)];
     await m.deleteOlderThan(view);
-    expect(mock.window.showWarningMessage.mock.calls[1][0]).toMatch(/^Move to Trash: 1 unlocked Claude Code session/);
+    expect(mock.window.showWarningMessage.mock.calls[1][0]).toMatch(/^Delete 1 unlocked Claude Code session/);
     expect(m.codex.list).not.toHaveBeenCalled();
   });
 
@@ -239,13 +190,13 @@ describe('delete', () => {
     const view = provider({ locked: ['lockedOld'] });
     await m.deleteAllUnlocked(view);
     expect(mock.window.showWarningMessage.mock.calls[0][0]).toBe(
-      'Move to Trash: all 3 unlocked Claude Code sessions in every folder of this workspace (1 locked kept), including any session open right now?',
+      'Delete all 3 unlocked Claude Code sessions in every folder of this workspace (1 locked kept), including any session open right now? This cannot be undone.',
     );
     expect(removed()).toEqual(['fresh', 'week', 'month']);
     listed = [session('only', NOW)];
     const allLocked = provider({ locked: ['only'] });
     await m.deleteAllUnlocked(allLocked);
-    expect(mock.window.showInformationMessage).toHaveBeenCalledWith('No unlocked sessions to remove.');
+    expect(mock.window.showInformationMessage).toHaveBeenCalledWith('No unlocked sessions to delete.');
   });
 });
 
@@ -264,9 +215,9 @@ describe('delete older than', () => {
       '90 days',
       'Custom…',
     ]);
-    expect(options).toEqual({ placeHolder: 'Remove unlocked Claude Code sessions not used for more than…' });
+    expect(options).toEqual({ placeHolder: 'Delete unlocked Claude Code sessions not used for more than…' });
     expect(mock.window.showWarningMessage.mock.calls[0][0]).toBe(
-      'Move to Trash: 2 unlocked Claude Code session(s) in every folder of this workspace not used for more than 7 day(s) (1 locked kept)?',
+      'Delete 2 unlocked Claude Code session(s) in every folder of this workspace not used for more than 7 day(s) (1 locked kept)? This cannot be undone.',
     );
     expect(removed()).toEqual(['week', 'month']);
   });

@@ -37,8 +37,6 @@ export function codexDayDir(file: string): string {
 export const codex: SessionSource = {
   kind: 'codex',
   name: 'Codex',
-  removeLabel: 'Archive',
-
   async list() {
     const current = workspacePaths().map(normalizePath);
     const threads: Thread[] = [];
@@ -104,15 +102,11 @@ export const codex: SessionSource = {
   },
 
   remove(item) {
-    return codexClient.call('thread/archive', { threadId: item.id });
+    return codexClient.call('thread/delete', { threadId: item.id });
   },
 
   keepPin() {
-    return true;
-  },
-
-  restore(id) {
-    return codexClient.call('thread/unarchive', { threadId: id });
+    return false;
   },
 
   exportTo(item, dest) {

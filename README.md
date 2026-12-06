@@ -3,8 +3,8 @@
 A VS Code extension that manages the chat sessions of **Claude Code** and **Codex** for the repo that is open, and shows their usage limits.
 
 - Lists the sessions of the open repo, newest first, with the title on the left and the last-used time on the right.
-- Opens a session on click, starts a new one, renames, pins, locks, exports, imports and removes. Removing never destroys a session: Claude Code sessions go to the trash, Codex sessions are archived.
-- Removes in bulk: everything that is not locked, or everything not used for more than N days.
+- Opens a session on click, starts a new one, renames, pins, locks, exports, imports and deletes. Deleting is permanent.
+- Deletes in bulk: everything that is not locked, or everything not used for more than N days.
 - Shows account and usage (5-hour and weekly limits, reset countdowns) in the panel and as two rounded bars in the status bar.
 - Hides a tool that is not installed.
 
@@ -48,18 +48,13 @@ The panel is in the Activity Bar as **Agent Session**.
 | Account & Usage | Collapsible. Email, Session (5hr) and Weekly (7 day) bars with percent, "Resets at …" and a live countdown (`HH:mm:ss` for 5 hours; `1d 12h 32m`, then `HH:mm` under a day, for weekly). |
 | New session | Starts a new session of the selected tool. |
 | Search | Filters by session name as you type. |
-| Row | Click opens the session. Hover shows pin, lock, rename, export and remove (Move to Trash or Archive) buttons; a button acts on its own row only, even when several rows are selected. Locked rows show a lock icon and have no remove button. |
-| Title bar icons | Import, Refresh, Remove Unlocked Sessions Older Than…, Remove All Unlocked Sessions. They act on the selected tab. The two removes cover every folder of the workspace, whatever the search shows, and their confirmation says so. |
-| Right-click menu | Open, Pin/Unpin, Lock/Unlock, Rename, Export, Remove. Pin, lock, export and remove act on the whole selection when the clicked row is part of it; Open and Rename act on the clicked row only. |
-| Keys | Ctrl/Shift + click selects several. Arrows move, Enter opens, Delete removes the selection, F2 renames. Rows hidden by the search leave the selection, and the keys act only on a selected row you can see. |
+| Row | Click opens the session. Hover shows pin, lock, rename, export and delete buttons; a button acts on its own row only, even when several rows are selected. Locked rows show a lock icon and have no delete button. |
+| Title bar icons | Import, Refresh, Delete Unlocked Sessions Older Than…, Delete All Unlocked Sessions. They act on the selected tab. The two deletes cover every folder of the workspace, whatever the search shows, and their confirmation says so. |
+| Right-click menu | Open, Pin/Unpin, Lock/Unlock, Rename, Export, Delete. Pin, lock, export and delete act on the whole selection when the clicked row is part of it; Open and Rename act on the clicked row only. |
+| Keys | Ctrl/Shift + click selects several. Arrows move, Enter opens, Delete deletes the selection, F2 renames. Rows hidden by the search leave the selection, and the keys act only on a selected row you can see. |
 | Status bar | One rounded bar per tool (orange Claude, blue Codex) with the 5-hour percent. Tooltip shows plan, all limits, reset times, credits, email and when the numbers were taken. Click focuses the panel on that tool. When usage has an error, click checks again at once instead (Claude re-reads its local cache; Codex restarts its app-server) and shows a spinner meanwhile. |
 
-Locked sessions are never removed, by any action. Bulk removes include the session that is open right now unless it is locked. Archiving a Codex session also archives the threads it started (subagent threads, which the panel does not list, so they cannot be locked).
-
-### Getting a removed session back
-
-- **Claude Code:** open the system trash (Recycle Bin on Windows, Trash on macOS and Linux), find the `<session id>.jsonl` file and, if there is one, the folder with the same name, and restore both. They go back to `~/.claude/projects/<project>/`, and the session shows again after Refresh. If the trash cannot take a file (some Linux setups, network drives), nothing is removed and an error says why.
-- **Codex:** click **Unarchive** on the notification that follows the archive. Later, unarchive the thread from Codex's archived list. Unarchive also brings back the threads it started, including any of them archived separately before.
+Locked sessions are never deleted, by any action. Bulk deletes include the session that is open right now unless it is locked. Deleting cannot be undone: the confirmation says so, and nothing goes to the trash.
 
 ---
 
@@ -126,11 +121,11 @@ Only the sessions whose working folder is one of the open workspace folders, lik
 | Thing | Where |
 |---|---|
 | Session | `~/.claude/projects/<encoded>/<sessionId>.jsonl`, one JSON record per line. Only regular files whose name is a UUID (the session id format Claude Code itself checks) followed by `.jsonl` are listed or touched; anything else in the folder is ignored. |
-| Session extras | Folder with the same name as the session, next to it (subagent transcripts, tool results). Removed, exported and imported together with the `.jsonl`. If it is a symbolic link or junction instead of a plain folder, the action is refused before anything is changed. |
+| Session extras | Folder with the same name as the session, next to it (subagent transcripts, tool results). Deleted, exported and imported together with the `.jsonl`. If it is a symbolic link or junction instead of a plain folder, the action is refused before anything is changed. |
 | Title | Last `{"type":"custom-title","customTitle":…}` record, else last `ai-title` (`aiTitle`), else last `last-prompt` (`lastPrompt`), else the id. Read from the last 512 KB and first 256 KB of the file, cached by path and modified time. |
 | Last used | The file's modified time. |
 | Rename | Appends `{"type":"custom-title","sessionId":…,"customTitle":…}`, the same record Claude Code writes, then restores the file's modified time so the order does not change. |
-| Remove | Moves the `.jsonl` to the OS trash with `vscode.workspace.fs.delete(uri, { useTrash: true })`, then its folder. Never falls back to a permanent delete: if the trash refuses the file, nothing changes; if it refuses the folder after the file, the error names both. |
+| Delete | Deletes the `.jsonl`, then its folder, permanently. If the file cannot be deleted, the folder is kept; if the folder fails after the file, the error names it. The folder is first renamed to `<id>.deleting` and checked to be the same folder, so one replaced or created while the file was deleted is left alone; if it cannot be deleted, it gets its name back. |
 | Import | Copies the `.jsonl` (and a same-named folder next to it, if present) into the open repo's project folder. Asks before overwriting. Files not named `<uuid>.jsonl` are skipped, with a count. |
 | Open | `claude-vscode.editor.open` with the session id (the command Claude Code's own list uses). Without the Claude Code extension: a terminal running `claude --resume <id>`. |
 | New | `claude-vscode.editor.open` without an id. Without the extension: a terminal running `claude`. |
@@ -146,8 +141,7 @@ Everything except export and import goes through `codex app-server`, Codex's own
 | Executable | `codex` on PATH. If it is not on PATH, the copy bundled with the Codex VS Code extension (`openai.chatgpt`) at `<extension>/bin/<platform>/codex(.exe)`. |
 | List | `thread/list` `{ limit: 200, cursor }`, paged with `nextCursor`. Fields used: `id`, `name`, `preview`, `cwd`, `updatedAt` (seconds), `path` (rollout file). The default filters return the same threads Codex's own list shows. |
 | Rename | `thread/name/set` `{ threadId, name }`. |
-| Remove | `thread/archive` `{ threadId }`. Moves the rollout file to `~/.codex/archived_sessions/` and archives the threads it started; `thread/list` then leaves it out. Pins are kept, so an unarchived thread is still pinned. |
-| Unarchive | `thread/unarchive` `{ threadId }`. Brings the thread and the ones it started back. |
+| Delete | `thread/delete` `{ threadId }`. Removes the rollout file and the database entry permanently, together with the threads it started (the confirmation says so), and drops the pin. |
 | Session file | `~/.codex/sessions/YYYY/MM/DD/rollout-<timestamp>-<id>.jsonl`. |
 | Export | Copies the rollout file. |
 | Import | Copies the rollout file into `~/.codex/sessions/YYYY/MM/DD/`, using the date in its name (today if there is none). Codex lists it on the next `thread/list`. The thread appears under the repo recorded inside the file, not necessarily the open one. |
@@ -191,7 +185,7 @@ The webview also keeps the search text and whether Account & Usage is open, with
 
 ### Webview and menus
 
-The panel is a webview view, because a tree view cannot right-align text. Right-click entries come from `contributes.menus["webview/context"]`. Each row has a `data-vscode-context` with `webviewSection: "session"`, `key`, `csmPinned` and `csmLocked`, and the menu `when` clauses use those keys. A row's `key` is `claude:<transcript path>` or `codex:<thread id>`, so two copies of one Claude session in different folders stay separate rows; pins and locks stay stored by session id. Such a copy opens in a terminal in its own folder (the Claude Code editor opens by id only), two copies cannot be exported together, and removing one keeps the pin while any `<id>.jsonl` remains in a Claude project folder. Commands receive that object as their argument; `SessionsView.resolve` turns it into the selected sessions (the whole selection when the clicked row is part of it), and row buttons add `single: true` to act on their own row. Remove confirmations name up to five sessions and the folders affected and say how to get them back, and locks are checked again just before each remove.
+The panel is a webview view, because a tree view cannot right-align text. Right-click entries come from `contributes.menus["webview/context"]`. Each row has a `data-vscode-context` with `webviewSection: "session"`, `key`, `csmPinned` and `csmLocked`, and the menu `when` clauses use those keys. A row's `key` is `claude:<transcript path>` or `codex:<thread id>`, so two copies of one Claude session in different folders stay separate rows; pins and locks stay stored by session id. Such a copy opens in a terminal in its own folder (the Claude Code editor opens by id only), two copies cannot be exported together, and deleting one keeps the pin while any `<id>.jsonl` remains in a Claude project folder. Commands receive that object as their argument; `SessionsView.resolve` turns it into the selected sessions (the whole selection when the clicked row is part of it), and row buttons add `single: true` to act on their own row. Delete confirmations name up to five sessions and the folders affected, and locks are checked again just before each delete.
 
 The Content Security Policy allows only inline style and script with a per-load nonce. Session titles are inserted with `textContent`; `innerHTML` is used only for the fixed SVG icons.
 
@@ -251,4 +245,4 @@ The internal ID (`milad.claude-session-manager`) and the command prefix (`claude
 | 0.21.0 | Terminal fallback for opening and creating sessions when the tool's VS Code extension is missing. |
 | 0.22.0 | Fix for the Claude usage warning in new windows (HTTP 429 from too many requests): read Claude Code's own cached usage, share one request across windows, back off after 429; click on a failed bar retries. |
 | 0.23.0 | Usage errors are hidden whenever there are numbers to show. |
-| Unreleased | Claude usage older than an hour is shown with its age and a hint to run `/usage`, instead of an error, because Claude Code saves it only from that dialog. Removing is recoverable: Claude Code sessions go to the OS trash (never a permanent delete), Codex sessions are archived with an Unarchive button, and the README says how to restore both; the commands are now named Remove. Display name is now Agent Session (the extension id is unchanged until the rename). Actions act on exactly the rows you chose: row buttons on their own row, Open and Rename on the clicked row, keys and selections only on rows the search shows; a session locked during a delete confirmation is kept; delete confirmations name the sessions and folders. Claude usage no longer calls Anthropic with Claude Code's login token: it is read only from Claude Code's own cache in `~/.claude.json`, under the same account check Claude Code applies, so it also works with a macOS Keychain login. Usage errors are shown again instead of old numbers. Only `<uuid>.jsonl` Claude session files are listed, renamed, deleted, exported or imported, and a linked session folder is refused, so a stray file can no longer make delete remove a repository's whole session folder. The terminal fallback of Open accepts only a UUID session id. Ported to TypeScript with no change in behaviour: `src/` modules, esbuild bundle, Jest tests that first recorded 0.23.0's behaviour, ESLint and Prettier, CI on three platforms with a coverage gate. |
+| Unreleased | Claude usage older than an hour is shown with its age and a hint to run `/usage`, instead of an error, because Claude Code saves it only from that dialog. Delete stays permanent for both tools, with no trash or archive step; a session folder replaced while its file is being deleted is left alone, and pin storage is not written when no pin changes. Display name is now Agent Session (the extension id is unchanged until the rename). Actions act on exactly the rows you chose: row buttons on their own row, Open and Rename on the clicked row, keys and selections only on rows the search shows; a session locked during a delete confirmation is kept; delete confirmations name the sessions and folders. Claude usage no longer calls Anthropic with Claude Code's login token: it is read only from Claude Code's own cache in `~/.claude.json`, under the same account check Claude Code applies, so it also works with a macOS Keychain login. Usage errors are shown again instead of old numbers. Only `<uuid>.jsonl` Claude session files are listed, renamed, deleted, exported or imported, and a linked session folder is refused, so a stray file can no longer make delete remove a repository's whole session folder. The terminal fallback of Open accepts only a UUID session id. Ported to TypeScript with no change in behaviour: `src/` modules, esbuild bundle, Jest tests that first recorded 0.23.0's behaviour, ESLint and Prettier, CI on three platforms with a coverage gate. |

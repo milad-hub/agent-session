@@ -165,7 +165,7 @@ function row(s) {
     button('rename', 'rename', 'Rename', s.key),
     button('export', 'export', 'Export', s.key)
   );
-  if (!s.locked) actions.append(button('delete', 'delete', tab === 'codex' ? 'Archive' : 'Move to Trash', s.key));
+  if (!s.locked) actions.append(button('delete', 'delete', 'Delete', s.key));
   const time = document.createElement('span');
   time.className = 'time';
   time.textContent = s.time;

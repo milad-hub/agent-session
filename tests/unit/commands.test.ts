@@ -167,7 +167,7 @@ describe('delete', () => {
     });
     view.selection = new Set([key('week'), key('month')]);
     await m.deleteSessions(view);
-    expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Sessions: busy');
+    expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Session: busy');
     expect(view.state.data.pinned).toEqual(['month']);
   });
 
@@ -270,7 +270,7 @@ describe('rename', () => {
     expect(mock.window.showInputBox).toHaveBeenCalledTimes(3);
     mock.window.showInputBox.mockResolvedValueOnce('Other');
     await m.renameSession(view, { key: key('week') });
-    expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Sessions: read-only');
+    expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Session: read-only');
   });
 });
 
@@ -288,7 +288,7 @@ describe('export and import', () => {
       canSelectFiles: false,
       openLabel: 'Export here',
     });
-    expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Sessions: gone');
+    expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Session: gone');
     expect(mock.window.showInformationMessage).toHaveBeenCalledWith('Exported 1 session(s) to /dest');
   });
 
@@ -348,7 +348,7 @@ describe('export and import', () => {
     });
     mock.window.showOpenDialog.mockResolvedValueOnce([mock.Uri.file('/a.jsonl')]);
     await m.importSessions(view);
-    expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Sessions: bad file');
+    expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Session: bad file');
     mock.window.showOpenDialog.mockResolvedValueOnce(undefined);
     await m.importSessions(view);
     expect(m.claude.importFiles).toHaveBeenCalledTimes(1);

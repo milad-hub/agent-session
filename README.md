@@ -1,4 +1,4 @@
-# Agent Sessions
+# Agent Session
 
 A VS Code extension that manages the chat sessions of **Claude Code** and **Codex** for the repo that is open, and shows their usage limits.
 
@@ -40,7 +40,7 @@ Release steps: raise `version` in `package.json`, merge to `main` and pull, then
 
 ## Using it
 
-The panel is in the Activity Bar as **Agent Sessions**.
+The panel is in the Activity Bar as **Agent Session**.
 
 | Part | What it does |
 |---|---|
@@ -245,4 +245,4 @@ The internal ID (`milad.claude-session-manager`) and the command prefix (`claude
 | 0.21.0 | Terminal fallback for opening and creating sessions when the tool's VS Code extension is missing. |
 | 0.22.0 | Fix for the Claude usage warning in new windows (HTTP 429 from too many requests): read Claude Code's own cached usage, share one request across windows, back off after 429; click on a failed bar retries. |
 | 0.23.0 | Usage errors are hidden whenever there are numbers to show. |
-| Unreleased | Actions act on exactly the rows you chose: row buttons on their own row, Open and Rename on the clicked row, keys and selections only on rows the search shows; a session locked during a delete confirmation is kept; delete confirmations name the sessions and folders. Claude usage no longer calls Anthropic with Claude Code's login token: it is read only from Claude Code's own cache in `~/.claude.json`, under the same account and one-hour checks Claude Code applies, so it also works with a macOS Keychain login. Usage errors are shown again instead of old numbers. Only `<uuid>.jsonl` Claude session files are listed, renamed, deleted, exported or imported, and a linked session folder is refused, so a stray file can no longer make delete remove a repository's whole session folder. The terminal fallback of Open accepts only a UUID session id. Ported to TypeScript with no change in behaviour: `src/` modules, esbuild bundle, Jest tests that first recorded 0.23.0's behaviour, ESLint and Prettier, CI on three platforms with a coverage gate. |
+| Unreleased | Display name is now Agent Session (the extension id is unchanged until the rename). Actions act on exactly the rows you chose: row buttons on their own row, Open and Rename on the clicked row, keys and selections only on rows the search shows; a session locked during a delete confirmation is kept; delete confirmations name the sessions and folders. Claude usage no longer calls Anthropic with Claude Code's login token: it is read only from Claude Code's own cache in `~/.claude.json`, under the same account and one-hour checks Claude Code applies, so it also works with a macOS Keychain login. Usage errors are shown again instead of old numbers. Only `<uuid>.jsonl` Claude session files are listed, renamed, deleted, exported or imported, and a linked session folder is refused, so a stray file can no longer make delete remove a repository's whole session folder. The terminal fallback of Open accepts only a UUID session id. Ported to TypeScript with no change in behaviour: `src/` modules, esbuild bundle, Jest tests that first recorded 0.23.0's behaviour, ESLint and Prettier, CI on three platforms with a coverage gate. |

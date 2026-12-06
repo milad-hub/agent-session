@@ -215,38 +215,38 @@ describe('activate', () => {
     expect(provider.usageAt).toEqual({});
     expect(provider.refresh).toHaveBeenCalled();
 
-    await command('claudeSessionManager.pin')({ sessionId: 'a' });
-    await command('claudeSessionManager.lock')({ sessionId: 'b' });
+    await command('claudeSessionManager.pin')({ key: 'claude:/x/a.jsonl' });
+    await command('claudeSessionManager.lock')({ key: 'claude:/x/b.jsonl' });
     expect(provider.state.data).toMatchObject({ pinned: ['a'], locked: ['b'] });
-    await command('claudeSessionManager.unpin')({ sessionId: 'a' });
-    await command('claudeSessionManager.unlock')({ sessionId: 'b' });
+    await command('claudeSessionManager.unpin')({ key: 'claude:/x/a.jsonl' });
+    await command('claudeSessionManager.unlock')({ key: 'claude:/x/b.jsonl' });
     expect(provider.state.data).toMatchObject({ pinned: [], locked: [] });
 
-    await command('claudeSessionManager.open')({ sessionId: 'b' });
+    await command('claudeSessionManager.open')({ key: 'claude:/x/b.jsonl' });
     await flush();
     expect(mock.commands.executeCommand).toHaveBeenCalledWith('claude-vscode.editor.open', 'b');
     mock.commands.executeCommand.mockClear();
-    await command('claudeSessionManager.open')({ sessionId: 'none' });
+    await command('claudeSessionManager.open')({ key: 'claude:/x/none.jsonl' });
     expect(mock.commands.executeCommand).not.toHaveBeenCalled();
     mock.commands.executeCommand.mockRejectedValueOnce(new Error('editor gone'));
-    await command('claudeSessionManager.open')({ sessionId: 'a' });
+    await command('claudeSessionManager.open')({ key: 'claude:/x/a.jsonl' });
     await flush();
     expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Session: editor gone');
 
-    await command('claudeSessionManager.rename')({ sessionId: 'a' });
+    await command('claudeSessionManager.rename')({ key: 'claude:/x/a.jsonl' });
     expect(mock.window.showInputBox).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'New session name' }));
     mock.window.showWarningMessage.mockResolvedValue(undefined);
-    await command('claudeSessionManager.delete')({ sessionId: 'a' });
+    await command('claudeSessionManager.delete')({ key: 'claude:/x/a.jsonl' });
     expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(
       'Delete "Title a"? This cannot be undone.',
-      { modal: true },
+      { modal: true, detail: '"Title a"' },
       'Delete',
     );
     await command('claudeSessionManager.deleteAllUnlocked')();
     expect(mock.window.showWarningMessage.mock.calls.at(-1)![0]).toMatch(/^Delete all 2 unlocked Claude Code sessions/);
     await command('claudeSessionManager.deleteOlderThan')();
     expect(mock.window.showQuickPick).toHaveBeenCalled();
-    await command('claudeSessionManager.export')({ sessionId: 'a' });
+    await command('claudeSessionManager.export')({ key: 'claude:/x/a.jsonl' });
     expect(mock.window.showOpenDialog).toHaveBeenLastCalledWith(expect.objectContaining({ openLabel: 'Export here' }));
     await command('claudeSessionManager.import')();
     expect(mock.window.showOpenDialog).toHaveBeenLastCalledWith(

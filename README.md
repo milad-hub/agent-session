@@ -48,10 +48,10 @@ The panel is in the Activity Bar as **Agent Session**.
 | Account & Usage | Collapsible. Email, Session (5hr) and Weekly (7 day) bars with percent, "Resets at …" and a live countdown (`HH:mm:ss` for 5 hours; `1d 12h 32m`, then `HH:mm` under a day, for weekly). |
 | New session | Starts a new session of the selected tool. |
 | Search | Filters by session name as you type. |
-| Row | Click opens the session. Hover shows pin, lock, rename, export and delete buttons. Locked rows show a lock icon and have no delete button. |
-| Title bar icons | Import, Refresh, Delete Unlocked Sessions Older Than…, Delete All Unlocked Sessions. They act on the selected tab. |
-| Right-click menu | Open, Pin/Unpin, Lock/Unlock, Rename, Export, Delete. |
-| Keys | Ctrl/Shift + click selects several. Arrows move, Enter opens, Delete deletes, F2 renames. |
+| Row | Click opens the session. Hover shows pin, lock, rename, export and delete buttons; a button acts on its own row only, even when several rows are selected. Locked rows show a lock icon and have no delete button. |
+| Title bar icons | Import, Refresh, Delete Unlocked Sessions Older Than…, Delete All Unlocked Sessions. They act on the selected tab. The two deletes cover every folder of the workspace, whatever the search shows, and their confirmation says so. |
+| Right-click menu | Open, Pin/Unpin, Lock/Unlock, Rename, Export, Delete. Pin, lock, export and delete act on the whole selection when the clicked row is part of it; Open and Rename act on the clicked row only. |
+| Keys | Ctrl/Shift + click selects several. Arrows move, Enter opens, Delete deletes the selection, F2 renames. Rows hidden by the search leave the selection, and the keys act only on a selected row you can see. |
 | Status bar | One rounded bar per tool (orange Claude, blue Codex) with the 5-hour percent. Tooltip shows plan, all limits, reset times, credits, email and when the numbers were taken. Click focuses the panel on that tool. When usage has an error, click checks again at once instead (Claude re-reads its local cache; Codex restarts its app-server) and shows a spinner meanwhile. |
 
 Locked sessions are never deleted, by any action. Bulk deletes include the session that is open right now unless it is locked.
@@ -98,7 +98,7 @@ LICENSE                   MIT
 | `sources/codex/` | `CodexClient` (JSON-RPC over `codex app-server`), executable lookup, the source object for Codex. |
 | `sources/index.ts` | `sources` and `installedKinds`. |
 | `view/sessionsView.ts` | Webview view provider: state, selection, refresh, tab switching, usage cache. |
-| `view/commands.ts` | `openSessions`, `removeSessions`, `deleteSessions`, `deleteAllUnlocked`, `deleteOlderThan`, `renameSession`, `exportSessions`, `importSessions`. |
+| `view/commands.ts` | `openSession`, `removeSessions`, `deleteSessions`, `deleteAllUnlocked`, `deleteOlderThan`, `renameSession`, `exportSessions`, `importSessions`. |
 | `webview/html.ts` | Fills `assets/main.html` with a fresh nonce, the stylesheet, the script, the tab buttons and the initial tab (`data-tab` on `<body>`). |
 | `statusBar/usage.ts` | The two status bar items and their tooltips. |
 | `extension.ts` | File watchers, commands, registration. |
@@ -185,7 +185,7 @@ The webview also keeps the search text and whether Account & Usage is open, with
 
 ### Webview and menus
 
-The panel is a webview view, because a tree view cannot right-align text. Right-click entries come from `contributes.menus["webview/context"]`. Each row has a `data-vscode-context` with `webviewSection: "session"`, `sessionId`, `csmPinned` and `csmLocked`, and the menu `when` clauses use those keys. Commands receive that object as their argument; `SessionsView.resolve` turns it into the selected sessions (the whole selection when the clicked row is part of it).
+The panel is a webview view, because a tree view cannot right-align text. Right-click entries come from `contributes.menus["webview/context"]`. Each row has a `data-vscode-context` with `webviewSection: "session"`, `key`, `csmPinned` and `csmLocked`, and the menu `when` clauses use those keys. A row's `key` is `claude:<transcript path>` or `codex:<thread id>`, so two copies of one Claude session in different folders stay separate rows; pins and locks stay stored by session id. Such a copy opens in a terminal in its own folder (the Claude Code editor opens by id only), two copies cannot be exported together, and deleting one keeps the pin while any `<id>.jsonl` remains in a Claude project folder. Commands receive that object as their argument; `SessionsView.resolve` turns it into the selected sessions (the whole selection when the clicked row is part of it), and row buttons add `single: true` to act on their own row. Delete confirmations name up to five sessions and the folders affected, and locks are checked again just before each delete.
 
 The Content Security Policy allows only inline style and script with a per-load nonce. Session titles are inserted with `textContent`; `innerHTML` is used only for the fixed SVG icons.
 
@@ -245,4 +245,4 @@ The internal ID (`milad.claude-session-manager`) and the command prefix (`claude
 | 0.21.0 | Terminal fallback for opening and creating sessions when the tool's VS Code extension is missing. |
 | 0.22.0 | Fix for the Claude usage warning in new windows (HTTP 429 from too many requests): read Claude Code's own cached usage, share one request across windows, back off after 429; click on a failed bar retries. |
 | 0.23.0 | Usage errors are hidden whenever there are numbers to show. |
-| Unreleased | Display name is now Agent Session (the extension id is unchanged until the rename). Claude usage no longer calls Anthropic with Claude Code's login token: it is read only from Claude Code's own cache in `~/.claude.json`, under the same account and one-hour checks Claude Code applies, so it also works with a macOS Keychain login. Usage errors are shown again instead of old numbers. Only `<uuid>.jsonl` Claude session files are listed, renamed, deleted, exported or imported, and a linked session folder is refused, so a stray file can no longer make delete remove a repository's whole session folder. The terminal fallback of Open accepts only a UUID session id. Ported to TypeScript with no change in behaviour: `src/` modules, esbuild bundle, Jest tests that first recorded 0.23.0's behaviour, ESLint and Prettier, CI on three platforms with a coverage gate. |
+| Unreleased | Display name is now Agent Session (the extension id is unchanged until the rename). Actions act on exactly the rows you chose: row buttons on their own row, Open and Rename on the clicked row, keys and selections only on rows the search shows; a session locked during a delete confirmation is kept; delete confirmations name the sessions and folders. Claude usage no longer calls Anthropic with Claude Code's login token: it is read only from Claude Code's own cache in `~/.claude.json`, under the same account and one-hour checks Claude Code applies, so it also works with a macOS Keychain login. Usage errors are shown again instead of old numbers. Only `<uuid>.jsonl` Claude session files are listed, renamed, deleted, exported or imported, and a linked session folder is refused, so a stray file can no longer make delete remove a repository's whole session folder. The terminal fallback of Open accepts only a UUID session id. Ported to TypeScript with no change in behaviour: `src/` modules, esbuild bundle, Jest tests that first recorded 0.23.0's behaviour, ESLint and Prettier, CI on three platforms with a coverage gate. |

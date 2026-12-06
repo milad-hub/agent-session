@@ -1,0 +1,136 @@
+import { JSDOM } from 'jsdom';
+import { tempHome } from '../fixtures/env';
+import { load } from '../fixtures/impl';
+
+tempHome();
+const m = load();
+const open: JSDOM[] = [];
+
+const row = (key: string, title: string) => ({ key, title, pinned: false, locked: false, time: '', tooltip: '' });
+const rows = [row('k1', 'Alpha'), row('k2', 'Beta'), row('k3', 'Gamma')];
+
+function panel() {
+  const posted: any[] = [];
+  const dom = new JSDOM(m.html('claude', ['claude', 'codex']), {
+    runScripts: 'dangerously',
+    beforeParse(window) {
+      Object.assign(window, {
+        acquireVsCodeApi: () => ({
+          postMessage: (msg: unknown) => posted.push(msg),
+          getState: () => undefined,
+          setState: () => {},
+        }),
+      });
+    },
+  });
+  open.push(dom);
+  const { window } = dom;
+  const doc = window.document;
+  const list = doc.getElementById('list')!;
+  const search = doc.getElementById('search') as HTMLInputElement;
+  const find = (title: string) =>
+    [...doc.querySelectorAll<HTMLElement>('.row')].find((r) => r.querySelector('.title')!.textContent === title)!;
+  return {
+    posted,
+    send: (data: unknown) => window.dispatchEvent(new window.MessageEvent('message', { data })),
+    click: (title: string, init: MouseEventInit = {}) =>
+      find(title).dispatchEvent(new window.MouseEvent('click', { bubbles: true, ...init })),
+    button: (title: string, name: string) => find(title).querySelector<HTMLElement>(`button[title="${name}"]`)!.click(),
+    type: (text: string) => {
+      search.value = text;
+      search.dispatchEvent(new window.Event('input'));
+    },
+    key: (key: string, from: Element = list) =>
+      from.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true })),
+    buttonOf: (title: string, name: string) => find(title).querySelector(`button[title="${name}"]`)!,
+    context: (title: string) => JSON.parse(find(title).dataset.vscodeContext!),
+    last: () => posted[posted.length - 1],
+  };
+}
+
+afterEach(() => open.splice(0).forEach((dom) => dom.window.close()));
+
+describe('panel script', () => {
+  it('opens a clicked row by its key and puts the key in the context menu data', () => {
+    const p = panel();
+    p.send({ type: 'data', kind: 'claude', sessions: rows });
+    p.click('Alpha');
+    expect(p.posted.slice(-2)).toEqual([
+      { type: 'select', keys: ['k1'] },
+      { type: 'open', key: 'k1' },
+    ]);
+    expect(p.context('Beta')).toMatchObject({ webviewSection: 'session', key: 'k2' });
+    expect(p.context('Beta')).not.toHaveProperty('single');
+  });
+
+  it('sends a row button for its own row only, even inside a selection', () => {
+    const p = panel();
+    p.send({ type: 'data', kind: 'claude', sessions: rows });
+    p.click('Alpha');
+    p.click('Beta', { ctrlKey: true });
+    expect(p.last()).toEqual({ type: 'select', keys: ['k1', 'k2'] });
+    p.button('Alpha', 'Rename');
+    expect(p.last()).toEqual({ type: 'cmd', cmd: 'rename', key: 'k1', single: true });
+    p.button('Beta', 'Delete');
+    expect(p.last()).toEqual({ type: 'cmd', cmd: 'delete', key: 'k2', single: true });
+  });
+
+  it('drops rows hidden by the search from the selection and tells the host', () => {
+    const p = panel();
+    p.send({ type: 'data', kind: 'claude', sessions: rows });
+    p.click('Alpha');
+    p.click('Beta', { ctrlKey: true });
+    p.type('bet');
+    expect(p.last()).toEqual({ type: 'select', keys: ['k2'] });
+  });
+
+  it('drops a selected row that a refresh hides', () => {
+    const p = panel();
+    p.type('a');
+    p.send({ type: 'data', kind: 'claude', sessions: rows });
+    p.click('Alpha');
+    p.click('Beta', { ctrlKey: true });
+    p.send({ type: 'data', kind: 'claude', sessions: [rows[0], row('k2', 'Bxx'), rows[2]] });
+    expect(p.last()).toEqual({ type: 'select', keys: ['k1'] });
+  });
+
+  it('acts with the keyboard only on a selected, visible row', () => {
+    const p = panel();
+    p.send({ type: 'data', kind: 'claude', sessions: rows });
+    p.click('Alpha');
+    p.click('Beta', { ctrlKey: true });
+    p.key('Delete');
+    expect(p.last()).toEqual({ type: 'cmd', cmd: 'delete', key: 'k2' });
+    p.key('F2');
+    expect(p.last()).toEqual({ type: 'cmd', cmd: 'rename', key: 'k2', single: true });
+    p.key('Enter');
+    expect(p.last()).toEqual({ type: 'open', key: 'k2' });
+    p.type('alp');
+    const count = p.posted.length;
+    p.key('Delete');
+    p.key('F2');
+    p.key('Enter');
+    expect(p.posted).toHaveLength(count);
+  });
+
+  it('ignores keys pressed on a row button', () => {
+    const p = panel();
+    p.send({ type: 'data', kind: 'claude', sessions: rows });
+    p.click('Alpha');
+    const count = p.posted.length;
+    p.key('Delete', p.buttonOf('Beta', 'Rename'));
+    p.key('Enter', p.buttonOf('Beta', 'Rename'));
+    expect(p.posted).toHaveLength(count);
+  });
+
+  it('does not act on a row deselected with Ctrl-click', () => {
+    const p = panel();
+    p.send({ type: 'data', kind: 'claude', sessions: rows });
+    p.click('Alpha');
+    p.click('Beta', { ctrlKey: true });
+    p.click('Beta', { ctrlKey: true });
+    const count = p.posted.length;
+    p.key('Delete');
+    expect(p.posted).toHaveLength(count);
+  });
+});

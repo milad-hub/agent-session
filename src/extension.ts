@@ -9,7 +9,7 @@ import {
   deleteSessions,
   exportSessions,
   importSessions,
-  openSessions,
+  openSession,
   renameSession,
 } from './view/commands';
 import { SessionsView, type SessionArg } from './view/sessionsView';
@@ -56,8 +56,8 @@ export function activate(context: vscode.ExtensionContext): void {
       provider.refreshUsage(kind);
     }),
     vscode.commands.registerCommand('claudeSessionManager.open', async (arg?: SessionArg) => {
-      const items = await provider.resolve(arg);
-      if (items.length) openSessions(provider, [items[0].id]);
+      const item = await provider.target(arg);
+      if (item) await openSession(item, provider.cache[item.kind]);
     }),
     vscode.commands.registerCommand('claudeSessionManager.rename', (arg?: SessionArg) => renameSession(provider, arg)),
     ...flagCommands.map(([cmd, key, on]) =>

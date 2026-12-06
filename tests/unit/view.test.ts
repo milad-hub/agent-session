@@ -107,6 +107,7 @@ describe('refresh', () => {
       type: 'data',
       kind: 'claude',
       error: undefined,
+      archived: false,
       sessions: [
         {
           key: 'claude:/x/a.jsonl',
@@ -140,6 +141,7 @@ describe('refresh', () => {
       kind: 'claude',
       sessions: [],
       error: 'broken',
+      archived: false,
     });
   });
 
@@ -186,6 +188,29 @@ describe('tabs', () => {
     await view.setTab('nope');
     expect(view.refresh).toHaveBeenCalledTimes(1);
     expect(view.source).toBe(m.codex);
+  });
+
+  it('lists archived Codex sessions until the tab changes', async () => {
+    const view = new m.SessionsView(context(home.root, { tab: 'codex' }));
+    view.view = fakeView();
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('setContext', 'claudeSessionManager.codexTab', true);
+    view.selection = new Set(['codex:a']);
+    view.cache = { codex: [] };
+    view.showArchived(true);
+    expect(view.selection.size).toBe(0);
+    expect(view.cache).toEqual({});
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('setContext', 'claudeSessionManager.archived', true);
+    await view.refresh();
+    expect(m.codex.list).toHaveBeenLastCalledWith(true);
+    expect(view.view.webview.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ archived: true }));
+    await view.items('claude');
+    expect(m.claude.list).toHaveBeenLastCalledWith(false);
+    expect(view.view.webview.postMessage).toHaveBeenCalledWith({ type: 'setArchived', archived: true });
+    await view.setTab('claude');
+    expect(view.archived).toBe(false);
+    view.showArchived(true);
+    expect(view.archived).toBe(false);
+    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('setContext', 'claudeSessionManager.codexTab', false);
   });
 });
 

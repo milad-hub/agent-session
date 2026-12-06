@@ -36,11 +36,11 @@ export interface Usage {
 export interface SessionSource {
   kind: Kind;
   name: string;
-  removeLabel: string;
-  list(): Promise<Session[]>;
+  list(archived?: boolean): Promise<Session[]>;
   open(session: Session, inTerminal?: boolean): unknown;
   keepPin(id: string): boolean;
-  restore?(id: string): Promise<unknown>;
+  archive?(item: Session): Promise<unknown>;
+  unarchive?(id: string): Promise<unknown>;
   create(): unknown;
   usage(force?: boolean): Promise<Usage>;
   rename(item: Session, name: string): Promise<unknown>;

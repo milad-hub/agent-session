@@ -187,6 +187,10 @@ describe('activate', () => {
       'claudeSessionManager.deleteAllUnlocked',
       'claudeSessionManager.deleteOlderThan',
       'claudeSessionManager.delete',
+      'claudeSessionManager.archive',
+      'claudeSessionManager.unarchive',
+      'claudeSessionManager.showArchived',
+      'claudeSessionManager.showActive',
       'claudeSessionManager.export',
       'claudeSessionManager.import',
     ]);
@@ -195,7 +199,7 @@ describe('activate', () => {
       [m.projectsDir, '*/*.jsonl'],
       [m.codexSessionsDir, '**/*.jsonl'],
     ]);
-    expect(ctx.subscriptions).toHaveLength(2 + 3 + 1 + 1 + 13);
+    expect(ctx.subscriptions).toHaveLength(2 + 3 + 1 + 1 + 17);
   });
 
   it('refreshes the list 1.5 s after the last file change', () => {
@@ -245,16 +249,22 @@ describe('activate', () => {
     mock.window.showWarningMessage.mockResolvedValue(undefined);
     await command('claudeSessionManager.delete')({ key: 'claude:/x/a.jsonl' });
     expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(
-      'Move to Trash: "Title a"?',
-      { modal: true, detail: expect.stringMatching(/^"Title a"\n\nYou can restore them from the trash/) },
-      'Move to Trash',
+      'Delete "Title a"? This cannot be undone.',
+      { modal: true, detail: '"Title a"' },
+      'Delete',
     );
     await command('claudeSessionManager.deleteAllUnlocked')();
-    expect(mock.window.showWarningMessage.mock.calls.at(-1)![0]).toMatch(
-      /^Move to Trash: all 2 unlocked Claude Code sessions/,
-    );
+    expect(mock.window.showWarningMessage.mock.calls.at(-1)![0]).toMatch(/^Delete all 2 unlocked Claude Code sessions/);
     await command('claudeSessionManager.deleteOlderThan')();
     expect(mock.window.showQuickPick).toHaveBeenCalled();
+    command('claudeSessionManager.showArchived')();
+    expect(provider.archived).toBe(false);
+    await command('claudeSessionManager.unarchive')({ key: 'claude:/x/a.jsonl' });
+    await command('claudeSessionManager.archive')({ key: 'claude:/x/a.jsonl' });
+    expect(mock.window.showInformationMessage).not.toHaveBeenCalledWith(
+      expect.stringMatching(/^Archived/),
+      'Unarchive',
+    );
     await command('claudeSessionManager.export')({ key: 'claude:/x/a.jsonl' });
     expect(mock.window.showOpenDialog).toHaveBeenLastCalledWith(expect.objectContaining({ openLabel: 'Export here' }));
     await command('claudeSessionManager.import')();

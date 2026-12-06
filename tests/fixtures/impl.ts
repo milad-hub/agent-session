@@ -53,6 +53,8 @@ export function load(): any {
       SessionsView: src('view/sessionsView').SessionsView,
       openSession: commands.openSession,
       removeSessions: commands.removeSessions,
+      archiveSessions: commands.archiveSessions,
+      unarchiveSessions: commands.unarchiveSessions,
       deleteSessions: commands.deleteSessions,
       deleteAllUnlocked: commands.deleteAllUnlocked,
       deleteOlderThan: commands.deleteOlderThan,

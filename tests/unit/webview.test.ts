@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import { JSDOM } from 'jsdom';
 import { tempHome } from '../fixtures/env';
 import { load } from '../fixtures/impl';
@@ -45,6 +46,9 @@ function panel() {
     buttonOf: (title: string, name: string) => find(title).querySelector(`button[title="${name}"]`)!,
     context: (title: string) => JSON.parse(find(title).dataset.vscodeContext!),
     last: () => posted[posted.length - 1],
+    buttons: (title: string) => [...find(title).querySelectorAll('button')].map((b) => b.title),
+    placeholder: () => search.placeholder,
+    text: () => list.textContent,
   };
 }
 
@@ -59,8 +63,43 @@ describe('panel script', () => {
       { type: 'select', keys: ['k1'] },
       { type: 'open', key: 'k1' },
     ]);
-    expect(p.context('Beta')).toMatchObject({ webviewSection: 'session', key: 'k2' });
+    expect(p.context('Beta')).toMatchObject({ webviewSection: 'session', key: 'k2', csmKind: 'claude' });
     expect(p.context('Beta')).not.toHaveProperty('single');
+  });
+
+  it('shows archived rows with only a delete button and says when there are none', () => {
+    const p = panel();
+    p.send({ type: 'setTab', kind: 'codex' });
+    p.send({ type: 'data', kind: 'codex', archived: true, sessions: [rows[0]] });
+    expect(p.context('Alpha')).toMatchObject({ csmArchived: true });
+    expect(p.buttons('Alpha')).toEqual(['Delete']);
+    expect(p.placeholder()).toBe('Search archived sessions');
+    p.send({ type: 'data', kind: 'codex', archived: true, sessions: [] });
+    expect(p.text()).toBe('No archived sessions for this repo.');
+    p.send({ type: 'data', kind: 'codex', archived: true, sessions: [rows[0]] });
+    p.click('Alpha');
+    const count = p.posted.length;
+    p.key('F2');
+    expect(p.posted).toHaveLength(count);
+    p.send({ type: 'setArchived', archived: false });
+    expect(p.text()).toBe('Loading…');
+    expect(p.placeholder()).toBe('Search sessions');
+    p.send({ type: 'data', kind: 'codex', sessions: [rows[0]] });
+    expect(p.context('Alpha')).toMatchObject({ csmArchived: false });
+    expect(p.buttons('Alpha')).toEqual(['Pin', 'Lock', 'Rename', 'Export', 'Delete']);
+    expect(p.placeholder()).toBe('Search sessions');
+  });
+
+  it('marks Codex rows and locked rows for the Archive menu entry', () => {
+    const p = panel();
+    p.send({ type: 'setTab', kind: 'codex' });
+    p.send({ type: 'data', kind: 'codex', sessions: [rows[0], { ...rows[1], locked: true }] });
+    expect(p.context('Alpha')).toMatchObject({ csmKind: 'codex', csmLocked: false });
+    expect(p.context('Beta')).toMatchObject({ csmKind: 'codex', csmLocked: true });
+    const menu = JSON.parse(fs.readFileSync('package.json', 'utf8')).contributes.menus['webview/context'];
+    expect(menu.find((e: any) => e.command === 'claudeSessionManager.archive').when).toBe(
+      "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmKind == 'codex' && !csmLocked && !csmArchived",
+    );
   });
 
   it('sends a row button for its own row only, even inside a selection', () => {
@@ -71,7 +110,7 @@ describe('panel script', () => {
     expect(p.last()).toEqual({ type: 'select', keys: ['k1', 'k2'] });
     p.button('Alpha', 'Rename');
     expect(p.last()).toEqual({ type: 'cmd', cmd: 'rename', key: 'k1', single: true });
-    p.button('Beta', 'Move to Trash');
+    p.button('Beta', 'Delete');
     expect(p.last()).toEqual({ type: 'cmd', cmd: 'delete', key: 'k2', single: true });
   });
 

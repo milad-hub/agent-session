@@ -90,6 +90,8 @@ describe('codex source', () => {
     ]);
     expect(m.codexClient.call).toHaveBeenNthCalledWith(1, 'thread/list', { limit: 200, cursor: null });
     expect(m.codexClient.call).toHaveBeenNthCalledWith(2, 'thread/list', { limit: 200, cursor: 'c2' });
+    await m.codex.list(true);
+    expect(m.codexClient.call).toHaveBeenNthCalledWith(3, 'thread/list', { limit: 200, cursor: null, archived: true });
   });
 
   it('maps rate limits, credits and the account', async () => {
@@ -136,15 +138,17 @@ describe('codex source', () => {
     expect(await m.codex.usage()).toEqual({ email: undefined, plan: undefined, extra: [], limits: [] });
   });
 
-  it('renames, archives and unarchives through the app-server, and keeps pins', async () => {
+  it('renames and deletes through the app-server, and drops the pin', async () => {
     m.codexClient.call = jest.fn(async () => 'done');
     await m.codex.rename({ id: 't1' }, 'New');
     await m.codex.remove({ id: 't1' });
-    await m.codex.restore('t1');
     expect(m.codexClient.call).toHaveBeenCalledWith('thread/name/set', { threadId: 't1', name: 'New' });
+    expect(m.codexClient.call).toHaveBeenCalledWith('thread/delete', { threadId: 't1' });
+    expect(m.codex.keepPin('t1')).toBe(false);
+    await m.codex.archive({ id: 't1' });
+    await m.codex.unarchive('t1');
     expect(m.codexClient.call).toHaveBeenCalledWith('thread/archive', { threadId: 't1' });
     expect(m.codexClient.call).toHaveBeenCalledWith('thread/unarchive', { threadId: 't1' });
-    expect(m.codex.keepPin('t1')).toBe(true);
   });
 
   it('exports the rollout file, and fails without one', () => {

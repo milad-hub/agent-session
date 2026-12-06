@@ -26,6 +26,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
   selection: Set<string>;
   kinds: Kind[];
   tab: Kind | undefined;
+  archived = false;
   cache: Partial<Record<Kind, Item[]>>;
   usageAt: Partial<Record<Kind, number>>;
   usageSeq: Partial<Record<Kind, number>> = {};
@@ -46,6 +47,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
     this.usageAt = {};
     this.usage = {};
     this.onUsage = () => {};
+    this.showArchived(false);
   }
 
   postUsage(kind: Kind): void {
@@ -90,7 +92,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
   async items(kind: Kind | undefined = this.tab): Promise<Item[]> {
     if (!kind || !this.kinds.includes(kind)) return [];
     const seq = (this.itemsSeq[kind] = (this.itemsSeq[kind] || 0) + 1);
-    const list = await sources[kind].list();
+    const list = await sources[kind].list(kind === 'codex' && this.archived);
     const pinned = this.flagged('pinned');
     const locked = this.flagged('locked');
     const items = list
@@ -146,16 +148,27 @@ export class SessionsView implements vscode.WebviewViewProvider {
       error = (e as Error).message;
     }
     if (seq !== this.seq || !this.view) return;
-    this.view.webview.postMessage({ type: 'data', kind, sessions, error });
+    this.view.webview.postMessage({ type: 'data', kind, sessions, error, archived: kind === 'codex' && this.archived });
   }
 
   async setTab(kind: Kind): Promise<void> {
     if (!this.kinds.includes(kind) || kind === this.tab) return;
     this.tab = kind;
     this.selection = new Set();
+    this.showArchived(false);
     if (this.view) this.view.webview.postMessage({ type: 'setTab', kind });
     await this.state.update('tab', kind);
     this.refresh();
+  }
+
+  showArchived(on: boolean): void {
+    if (on && this.tab !== 'codex') return;
+    this.archived = on;
+    this.selection = new Set();
+    this.cache = {};
+    this.view?.webview.postMessage({ type: 'setArchived', archived: on });
+    vscode.commands.executeCommand('setContext', 'claudeSessionManager.archived', on);
+    vscode.commands.executeCommand('setContext', 'claudeSessionManager.codexTab', this.tab === 'codex');
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {

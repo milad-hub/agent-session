@@ -37,14 +37,15 @@ export function codexDayDir(file: string): string {
 export const codex: SessionSource = {
   kind: 'codex',
   name: 'Codex',
-  removeLabel: 'Archive',
-
-  async list() {
+  async list(archived) {
     const current = workspacePaths().map(normalizePath);
     const threads: Thread[] = [];
     let cursor = null;
     do {
-      const page = await codexClient.call('thread/list', { limit: 200, cursor });
+      const page = await codexClient.call(
+        'thread/list',
+        archived ? { limit: 200, cursor, archived } : { limit: 200, cursor },
+      );
       threads.push(...page.data);
       cursor = page.nextCursor;
     } while (cursor);
@@ -104,14 +105,18 @@ export const codex: SessionSource = {
   },
 
   remove(item) {
-    return codexClient.call('thread/archive', { threadId: item.id });
+    return codexClient.call('thread/delete', { threadId: item.id });
   },
 
   keepPin() {
-    return true;
+    return false;
   },
 
-  restore(id) {
+  archive(item) {
+    return codexClient.call('thread/archive', { threadId: item.id });
+  },
+
+  unarchive(id) {
     return codexClient.call('thread/unarchive', { threadId: id });
   },
 

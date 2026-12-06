@@ -26,7 +26,7 @@ const cache = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-const unavailable = { email: 'me@example.com', plan: 'max', error: 'Open Claude Code to refresh usage.' };
+const unavailable = { email: 'me@example.com', plan: 'max', error: 'Run /usage in Claude Code to load usage.' };
 
 beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
@@ -56,6 +56,7 @@ describe('claude.usage', () => {
       email: 'me@example.com',
       plan: 'max',
       at: NOW - 1000,
+      stale: false,
       extra: ['Weekly opus: 40%'],
       limits: [
         { label: 'Session (5hr)', percent: 42, resetsAt: Date.parse('2026-06-15T14:00:00Z') },
@@ -96,7 +97,7 @@ describe('claude.usage', () => {
     expect((await m.claude.usage()).note).toBe('As of 40 min ago');
   });
 
-  it('says to open Claude Code when the cache has no usable numbers', async () => {
+  it('says to run /usage in Claude Code when the cache has no usable numbers', async () => {
     account(cache({ utilization: {} }));
     expect(await m.claude.usage()).toEqual(unavailable);
     account(cache({ utilization: { five_hour: { utilization: 'x' }, seven_day: { utilization: Infinity } } }));
@@ -126,12 +127,29 @@ describe('claude.usage', () => {
     expect((await m.claude.usage()).limits[0].percent).toBe(70);
   });
 
-  it('accepts the cache only up to one hour old, like Claude Code', async () => {
+  it('shows older numbers with their age and how to refresh them, but no future ones', async () => {
     account(cache({ fetchedAtMs: NOW }));
     expect((await m.claude.usage()).at).toBe(NOW);
     account(cache({ fetchedAtMs: NOW - HOUR }));
-    expect((await m.claude.usage()).at).toBe(NOW - HOUR);
-    account(cache({ fetchedAtMs: NOW - HOUR - 1 }));
+    expect((await m.claude.usage()).note).toBe('As of 60 min ago');
+    expect((await m.claude.usage()).stale).toBe(false);
+    account(
+      cache({
+        fetchedAtMs: NOW - 17 * HOUR,
+        utilization: {
+          five_hour: { utilization: 80, resets_at: '2026-06-14T23:00:00Z' },
+          seven_day: { utilization: 34, resets_at: '2026-06-18T00:00:00Z' },
+        },
+      }),
+    );
+    const old = await m.claude.usage();
+    expect(old.at).toBe(NOW - 17 * HOUR);
+    expect(old.limits.map((l: any) => l.percent)).toEqual([0, 34]);
+    expect(old.stale).toBe(true);
+    expect(old.note).toBe('As of 17h ago. Run /usage in Claude Code to refresh.');
+    account(cache({ fetchedAtMs: null }));
+    expect(await m.claude.usage()).toEqual(unavailable);
+    account(cache({ fetchedAtMs: '1' }));
     expect(await m.claude.usage()).toEqual(unavailable);
     account(cache({ fetchedAtMs: NOW + 1 }));
     expect(await m.claude.usage()).toEqual(unavailable);
@@ -139,7 +157,7 @@ describe('claude.usage', () => {
     expect(await m.claude.usage()).toEqual(unavailable);
   });
 
-  it('says to open Claude Code when there is no cache or no account file', async () => {
+  it('says to run /usage in Claude Code when there is no cache or no account file', async () => {
     account(undefined);
     expect(await m.claude.usage()).toEqual(unavailable);
     account(cache({ utilization: undefined }));
@@ -150,7 +168,7 @@ describe('claude.usage', () => {
     expect(await m.claude.usage()).toEqual({
       email: undefined,
       plan: undefined,
-      error: 'Open Claude Code to refresh usage.',
+      error: 'Run /usage in Claude Code to load usage.',
     });
   });
 });

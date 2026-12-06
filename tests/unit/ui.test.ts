@@ -94,8 +94,12 @@ describe('status bar', () => {
       '**Codex**\n\n$(warning) offline\n\nUpdated just now · **Click to retry**',
     );
     expect(m.usageTooltip('codex', {}).value).toBe('**Codex**\n\n**Click to retry**');
-    expect(m.usageTooltip('claude', { error: 'Open Claude Code to refresh usage.' }).value).toBe(
-      '**Claude Code**\n\n$(warning) Open Claude Code to refresh usage.\n\n**Click to recheck local usage**',
+    expect(
+      m.usageTooltip('claude', { stale: true, note: 'As of 17h ago. Run /usage', limits: [{ label: 'x', percent: 1 }] })
+        .value,
+    ).toBe('**Claude Code**\n\nx: **1%** used\n\n$(history) As of 17h ago. Run /usage\n\nclick to open sessions');
+    expect(m.usageTooltip('claude', { error: 'Run /usage in Claude Code to load usage.' }).value).toBe(
+      '**Claude Code**\n\n$(warning) Run /usage in Claude Code to load usage.\n\n**Click to recheck local usage**',
     );
   });
 
@@ -127,6 +131,9 @@ describe('status bar', () => {
     };
     provider.onUsage('claude');
     expect(claudeItem.text).toBe('$(agent-bar-26) 51%');
+    provider.usage.claude.stale = true;
+    provider.onUsage('claude');
+    expect(claudeItem.text).toBe('$(agent-bar-26) 51% $(history)');
     expect(claudeItem.show).toHaveBeenCalled();
     provider.usage.codex = { limits: [{ label: '2h window', percent: 7 }] };
     provider.onUsage('codex');

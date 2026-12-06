@@ -32,6 +32,7 @@ export function load(): any {
       claudeAccountFile: paths.claudeAccountFile,
       projectsDir: paths.projectsDir,
       claudeArchiveDir: paths.claudeArchiveDir,
+      ...src('sources/claude/liveUsage'),
       codexSessionsDir: paths.codexSessionsDir,
       encodeProject: paths.encodeProject,
       normalizePath: paths.normalizePath,

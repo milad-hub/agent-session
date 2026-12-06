@@ -1,9 +1,11 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { disableLiveUsage, enableLiveUsage, installScript, liveDir, liveUsageFile } from './sources/claude/liveUsage';
 import { codexClient } from './sources/codex/client';
 import type { Kind } from './sources/types';
 import { usageStatusBar } from './statusBar/usage';
 import { claudeAccountFile, codexSessionsDir, projectsDir } from './util/paths';
+import { report } from './util/ui';
 import {
   archiveSessions,
   unarchiveSessions,
@@ -43,8 +45,33 @@ export function activate(context: vscode.ExtensionContext): void {
     clearTimeout(usageTimer);
     usageTimer = setTimeout(() => provider.refreshUsage('claude', true), 1000);
   };
-  account.onDidCreate(usageLater);
-  account.onDidChange(usageLater);
+  const live = vscode.workspace.createFileSystemWatcher(
+    new vscode.RelativePattern(vscode.Uri.file(liveDir), path.basename(liveUsageFile)),
+  );
+  for (const w of [account, live]) {
+    w.onDidCreate(usageLater);
+    w.onDidChange(usageLater);
+  }
+  live.onDidDelete(usageLater);
+  try {
+    installScript();
+  } catch (e) {
+    report(e);
+  }
+  const liveUsage = (on: boolean) => () => {
+    try {
+      if (on) enableLiveUsage();
+      else disableLiveUsage();
+      vscode.window.showInformationMessage(
+        on
+          ? 'Live Claude usage is on. It updates after every Claude Code reply; your status line still shows as before.'
+          : 'Live Claude usage is off. Your status line setting is restored.',
+      );
+    } catch (e) {
+      report(e);
+    }
+    provider.refreshUsage('claude', true);
+  };
   const flagCommands: [string, string, boolean][] = [
     ['pin', 'pinned', true],
     ['unpin', 'pinned', false],
@@ -54,6 +81,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     ...watchers,
     account,
+    live,
     { dispose: () => clearTimeout(usageTimer) },
     ...usageStatusBar(provider),
     { dispose: () => codexClient.dispose() },
@@ -97,6 +125,8 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand('agentSession.export', (arg?: SessionArg) => exportSessions(provider, arg)),
     vscode.commands.registerCommand('agentSession.import', () => importSessions(provider)),
+    vscode.commands.registerCommand('agentSession.enableLiveClaudeUsage', liveUsage(true)),
+    vscode.commands.registerCommand('agentSession.disableLiveClaudeUsage', liveUsage(false)),
   );
 }
 

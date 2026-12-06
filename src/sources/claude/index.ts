@@ -2,16 +2,24 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { checkSessionFile, isSessionFile, plainDir, readChunk, readJson, sidecarDir } from '../../util/files';
-import { claudeAccountFile, claudeDir, encodeProject, projectsDir, workspacePaths } from '../../util/paths';
+import { claudeAccountFile, encodeProject, projectsDir, workspacePaths } from '../../util/paths';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
 import type { Limit, SessionSource, Usage } from '../types';
 import { claudeTitle } from './titles';
-import { fetchClaudeUsage } from './usage';
+
+const MAX_CACHE_AGE = 60 * 60 * 1000;
 
 interface UsageWindow {
   utilization?: number | null;
   resets_at?: string | null;
+}
+
+function usageWindow(label: string, w: UsageWindow | null | undefined): Limit | undefined {
+  if (typeof w?.utilization !== 'number' || !Number.isFinite(w.utilization)) return undefined;
+  const resetsAt = w.resets_at ? Date.parse(w.resets_at) : null;
+  const expired = resetsAt !== null && resetsAt < Date.now();
+  return { label, percent: expired ? 0 : Math.round(w.utilization), resetsAt: expired ? null : resetsAt };
 }
 
 function claudeProjectDirs(): string[] {
@@ -57,42 +65,37 @@ export const claude: SessionSource = {
     return vscode.commands.executeCommand('claude-vscode.editor.open');
   },
 
-  async usage(force = false): Promise<Usage> {
-    const oauth = readJson(path.join(claudeDir, '.credentials.json')).claudeAiOauth || {};
+  async usage(): Promise<Usage> {
     const account = readJson(claudeAccountFile);
-    const email = account.oauthAccount?.emailAddress;
-    const plan = oauth.subscriptionType;
-    if (!oauth.accessToken) return { email, error: 'Sign in to Claude Code to see usage.' };
-    const fetched = await fetchClaudeUsage(oauth.accessToken, force);
+    const oauth = account.oauthAccount || {};
+    const email = oauth.emailAddress;
+    const plan =
+      typeof oauth.organizationType === 'string' ? oauth.organizationType.replace(/^claude_/, '') : undefined;
+    const unavailable = { email, plan, error: 'Open Claude Code to refresh usage.' };
     const cached = account.cachedUsageUtilization;
-    const local =
-      cached?.utilization && (!cached.accountUuid || cached.accountUuid === account.oauthAccount?.accountUuid)
-        ? { data: cached.utilization as Record<string, any>, at: (cached.fetchedAtMs as number) || 0 }
-        : undefined;
-    const best = [fetched.data && (fetched as { data: Record<string, any>; at: number }), local]
-      .filter((x): x is { data: Record<string, any>; at: number } => Boolean(x))
-      .sort((a, b) => b.at - a.at)[0];
-    if (!best) return { email, plan, error: fetched.error || 'Usage unavailable.' };
-    const data = best.data;
-    const limit = (mins: number, w: UsageWindow | undefined): Limit | undefined => {
-      if (!w || w.utilization == null) return undefined;
-      const resetsAt = w.resets_at ? Date.parse(w.resets_at) : null;
-      const expired = resetsAt && resetsAt < Date.now();
-      return {
-        label: windowLabel(mins),
-        percent: expired ? 0 : Math.round(w.utilization),
-        resetsAt: expired ? null : resetsAt,
-      };
-    };
+    const age = Date.now() - cached?.fetchedAtMs;
+    if (!cached?.utilization || cached.accountUuid !== oauth.accountUuid || !(age >= 0 && age <= MAX_CACHE_AGE)) {
+      return unavailable;
+    }
+    const data: Record<string, UsageWindow | null | undefined> = cached.utilization;
+    const limits = [
+      usageWindow(windowLabel(300), data.five_hour),
+      usageWindow(windowLabel(10080), data.seven_day),
+    ].filter((l): l is Limit => Boolean(l));
+    if (!limits.length) return unavailable;
     const extra = Object.entries(data)
-      .filter(([key, w]) => /^seven_day_./.test(key) && w && w.utilization != null)
-      .map(([key, w]) => `Weekly ${key.slice(10).replace(/_/g, ' ')}: ${Math.round(w.utilization)}%`);
+      .filter(([key]) => /^seven_day_./.test(key))
+      .map(([key, w]) => usageWindow(`Weekly ${key.slice(10).replace(/_/g, ' ')}`, w))
+      .filter((l): l is Limit => Boolean(l))
+      .map((l) => `${l.label}: ${l.percent}%`);
+    const minutes = Math.floor(age / 60000);
     return {
       email,
       plan,
       extra,
-      at: best.at,
-      limits: [limit(300, data.five_hour), limit(10080, data.seven_day)].filter((l): l is Limit => Boolean(l)),
+      at: cached.fetchedAtMs,
+      note: minutes ? `As of ${minutes} min ago` : undefined,
+      limits,
     };
   },
 

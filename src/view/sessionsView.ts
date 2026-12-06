@@ -26,6 +26,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
   tab: Kind | undefined;
   cache: Partial<Record<Kind, Item[]>>;
   usageAt: Partial<Record<Kind, number>>;
+  usageSeq: Partial<Record<Kind, number>> = {};
   usage: Partial<Record<Kind, Usage>>;
   onUsage: (kind: Kind) => void;
   retryUsage?: (kind: Kind) => Promise<void>;
@@ -51,6 +52,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
   async refreshUsage(kind: Kind, force = false): Promise<void> {
     if (!force && Date.now() - (this.usageAt[kind] || 0) < 60 * 1000) return;
     this.usageAt[kind] = Date.now();
+    const seq = (this.usageSeq[kind] = (this.usageSeq[kind] || 0) + 1);
     let usage: Usage;
     try {
       if (force && kind === 'codex') codexClient.dispose();
@@ -58,10 +60,8 @@ export class SessionsView implements vscode.WebviewViewProvider {
     } catch (e) {
       usage = { error: (e as Error).message };
     }
-    const previous = this.usage[kind];
-    const fresh = { ...usage, at: usage.at || Date.now() };
-    const next = !usage.limits?.length && previous?.limits?.length ? previous : fresh;
-    this.usage[kind] = next.limits?.length ? { ...next, error: undefined } : next;
+    if (seq !== this.usageSeq[kind]) return;
+    this.usage[kind] = usage.limits?.length ? { ...usage, at: usage.at || Date.now() } : usage;
     this.postUsage(kind);
     this.onUsage(kind);
   }

@@ -1,6 +1,4 @@
-import * as path from 'path';
 import * as vscode from 'vscode';
-import { setSharedUsageFile } from './sources/claude/usage';
 import { codexClient } from './sources/codex/client';
 import type { Kind } from './sources/types';
 import { usageStatusBar } from './statusBar/usage';
@@ -17,7 +15,6 @@ import {
 import { SessionsView, type SessionArg } from './view/sessionsView';
 
 export function activate(context: vscode.ExtensionContext): void {
-  setSharedUsageFile(path.join(context.globalStorageUri.fsPath, 'claude-usage.json'));
   const provider = new SessionsView(context);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const later = () => {

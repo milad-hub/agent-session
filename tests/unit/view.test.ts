@@ -179,20 +179,20 @@ describe('refreshUsage', () => {
     expect(m.claude.usage).toHaveBeenLastCalledWith(true);
   });
 
-  it('keeps the previous limits when the new answer has none, and clears the error when it has some', async () => {
+  it('replaces the previous answer, even when the new one has no limits', async () => {
     const view = new m.SessionsView(context(home.root));
     const web = fakeView();
     view.view = web;
     view.onUsage = jest.fn();
-    const good = { limits: [{ label: 'Session (5hr)', percent: 5 }], at: 1, error: 'stale' };
+    const good = { limits: [{ label: 'Session (5hr)', percent: 5 }], at: 1 };
     m.claude.usage = jest.fn(async () => good);
     await view.refreshUsage('claude', true);
-    expect(view.usage.claude).toEqual({ ...good, error: undefined });
+    expect(view.usage.claude).toEqual(good);
     m.claude.usage = jest.fn(async () => {
       throw new Error('offline');
     });
     await view.refreshUsage('claude', true);
-    expect(view.usage.claude).toEqual({ ...good, error: undefined });
+    expect(view.usage.claude).toEqual({ error: 'offline' });
     expect(web.webview.postMessage).toHaveBeenLastCalledWith({
       type: 'usage',
       kind: 'claude',
@@ -201,11 +201,28 @@ describe('refreshUsage', () => {
     expect(view.onUsage).toHaveBeenLastCalledWith('claude');
   });
 
-  it('stores an error with a timestamp when nothing is known', async () => {
+  it('keeps only the answer of the latest request when answers arrive out of order', async () => {
     const view = new m.SessionsView(context(home.root));
-    m.claude.usage = jest.fn(async () => ({ error: 'Sign in' }));
+    let finishSlow: (u: unknown) => void = () => {};
+    m.codex.usage = jest
+      .fn()
+      .mockImplementationOnce(() => new Promise((resolve) => (finishSlow = resolve)))
+      .mockResolvedValueOnce({ limits: [{ label: 'new', percent: 1 }], at: 2 });
+    const slow = view.refreshUsage('codex');
+    await view.refreshUsage('codex', true);
+    finishSlow({ error: 'timed out' });
+    await slow;
+    expect(view.usage.codex).toEqual({ limits: [{ label: 'new', percent: 1 }], at: 2 });
+  });
+
+  it('stamps limits without a time as fresh, and an error without a time', async () => {
+    const view = new m.SessionsView(context(home.root));
+    m.claude.usage = jest.fn(async () => ({ error: 'Open Claude Code' }));
     await view.refreshUsage('claude');
-    expect(view.usage.claude).toEqual({ error: 'Sign in', at: NOW });
+    expect(view.usage.claude).toEqual({ error: 'Open Claude Code' });
+    m.claude.usage = jest.fn(async () => ({ limits: [{ label: 'x', percent: 1 }] }));
+    await view.refreshUsage('claude', true);
+    expect(view.usage.claude.at).toBe(NOW);
   });
 
   it('restarts the Codex app-server on a forced refresh', async () => {

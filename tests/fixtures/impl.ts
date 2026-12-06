@@ -22,7 +22,6 @@ export function load(): any {
     const time = src('util/time');
     const ui = src('util/ui');
     const titles = src('sources/claude/titles');
-    const usage = src('sources/claude/usage');
     const client = src('sources/codex/client');
     const executable = src('sources/codex/executable');
     const commands = src('view/commands');
@@ -43,8 +42,6 @@ export function load(): any {
       clock: time.clock,
       windowLabel: src('sources/limits').windowLabel,
       safeId: ui.safeId,
-      fetchClaudeUsage: usage.fetchClaudeUsage,
-      setSharedUsageFile: usage.setSharedUsageFile,
       claude: src('sources/claude').claude,
       codex: src('sources/codex').codex,
       codexClient: client.codexClient,

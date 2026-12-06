@@ -99,7 +99,15 @@ describe('listing', () => {
     expect(list.map((s: any) => s.id).sort()).toEqual([uuid('mine'), uuid('second')].sort());
     const mine = list.find((s: any) => s.id === uuid('mine'));
     const stat = fs.statSync(mine.file);
-    expect(mine).toEqual({ id: uuid('mine'), file: mine.file, label: 't', mtimeMs: stat.mtimeMs, size: stat.size });
+    expect(mine).toEqual({
+      id: uuid('mine'),
+      file: mine.file,
+      folder: workspace,
+      label: 't',
+      mtimeMs: stat.mtimeMs,
+      size: stat.size,
+    });
+    expect(list.find((s: any) => s.id === uuid('second')).folder).toBe(path.join(home.root, 'second'));
   });
 
   it('returns nothing without a projects folder or an open folder', async () => {
@@ -319,22 +327,40 @@ describe('open and create', () => {
 
   it('uses the Claude Code editor when the extension is installed', async () => {
     mock.extensions.getExtension.mockReturnValue({});
-    await m.claude.open(id);
+    await m.claude.open({ id });
     expect(mock.commands.executeCommand).toHaveBeenCalledWith('claude-vscode.editor.open', id);
     await m.claude.create();
     expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('claude-vscode.editor.open');
   });
 
-  it('falls back to a terminal in the first folder', () => {
+  it('opens in a terminal when asked to, even with the extension installed', () => {
+    mock.extensions.getExtension.mockReturnValue({});
+    m.claude.open({ id, folder: '/copy' }, true);
+    expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Claude Code', cwd: '/copy' });
+    expect(mock.commands.executeCommand).not.toHaveBeenCalled();
+  });
+
+  it('knows whether a session id still has a file in any project folder', () => {
+    session('here', { type: 'user' });
+    expect(m.claude.has(uuid('here'))).toBe(true);
+    expect(m.claude.has(uuid('nowhere'))).toBe(false);
+    fs.rmSync(m.projectsDir, { recursive: true, force: true });
+    expect(() => m.claude.has(uuid('here'))).toThrow();
+  });
+
+  it('falls back to a terminal in the session folder, else the first folder', () => {
     mock.extensions.getExtension.mockReturnValue(undefined);
-    m.claude.open(id);
+    m.claude.open({ id, folder: '/other/root' });
+    expect(mock.window.createTerminal).toHaveBeenLastCalledWith({ name: 'Claude Code', cwd: '/other/root' });
+    mock.window.createTerminal.mockClear();
+    m.claude.open({ id });
     expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Claude Code', cwd: workspace });
     const terminal = mock.window.createTerminal.mock.results[0].value;
     expect(terminal.sendText).toHaveBeenCalledWith(`claude --resume ${id}`);
     expect(terminal.show).toHaveBeenCalled();
     m.claude.create();
     expect(mock.window.createTerminal.mock.results[1].value.sendText).toHaveBeenCalledWith('claude');
-    expect(() => m.claude.open('a b')).toThrow('Unexpected session id: a b');
-    expect(() => m.claude.open('--flag')).toThrow('Unexpected session id: --flag');
+    expect(() => m.claude.open({ id: 'a b' })).toThrow('Unexpected session id: a b');
+    expect(() => m.claude.open({ id: '--flag' })).toThrow('Unexpected session id: --flag');
   });
 });

@@ -119,28 +119,37 @@ function visible() {
   return sessions.filter(s => s.title.toLowerCase().includes(q));
 }
 
-function setSelection(ids) {
-  selected = new Set(ids);
-  vscode.postMessage({ type: 'select', ids: [...selected] });
+function setSelection(keys) {
+  selected = new Set(keys);
+  vscode.postMessage({ type: 'select', keys: [...selected] });
   render();
 }
 
-function button(cmd, icon, title, id) {
+function reconcile() {
+  const keys = new Set(visible().map(v => v.key));
+  if (anchor && !keys.has(anchor)) anchor = null;
+  const next = [...selected].filter(k => keys.has(k));
+  if (next.length === selected.size) return;
+  selected = new Set(next);
+  vscode.postMessage({ type: 'select', keys: next });
+}
+
+function button(cmd, icon, title, key) {
   const b = document.createElement('button');
   b.innerHTML = ICONS[icon];
   b.title = title;
   b.addEventListener('click', e => {
     e.stopPropagation();
-    vscode.postMessage({ type: 'cmd', cmd, id });
+    vscode.postMessage({ type: 'cmd', cmd, key, single: true });
   });
   return b;
 }
 
 function row(s) {
   const el = document.createElement('div');
-  el.className = 'row' + (selected.has(s.id) ? ' selected' : '');
+  el.className = 'row' + (selected.has(s.key) ? ' selected' : '');
   el.title = s.tooltip;
-  el.dataset.vscodeContext = JSON.stringify({ webviewSection: 'session', sessionId: s.id, csmPinned: s.pinned, csmLocked: s.locked, preventDefaultContextMenuItems: true });
+  el.dataset.vscodeContext = JSON.stringify({ webviewSection: 'session', key: s.key, csmPinned: s.pinned, csmLocked: s.locked, preventDefaultContextMenuItems: true });
   const icon = document.createElement('span');
   icon.className = 'icon';
   icon.innerHTML = ICONS[s.pinned ? 'pin' : 'chat'];
@@ -151,12 +160,12 @@ function row(s) {
   const actions = document.createElement('span');
   actions.className = 'actions';
   actions.append(
-    s.pinned ? button('unpin', 'unpin', 'Unpin', s.id) : button('pin', 'pin', 'Pin', s.id),
-    s.locked ? button('unlock', 'unlock', 'Unlock', s.id) : button('lock', 'lock', 'Lock', s.id),
-    button('rename', 'rename', 'Rename', s.id),
-    button('export', 'export', 'Export', s.id)
+    s.pinned ? button('unpin', 'unpin', 'Unpin', s.key) : button('pin', 'pin', 'Pin', s.key),
+    s.locked ? button('unlock', 'unlock', 'Unlock', s.key) : button('lock', 'lock', 'Lock', s.key),
+    button('rename', 'rename', 'Rename', s.key),
+    button('export', 'export', 'Export', s.key)
   );
-  if (!s.locked) actions.append(button('delete', 'delete', 'Delete', s.id));
+  if (!s.locked) actions.append(button('delete', 'delete', 'Delete', s.key));
   const time = document.createElement('span');
   time.className = 'time';
   time.textContent = s.time;
@@ -172,25 +181,25 @@ function row(s) {
     list.focus();
     if (e.ctrlKey || e.metaKey) {
       const next = new Set(selected);
-      next.has(s.id) ? next.delete(s.id) : next.add(s.id);
-      anchor = s.id;
+      next.has(s.key) ? next.delete(s.key) : next.add(s.key);
+      anchor = next.has(s.key) ? s.key : null;
       setSelection(next);
       return;
     }
     if (e.shiftKey && anchor) {
-      const ids = visible().map(v => v.id);
-      const [a, b] = [ids.indexOf(anchor), ids.indexOf(s.id)].sort((x, y) => x - y);
-      setSelection(a < 0 ? [s.id] : ids.slice(a, b + 1));
+      const keys = visible().map(v => v.key);
+      const [a, b] = [keys.indexOf(anchor), keys.indexOf(s.key)].sort((x, y) => x - y);
+      setSelection(a < 0 ? [s.key] : keys.slice(a, b + 1));
       return;
     }
-    anchor = s.id;
-    setSelection([s.id]);
-    vscode.postMessage({ type: 'open', id: s.id });
+    anchor = s.key;
+    setSelection([s.key]);
+    vscode.postMessage({ type: 'open', key: s.key });
   });
   el.addEventListener('contextmenu', () => {
-    if (!selected.has(s.id)) {
-      anchor = s.id;
-      setSelection([s.id]);
+    if (!selected.has(s.key)) {
+      anchor = s.key;
+      setSelection([s.key]);
     }
   });
   return el;
@@ -214,26 +223,29 @@ function render() {
 }
 
 list.addEventListener('keydown', e => {
-  const ids = visible().map(v => v.id);
-  const current = anchor && ids.includes(anchor) ? ids.indexOf(anchor) : -1;
+  if (e.target !== list) return;
+  const keys = visible().map(v => v.key);
+  const current = anchor && keys.includes(anchor) ? keys.indexOf(anchor) : -1;
+  const target = anchor && selected.has(anchor) && keys.includes(anchor) ? anchor : null;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
-    const next = Math.max(0, Math.min(ids.length - 1, current + (e.key === 'ArrowDown' ? 1 : -1)));
-    if (ids[next]) {
-      anchor = ids[next];
+    const next = Math.max(0, Math.min(keys.length - 1, current + (e.key === 'ArrowDown' ? 1 : -1)));
+    if (keys[next]) {
+      anchor = keys[next];
       setSelection([anchor]);
     }
-  } else if (e.key === 'Enter' && anchor) {
-    vscode.postMessage({ type: 'open', id: anchor });
-  } else if (e.key === 'Delete' && anchor) {
-    vscode.postMessage({ type: 'cmd', cmd: 'delete', id: anchor });
-  } else if (e.key === 'F2' && anchor) {
-    vscode.postMessage({ type: 'cmd', cmd: 'rename', id: anchor });
+  } else if (e.key === 'Enter' && target) {
+    vscode.postMessage({ type: 'open', key: target });
+  } else if (e.key === 'Delete' && target) {
+    vscode.postMessage({ type: 'cmd', cmd: 'delete', key: target });
+  } else if (e.key === 'F2' && target) {
+    vscode.postMessage({ type: 'cmd', cmd: 'rename', key: target, single: true });
   }
 });
 
 search.addEventListener('input', () => {
   remember({ q: search.value });
+  reconcile();
   render();
 });
 
@@ -266,8 +278,7 @@ window.addEventListener('message', e => {
   loading = false;
   error = msg.error || null;
   sessions = msg.sessions;
-  const ids = new Set(sessions.map(s => s.id));
-  selected = new Set([...selected].filter(id => ids.has(id)));
+  reconcile();
   render();
 });
 

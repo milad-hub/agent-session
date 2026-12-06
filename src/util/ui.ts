@@ -18,9 +18,9 @@ export function safeId(id: string): string {
   return id;
 }
 
-export function runInTerminal(name: string, command: string, args: string[]): void {
+export function runInTerminal(name: string, command: string, args: string[], cwd?: string): void {
   const folder = (vscode.workspace.workspaceFolders || [])[0];
-  const terminal = vscode.window.createTerminal({ name, cwd: folder && folder.uri.fsPath });
+  const terminal = vscode.window.createTerminal({ name, cwd: cwd ?? (folder && folder.uri.fsPath) });
   terminal.sendText([command, ...args].join(' '));
   terminal.show();
 }

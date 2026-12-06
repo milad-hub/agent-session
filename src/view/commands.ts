@@ -1,34 +1,63 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { sources } from '../sources';
 import type { Item } from '../sources/types';
 import { report } from '../util/ui';
 import type { SessionArg, SessionsView } from './sessionsView';
 
-export async function openSessions(provider: SessionsView, ids: string[]): Promise<void> {
+export async function openSession(session: Item, listed: Item[] = []): Promise<void> {
   try {
-    await provider.source.open(ids[0]);
+    const copies = listed.some((s) => s.id === session.id && s.key !== session.key);
+    await sources[session.kind].open(session, copies);
   } catch (e) {
     report(e);
   }
 }
 
+function describe(sessions: Item[]): string {
+  const names = sessions.slice(0, 5).map((s) => `"${s.label}"`);
+  if (sessions.length > 5) names.push(`and ${sessions.length - 5} more`);
+  const folders = [...new Set(sessions.map((s) => s.folder).filter(Boolean))];
+  if (folders.length) names.push(`${folders.length > 1 ? 'Folders' : 'Folder'}: ${folders.join(', ')}`);
+  return names.join('\n');
+}
+
 export async function removeSessions(provider: SessionsView, sessions: Item[], what: string): Promise<void> {
   const ok = await vscode.window.showWarningMessage(
     `Delete ${what}? This cannot be undone.`,
-    { modal: true },
+    { modal: true, detail: describe(sessions) },
     'Delete',
   );
   if (ok !== 'Delete') return;
-  const removed: string[] = [];
+  const removed: Item[] = [];
+  let lockedMeanwhile = 0;
   for (const s of sessions) {
+    if (provider.flagged('locked').has(s.id)) {
+      lockedMeanwhile++;
+      continue;
+    }
     try {
       await sources[s.kind].remove(s);
-      removed.push(s.id);
+      removed.push(s);
     } catch (e) {
       report(e);
     }
   }
-  await provider.setFlag('pinned', removed, false);
+  if (lockedMeanwhile) {
+    vscode.window.showInformationMessage(`Kept ${lockedMeanwhile} session(s) locked after the confirmation.`);
+  }
+  const gone = removed.filter((s) => {
+    try {
+      return !sources[s.kind].has?.(s.id);
+    } catch {
+      return false;
+    }
+  });
+  await provider.setFlag(
+    'pinned',
+    gone.map((s) => s.id),
+    false,
+  );
 }
 
 export async function deleteSessions(provider: SessionsView, arg?: SessionArg): Promise<void> {
@@ -46,7 +75,8 @@ export async function deleteSessions(provider: SessionsView, arg?: SessionArg): 
 }
 
 export async function deleteAllUnlocked(provider: SessionsView): Promise<void> {
-  const all = await provider.items();
+  const kind = provider.tab;
+  const all = await provider.items(kind);
   const sessions = all.filter((s) => !s.locked);
   if (!sessions.length) {
     vscode.window.showInformationMessage('No unlocked sessions to delete.');
@@ -55,15 +85,17 @@ export async function deleteAllUnlocked(provider: SessionsView): Promise<void> {
   await removeSessions(
     provider,
     sessions,
-    `all ${sessions.length} unlocked ${provider.source.name} sessions of this repo (${all.length - sessions.length} locked kept), including any session open right now`,
+    `all ${sessions.length} unlocked ${sources[kind!].name} sessions in every folder of this workspace (${all.length - sessions.length} locked kept), including any session open right now`,
   );
 }
 
 export async function deleteOlderThan(provider: SessionsView): Promise<void> {
-  if (!provider.source) return;
+  const kind = provider.tab;
+  if (!kind) return;
+  const name = sources[kind].name;
   const presets = [1, 3, 7, 14, 30, 90].map((d) => ({ label: `${d} day${d > 1 ? 's' : ''}`, days: d }));
   const pick = await vscode.window.showQuickPick([...presets, { label: 'Custom…', days: 0 }], {
-    placeHolder: `Delete unlocked ${provider.source.name} sessions not used for more than…`,
+    placeHolder: `Delete unlocked ${name} sessions not used for more than…`,
   });
   if (!pick) return;
   let days = pick.days;
@@ -76,22 +108,22 @@ export async function deleteOlderThan(provider: SessionsView): Promise<void> {
     days = Number(input);
   }
   const cutoff = Date.now() - days * 86400 * 1000;
-  const old = (await provider.items()).filter((s) => s.mtimeMs < cutoff);
+  const old = (await provider.items(kind)).filter((s) => s.mtimeMs < cutoff);
   const sessions = old.filter((s) => !s.locked);
   if (!sessions.length) {
-    vscode.window.showInformationMessage(`No unlocked ${provider.source.name} sessions older than ${days} day(s).`);
+    vscode.window.showInformationMessage(`No unlocked ${name} sessions older than ${days} day(s).`);
     return;
   }
   const kept = old.length - sessions.length;
   await removeSessions(
     provider,
     sessions,
-    `${sessions.length} unlocked ${provider.source.name} session(s) not used for more than ${days} day(s)${kept ? ` (${kept} locked kept)` : ''}`,
+    `${sessions.length} unlocked ${name} session(s) in every folder of this workspace not used for more than ${days} day(s)${kept ? ` (${kept} locked kept)` : ''}`,
   );
 }
 
 export async function renameSession(provider: SessionsView, arg?: SessionArg): Promise<void> {
-  const target = (await provider.resolve(arg))[0];
+  const target = await provider.target(arg);
   if (!target) return;
   const name = await vscode.window.showInputBox({
     prompt: 'New session name',
@@ -110,6 +142,12 @@ export async function renameSession(provider: SessionsView, arg?: SessionArg): P
 export async function exportSessions(provider: SessionsView, arg?: SessionArg): Promise<void> {
   const sessions = await provider.resolve(arg);
   if (!sessions.length) return;
+  const names = sessions.map((s) => path.basename(s.file ?? s.id));
+  const clash = names.find((n, i) => names.indexOf(n) !== i);
+  if (clash) {
+    vscode.window.showErrorMessage(`Two selected sessions would both be saved as ${clash}. Export them one at a time.`);
+    return;
+  }
   const picked = await vscode.window.showOpenDialog({
     canSelectFolders: true,
     canSelectFiles: false,

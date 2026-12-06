@@ -5,17 +5,19 @@ import type { Item, Kind, SessionSource, Usage } from '../sources/types';
 import { formatDate, relativeTime } from '../util/time';
 import { report } from '../util/ui';
 import { html } from '../webview/html';
-import { openSessions } from './commands';
+import { openSession } from './commands';
 
 export interface SessionArg {
-  sessionId?: string;
+  key?: string;
+  single?: boolean;
 }
 
 interface Message {
   type: string;
   kind?: Kind;
-  ids?: string[];
-  id?: string;
+  keys?: string[];
+  key?: string;
+  single?: boolean;
   cmd?: string;
 }
 
@@ -27,6 +29,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
   cache: Partial<Record<Kind, Item[]>>;
   usageAt: Partial<Record<Kind, number>>;
   usageSeq: Partial<Record<Kind, number>> = {};
+  itemsSeq: Partial<Record<Kind, number>> = {};
   usage: Partial<Record<Kind, Usage>>;
   onUsage: (kind: Kind) => void;
   retryUsage?: (kind: Kind) => Promise<void>;
@@ -86,21 +89,33 @@ export class SessionsView implements vscode.WebviewViewProvider {
 
   async items(kind: Kind | undefined = this.tab): Promise<Item[]> {
     if (!kind || !this.kinds.includes(kind)) return [];
+    const seq = (this.itemsSeq[kind] = (this.itemsSeq[kind] || 0) + 1);
+    const list = await sources[kind].list();
     const pinned = this.flagged('pinned');
     const locked = this.flagged('locked');
-    const list = await sources[kind].list();
     const items = list
-      .map((s) => ({ ...s, kind, pinned: pinned.has(s.id), locked: locked.has(s.id) }))
+      .map((s) => ({
+        ...s,
+        kind,
+        key: `${kind}:${kind === 'claude' && s.file ? s.file : s.id}`,
+        pinned: pinned.has(s.id),
+        locked: locked.has(s.id),
+      }))
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.mtimeMs - a.mtimeMs);
-    this.cache[kind] = items;
+    if (seq === this.itemsSeq[kind]) this.cache[kind] = items;
     return items;
   }
 
   async resolve(arg?: SessionArg): Promise<Item[]> {
-    const id = arg && arg.sessionId;
-    const ids = id ? (this.selection.has(id) ? this.selection : new Set([id])) : this.selection;
+    const key = arg && arg.key;
+    const keys = key ? (!arg.single && this.selection.has(key) ? this.selection : new Set([key])) : this.selection;
     const items = this.cache[this.tab!] || (await this.items());
-    return items.filter((s) => ids.has(s.id));
+    return items.filter((s) => keys.has(s.key));
+  }
+
+  async target(arg?: SessionArg): Promise<Item | undefined> {
+    const items = await this.resolve(arg && arg.key ? { key: arg.key, single: true } : undefined);
+    return items.length === 1 ? items[0] : undefined;
   }
 
   async refresh(): Promise<void> {
@@ -113,7 +128,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
     let error: string | undefined;
     try {
       sessions = (await this.items(kind)).map((s) => ({
-        id: s.id,
+        key: s.key,
         title: s.label,
         pinned: s.pinned,
         locked: s.locked,
@@ -153,10 +168,11 @@ export class SessionsView implements vscode.WebviewViewProvider {
         this.refresh();
       }
       if (msg.type === 'tab') this.setTab(msg.kind!);
-      if (msg.type === 'select') this.selection = new Set(msg.ids);
-      if (msg.type === 'open') openSessions(this, [msg.id!]);
+      if (msg.type === 'select') this.selection = new Set(msg.keys);
+      if (msg.type === 'open') this.target({ key: msg.key }).then((s) => s && openSession(s, this.cache[s.kind]));
       if (msg.type === 'new') Promise.resolve(this.source.create()).catch(report);
-      if (msg.type === 'cmd') vscode.commands.executeCommand(`claudeSessionManager.${msg.cmd}`, { sessionId: msg.id });
+      if (msg.type === 'cmd')
+        vscode.commands.executeCommand(`claudeSessionManager.${msg.cmd}`, { key: msg.key, single: msg.single });
     });
     const timer = setInterval(() => view.visible && this.refresh(), 60 * 1000);
     view.onDidChangeVisibility(() => view.visible && this.refresh());

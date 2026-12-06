@@ -45,18 +45,39 @@ describe('items and selection', () => {
       ['c', false, false, 'claude'],
     ]);
     expect(view.cache.claude).toBe(items);
+    expect(items[0].key).toBe('claude:/x/a.jsonl');
     expect(await view.items('other')).toEqual([]);
   });
 
   it('resolves a clicked row to the whole selection only when the row is part of it', async () => {
     m.claude.list = jest.fn(async () => [session('a', 1), session('b', 2), session('c', 3)]);
     const view = new m.SessionsView(context(home.root));
-    view.selection = new Set(['a', 'b']);
+    const k = (id: string) => `claude:/x/${id}.jsonl`;
+    view.selection = new Set([k('a'), k('b')]);
     const ids = async (arg?: unknown) => (await view.resolve(arg)).map((s: any) => s.id).sort();
-    expect(await ids({ sessionId: 'a' })).toEqual(['a', 'b']);
-    expect(await ids({ sessionId: 'c' })).toEqual(['c']);
+    expect(await ids({ key: k('a') })).toEqual(['a', 'b']);
+    expect(await ids({ key: k('a'), single: true })).toEqual(['a']);
+    expect(await ids({ key: k('c') })).toEqual(['c']);
     expect(await ids(undefined)).toEqual(['a', 'b']);
     expect(m.claude.list).toHaveBeenCalledTimes(1);
+  });
+
+  it('targets exactly one row: the given one, or the only selected one', async () => {
+    m.claude.list = jest.fn(async () => [session('a', 1), session('b', 2)]);
+    const view = new m.SessionsView(context(home.root));
+    view.selection = new Set(['claude:/x/a.jsonl', 'claude:/x/b.jsonl']);
+    expect((await view.target({ key: 'claude:/x/b.jsonl' })).id).toBe('b');
+    expect(await view.target()).toBeUndefined();
+    view.selection = new Set(['claude:/x/a.jsonl']);
+    expect((await view.target()).id).toBe('a');
+  });
+
+  it('keys Claude rows by file, so copies of one id stay apart, and Codex rows by id', async () => {
+    m.claude.list = jest.fn(async () => [session('a', 1), session('a', 2, { file: '/y/a.jsonl' })]);
+    m.codex.list = jest.fn(async () => [session('t', 1)]);
+    const view = new m.SessionsView(context(home.root));
+    expect((await view.items('claude')).map((s: any) => s.key)).toEqual(['claude:/y/a.jsonl', 'claude:/x/a.jsonl']);
+    expect((await view.items('codex')).map((s: any) => s.key)).toEqual(['codex:t']);
   });
 
   it('stores flags and refreshes', async () => {
@@ -88,7 +109,7 @@ describe('refresh', () => {
       error: undefined,
       sessions: [
         {
-          id: 'a',
+          key: 'claude:/x/a.jsonl',
           title: 'Title a',
           pinned: true,
           locked: false,
@@ -96,7 +117,7 @@ describe('refresh', () => {
           tooltip: `Title a\nLast used: ${new Date(NOW - 2 * 3600 * 1000).toLocaleString()}\n2 KB\na`,
         },
         {
-          id: 'b',
+          key: 'claude:/x/b.jsonl',
           title: 'Title b',
           pinned: false,
           locked: false,
@@ -136,7 +157,9 @@ describe('refresh', () => {
     await first;
     const data = view.view.webview.postMessage.mock.calls.filter(([msg]: any[]) => msg.type === 'data');
     expect(data).toHaveLength(1);
-    expect(data[0][0].sessions[0].id).toBe('new');
+    expect(data[0][0].sessions[0].key).toBe('claude:/x/new.jsonl');
+    expect(view.cache.claude.map((s: any) => s.id)).toEqual(['new']);
+    expect((await view.resolve({ key: 'claude:/x/old.jsonl' })).length).toBe(0);
   });
 
   it('does nothing without a view or a tab', async () => {
@@ -248,12 +271,16 @@ describe('webview messages', () => {
     web.send({ type: 'ready' });
     expect(web.webview.postMessage).toHaveBeenCalledWith({ type: 'usage', kind: 'claude', usage: { limits: [] } });
     expect(view.refresh).toHaveBeenCalledTimes(1);
-    web.send({ type: 'select', ids: ['a', 'b'] });
-    expect([...view.selection]).toEqual(['a', 'b']);
-    web.send({ type: 'cmd', cmd: 'pin', id: 'a' });
-    expect(mock.commands.executeCommand).toHaveBeenCalledWith('claudeSessionManager.pin', { sessionId: 'a' });
+    web.send({ type: 'select', keys: ['claude:/x/a.jsonl', 'claude:/x/b.jsonl'] });
+    expect([...view.selection]).toEqual(['claude:/x/a.jsonl', 'claude:/x/b.jsonl']);
+    web.send({ type: 'cmd', cmd: 'pin', key: 'claude:/x/a.jsonl', single: true });
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('claudeSessionManager.pin', {
+      key: 'claude:/x/a.jsonl',
+      single: true,
+    });
     mock.extensions.getExtension.mockReturnValue({});
-    web.send({ type: 'open', id: 'a' });
+    m.claude.list = jest.fn(async () => [session('a', 1)]);
+    web.send({ type: 'open', key: 'claude:/x/a.jsonl' });
     await flush();
     expect(mock.commands.executeCommand).toHaveBeenCalledWith('claude-vscode.editor.open', 'a');
     web.send({ type: 'new' });

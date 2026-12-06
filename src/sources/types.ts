@@ -3,6 +3,7 @@ export type Kind = 'claude' | 'codex';
 export interface Session {
   id: string;
   file?: string;
+  folder?: string;
   label: string;
   mtimeMs: number;
   size?: number;
@@ -10,6 +11,7 @@ export interface Session {
 
 export interface Item extends Session {
   kind: Kind;
+  key: string;
   pinned: boolean;
   locked: boolean;
 }
@@ -34,7 +36,8 @@ export interface SessionSource {
   kind: Kind;
   name: string;
   list(): Promise<Session[]>;
-  open(id: string): unknown;
+  open(session: Session, inTerminal?: boolean): unknown;
+  has?(id: string): boolean;
   create(): unknown;
   usage(force?: boolean): Promise<Usage>;
   rename(item: Session, name: string): Promise<unknown>;

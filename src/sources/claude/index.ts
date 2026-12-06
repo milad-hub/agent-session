@@ -22,13 +22,14 @@ function usageWindow(label: string, w: UsageWindow | null | undefined): Limit | 
   return { label, percent: expired ? 0 : Math.round(w.utilization), resetsAt: expired ? null : resetsAt };
 }
 
-function claudeProjectDirs(): string[] {
+function claudeProjectDirs(): { dir: string; folder: string }[] {
   if (!fs.existsSync(projectsDir)) return [];
-  const current = workspacePaths().map((p) => encodeProject(p).toLowerCase());
-  return fs
-    .readdirSync(projectsDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && current.includes(d.name.toLowerCase()))
-    .map((d) => path.join(projectsDir, d.name));
+  const folders = workspacePaths();
+  const encoded = folders.map((p) => encodeProject(p).toLowerCase());
+  return fs.readdirSync(projectsDir, { withFileTypes: true }).flatMap((d) => {
+    const i = encoded.indexOf(d.name.toLowerCase());
+    return d.isDirectory() && i >= 0 ? [{ dir: path.join(projectsDir, d.name), folder: folders[i] }] : [];
+  });
 }
 
 export const claude: SessionSource = {
@@ -36,7 +37,7 @@ export const claude: SessionSource = {
   name: 'Claude Code',
 
   async list() {
-    return claudeProjectDirs().flatMap((dir) =>
+    return claudeProjectDirs().flatMap(({ dir, folder }) =>
       fs
         .readdirSync(dir, { withFileTypes: true })
         .filter((d) => d.isFile() && isSessionFile(d.name))
@@ -46,6 +47,7 @@ export const claude: SessionSource = {
           return {
             id: path.basename(n, '.jsonl'),
             file,
+            folder,
             label: claudeTitle(file, stat),
             mtimeMs: stat.mtimeMs,
             size: stat.size,
@@ -54,10 +56,16 @@ export const claude: SessionSource = {
     );
   },
 
-  open(id) {
-    if (!vscode.extensions.getExtension('anthropic.claude-code'))
-      return runInTerminal('Claude Code', 'claude', ['--resume', safeId(id)]);
-    return vscode.commands.executeCommand('claude-vscode.editor.open', id);
+  open(session, inTerminal) {
+    if (inTerminal || !vscode.extensions.getExtension('anthropic.claude-code'))
+      return runInTerminal('Claude Code', 'claude', ['--resume', safeId(session.id)], session.folder);
+    return vscode.commands.executeCommand('claude-vscode.editor.open', session.id);
+  },
+
+  has(id) {
+    return fs
+      .readdirSync(projectsDir, { withFileTypes: true })
+      .some((d) => d.isDirectory() && fs.existsSync(path.join(projectsDir, d.name, `${id}.jsonl`)));
   },
 
   create() {
@@ -141,8 +149,9 @@ export const claude: SessionSource = {
     if (!folder) return 0;
     const encoded = encodeProject(folder.uri.fsPath);
     const target =
-      claudeProjectDirs().find((d) => path.basename(d).toLowerCase() === encoded.toLowerCase()) ||
-      path.join(projectsDir, encoded);
+      claudeProjectDirs()
+        .map((p) => p.dir)
+        .find((d) => path.basename(d).toLowerCase() === encoded.toLowerCase()) || path.join(projectsDir, encoded);
     plainDir(target);
     const valid = files.filter((f) => isSessionFile(path.basename(f)));
     if (valid.length < files.length) {

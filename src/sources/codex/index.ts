@@ -52,16 +52,17 @@ export const codex: SessionSource = {
       .map((t) => ({
         id: t.id,
         file: t.path,
+        folder: t.cwd,
         label: t.name || t.preview || t.id,
         mtimeMs: (t.updatedAt || t.recencyAt || t.createdAt || 0) * 1000,
         size: t.path ? fileSize(t.path) : undefined,
       }));
   },
 
-  open(id) {
+  open(session) {
     if (!vscode.extensions.getExtension('openai.chatgpt'))
-      return runInTerminal('Codex', 'codex', ['resume', safeId(id)]);
-    const uri = vscode.Uri.from({ scheme: 'openai-codex', authority: 'route', path: `/local/${id}` });
+      return runInTerminal('Codex', 'codex', ['resume', safeId(session.id)], session.folder);
+    const uri = vscode.Uri.from({ scheme: 'openai-codex', authority: 'route', path: `/local/${session.id}` });
     return vscode.commands.executeCommand('vscode.openWith', uri, 'chatgpt.conversationEditor');
   },
 

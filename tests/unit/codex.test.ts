@@ -77,9 +77,16 @@ describe('codex source', () => {
       async (_method: string, params: { cursor: string | null }) => pages[params.cursor ?? 'first'],
     );
     expect(await m.codex.list()).toEqual([
-      { id: 't1', file, label: 'Named', mtimeMs: 100000, size: 4 },
-      { id: 't3', file: undefined, label: 'Preview', mtimeMs: 50000, size: undefined },
-      { id: 't4', file: path.join(home.root, 'missing.jsonl'), label: 't4', mtimeMs: 7000, size: undefined },
+      { id: 't1', file, folder: workspace.toUpperCase(), label: 'Named', mtimeMs: 100000, size: 4 },
+      { id: 't3', file: undefined, folder: workspace, label: 'Preview', mtimeMs: 50000, size: undefined },
+      {
+        id: 't4',
+        file: path.join(home.root, 'missing.jsonl'),
+        folder: workspace,
+        label: 't4',
+        mtimeMs: 7000,
+        size: undefined,
+      },
     ]);
     expect(m.codexClient.call).toHaveBeenNthCalledWith(1, 'thread/list', { limit: 200, cursor: null });
     expect(m.codexClient.call).toHaveBeenNthCalledWith(2, 'thread/list', { limit: 200, cursor: 'c2' });
@@ -167,7 +174,7 @@ describe('codex source', () => {
 
   it('opens in the Codex editor when the extension is installed, else in a terminal', async () => {
     mock.extensions.getExtension.mockReturnValue({ extensionPath: home.root });
-    await m.codex.open('t-1');
+    await m.codex.open({ id: 't-1' });
     expect(mock.commands.executeCommand).toHaveBeenCalledWith(
       'vscode.openWith',
       expect.objectContaining({ scheme: 'openai-codex', authority: 'route', path: '/local/t-1' }),
@@ -176,7 +183,8 @@ describe('codex source', () => {
     await m.codex.create();
     expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('chatgpt.newCodexPanel');
     mock.extensions.getExtension.mockReturnValue(undefined);
-    m.codex.open(uuid('t-1'));
+    m.codex.open({ id: uuid('t-1'), folder: '/repo' });
+    expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Codex', cwd: '/repo' });
     expect(mock.window.createTerminal.mock.results[0].value.sendText).toHaveBeenCalledWith(
       `codex resume ${uuid('t-1')}`,
     );

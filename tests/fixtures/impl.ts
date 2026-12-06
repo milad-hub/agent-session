@@ -51,6 +51,7 @@ export function load(): any {
       bundledCodex: executable.bundledCodex,
       installedKinds: src('sources').installedKinds,
       SessionsView: src('view/sessionsView').SessionsView,
+      openSession: commands.openSession,
       removeSessions: commands.removeSessions,
       deleteSessions: commands.deleteSessions,
       deleteAllUnlocked: commands.deleteAllUnlocked,

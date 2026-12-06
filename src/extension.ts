@@ -1,8 +1,9 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { codexClient } from './sources/codex/client';
 import type { Kind } from './sources/types';
 import { usageStatusBar } from './statusBar/usage';
-import { codexSessionsDir, projectsDir } from './util/paths';
+import { claudeAccountFile, codexSessionsDir, projectsDir } from './util/paths';
 import {
   archiveSessions,
   unarchiveSessions,
@@ -34,6 +35,16 @@ export function activate(context: vscode.ExtensionContext): void {
     w.onDidDelete(later);
     w.onDidChange(later);
   }
+  let usageTimer: ReturnType<typeof setTimeout> | undefined;
+  const account = vscode.workspace.createFileSystemWatcher(
+    new vscode.RelativePattern(vscode.Uri.file(path.dirname(claudeAccountFile)), path.basename(claudeAccountFile)),
+  );
+  const usageLater = () => {
+    clearTimeout(usageTimer);
+    usageTimer = setTimeout(() => provider.refreshUsage('claude', true), 1000);
+  };
+  account.onDidCreate(usageLater);
+  account.onDidChange(usageLater);
   const flagCommands: [string, string, boolean][] = [
     ['pin', 'pinned', true],
     ['unpin', 'pinned', false],
@@ -42,6 +53,8 @@ export function activate(context: vscode.ExtensionContext): void {
   ];
   context.subscriptions.push(
     ...watchers,
+    account,
+    { dispose: () => clearTimeout(usageTimer) },
     ...usageStatusBar(provider),
     { dispose: () => codexClient.dispose() },
     vscode.window.registerWebviewViewProvider('agentSession.sessions', provider),

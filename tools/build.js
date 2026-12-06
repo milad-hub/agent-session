@@ -4,7 +4,7 @@ const { execFileSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
 const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-const vsix = `agent-sessions-${version}.vsix`;
+const vsix = `agent-session-${version}.vsix`;
 const win = process.platform === 'win32';
 const run = (cmd, args) => execFileSync(win ? `${cmd}.cmd` : cmd, args, { cwd: root, stdio: 'inherit', shell: win });
 

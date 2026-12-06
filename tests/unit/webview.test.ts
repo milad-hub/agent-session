@@ -63,7 +63,7 @@ describe('panel script', () => {
       { type: 'select', keys: ['k1'] },
       { type: 'open', key: 'k1' },
     ]);
-    expect(p.context('Beta')).toMatchObject({ webviewSection: 'session', key: 'k2', csmKind: 'claude' });
+    expect(p.context('Beta')).toMatchObject({ webviewSection: 'session', key: 'k2', agentSessionKind: 'claude' });
     expect(p.context('Beta')).not.toHaveProperty('single');
   });
 
@@ -71,7 +71,7 @@ describe('panel script', () => {
     const p = panel();
     p.send({ type: 'setTab', kind: 'codex' });
     p.send({ type: 'data', kind: 'codex', archived: true, sessions: [rows[0]] });
-    expect(p.context('Alpha')).toMatchObject({ csmArchived: true });
+    expect(p.context('Alpha')).toMatchObject({ agentSessionArchived: true });
     expect(p.buttons('Alpha')).toEqual(['Delete']);
     expect(p.placeholder()).toBe('Search archived sessions');
     p.send({ type: 'data', kind: 'codex', archived: true, sessions: [] });
@@ -85,7 +85,7 @@ describe('panel script', () => {
     expect(p.text()).toBe('Loading…');
     expect(p.placeholder()).toBe('Search sessions');
     p.send({ type: 'data', kind: 'codex', sessions: [rows[0]] });
-    expect(p.context('Alpha')).toMatchObject({ csmArchived: false });
+    expect(p.context('Alpha')).toMatchObject({ agentSessionArchived: false });
     expect(p.buttons('Alpha')).toEqual(['Pin', 'Lock', 'Rename', 'Export', 'Delete']);
     expect(p.placeholder()).toBe('Search sessions');
   });
@@ -94,11 +94,11 @@ describe('panel script', () => {
     const p = panel();
     p.send({ type: 'setTab', kind: 'codex' });
     p.send({ type: 'data', kind: 'codex', sessions: [rows[0], { ...rows[1], locked: true }] });
-    expect(p.context('Alpha')).toMatchObject({ csmKind: 'codex', csmLocked: false });
-    expect(p.context('Beta')).toMatchObject({ csmKind: 'codex', csmLocked: true });
+    expect(p.context('Alpha')).toMatchObject({ agentSessionKind: 'codex', agentSessionLocked: false });
+    expect(p.context('Beta')).toMatchObject({ agentSessionKind: 'codex', agentSessionLocked: true });
     const menu = JSON.parse(fs.readFileSync('package.json', 'utf8')).contributes.menus['webview/context'];
-    expect(menu.find((e: any) => e.command === 'claudeSessionManager.archive').when).toBe(
-      "webviewId == 'claudeSessionManager.sessions' && webviewSection == 'session' && csmKind == 'codex' && !csmLocked && !csmArchived",
+    expect(menu.find((e: any) => e.command === 'agentSession.archive').when).toBe(
+      "webviewId == 'agentSession.sessions' && webviewSection == 'session' && agentSessionKind == 'codex' && !agentSessionLocked && !agentSessionArchived",
     );
   });
 

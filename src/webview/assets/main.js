@@ -150,7 +150,7 @@ function row(s) {
   const el = document.createElement('div');
   el.className = 'row' + (selected.has(s.key) ? ' selected' : '');
   el.title = s.tooltip;
-  el.dataset.vscodeContext = JSON.stringify({ webviewSection: 'session', key: s.key, csmPinned: s.pinned, csmLocked: s.locked, csmKind: tab, csmArchived: archived, preventDefaultContextMenuItems: true });
+  el.dataset.vscodeContext = JSON.stringify({ webviewSection: 'session', key: s.key, agentSessionPinned: s.pinned, agentSessionLocked: s.locked, agentSessionKind: tab, agentSessionArchived: archived, preventDefaultContextMenuItems: true });
   const icon = document.createElement('span');
   icon.className = 'icon';
   icon.innerHTML = ICONS[s.pinned ? 'pin' : 'chat'];

@@ -110,13 +110,13 @@ describe('status bar', () => {
       refreshUsage: jest.fn(async () => {}),
     } as any;
     const disposables = m.usageStatusBar(provider);
-    expect(mock.window.createStatusBarItem).toHaveBeenNthCalledWith(1, 'claudeSessionManager.usage.claude', 2, 102);
-    expect(mock.window.createStatusBarItem).toHaveBeenNthCalledWith(2, 'claudeSessionManager.usage.codex', 2, 101);
+    expect(mock.window.createStatusBarItem).toHaveBeenNthCalledWith(1, 'agentSession.usage.claude', 2, 102);
+    expect(mock.window.createStatusBarItem).toHaveBeenNthCalledWith(2, 'agentSession.usage.codex', 2, 101);
     const [claudeItem, codexItem] = mock.window.createStatusBarItem.mock.results.map((r) => r.value);
     expect(claudeItem).toMatchObject({
       name: 'Claude Code usage',
       color: '#FF8A3D',
-      command: { command: 'claudeSessionManager.showUsage', title: 'Show usage', arguments: ['claude'] },
+      command: { command: 'agentSession.showUsage', title: 'Show usage', arguments: ['claude'] },
     });
     expect(codexItem.color).toBe('#33B5FF');
     expect(provider.refreshUsage.mock.calls).toEqual([['claude'], ['codex']]);
@@ -174,25 +174,25 @@ describe('activate', () => {
 
   it('registers the view, the commands and the watchers', () => {
     const { ctx } = start({ claude: true, codex: true });
-    expect(mock.window.registerWebviewViewProvider.mock.calls[0][0]).toBe('claudeSessionManager.sessions');
+    expect(mock.window.registerWebviewViewProvider.mock.calls[0][0]).toBe('agentSession.sessions');
     expect(mock.commands.registerCommand.mock.calls.map(([id]) => id)).toEqual([
-      'claudeSessionManager.refresh',
-      'claudeSessionManager.showUsage',
-      'claudeSessionManager.open',
-      'claudeSessionManager.rename',
-      'claudeSessionManager.pin',
-      'claudeSessionManager.unpin',
-      'claudeSessionManager.lock',
-      'claudeSessionManager.unlock',
-      'claudeSessionManager.deleteAllUnlocked',
-      'claudeSessionManager.deleteOlderThan',
-      'claudeSessionManager.delete',
-      'claudeSessionManager.archive',
-      'claudeSessionManager.unarchive',
-      'claudeSessionManager.showArchived',
-      'claudeSessionManager.showActive',
-      'claudeSessionManager.export',
-      'claudeSessionManager.import',
+      'agentSession.refresh',
+      'agentSession.showUsage',
+      'agentSession.open',
+      'agentSession.rename',
+      'agentSession.pin',
+      'agentSession.unpin',
+      'agentSession.lock',
+      'agentSession.unlock',
+      'agentSession.deleteAllUnlocked',
+      'agentSession.deleteOlderThan',
+      'agentSession.delete',
+      'agentSession.archive',
+      'agentSession.unarchive',
+      'agentSession.showArchived',
+      'agentSession.showActive',
+      'agentSession.export',
+      'agentSession.import',
     ]);
     const patterns = mock.workspace.createFileSystemWatcher.mock.calls.map(([p]: any[]) => [p.base.fsPath, p.pattern]);
     expect(patterns).toEqual([
@@ -222,52 +222,52 @@ describe('activate', () => {
     const { provider, command } = start({ claude: true, codex: true });
     provider.refresh = jest.fn();
     provider.usageAt = { claude: NOW };
-    command('claudeSessionManager.refresh')();
+    command('agentSession.refresh')();
     expect(provider.usageAt).toEqual({});
     expect(provider.refresh).toHaveBeenCalled();
 
-    await command('claudeSessionManager.pin')({ key: 'claude:/x/a.jsonl' });
-    await command('claudeSessionManager.lock')({ key: 'claude:/x/b.jsonl' });
+    await command('agentSession.pin')({ key: 'claude:/x/a.jsonl' });
+    await command('agentSession.lock')({ key: 'claude:/x/b.jsonl' });
     expect(provider.state.data).toMatchObject({ pinned: ['a'], locked: ['b'] });
-    await command('claudeSessionManager.unpin')({ key: 'claude:/x/a.jsonl' });
-    await command('claudeSessionManager.unlock')({ key: 'claude:/x/b.jsonl' });
+    await command('agentSession.unpin')({ key: 'claude:/x/a.jsonl' });
+    await command('agentSession.unlock')({ key: 'claude:/x/b.jsonl' });
     expect(provider.state.data).toMatchObject({ pinned: [], locked: [] });
 
-    await command('claudeSessionManager.open')({ key: 'claude:/x/b.jsonl' });
+    await command('agentSession.open')({ key: 'claude:/x/b.jsonl' });
     await flush();
     expect(mock.commands.executeCommand).toHaveBeenCalledWith('claude-vscode.editor.open', 'b');
     mock.commands.executeCommand.mockClear();
-    await command('claudeSessionManager.open')({ key: 'claude:/x/none.jsonl' });
+    await command('agentSession.open')({ key: 'claude:/x/none.jsonl' });
     expect(mock.commands.executeCommand).not.toHaveBeenCalled();
     mock.commands.executeCommand.mockRejectedValueOnce(new Error('editor gone'));
-    await command('claudeSessionManager.open')({ key: 'claude:/x/a.jsonl' });
+    await command('agentSession.open')({ key: 'claude:/x/a.jsonl' });
     await flush();
     expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Session: editor gone');
 
-    await command('claudeSessionManager.rename')({ key: 'claude:/x/a.jsonl' });
+    await command('agentSession.rename')({ key: 'claude:/x/a.jsonl' });
     expect(mock.window.showInputBox).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'New session name' }));
     mock.window.showWarningMessage.mockResolvedValue(undefined);
-    await command('claudeSessionManager.delete')({ key: 'claude:/x/a.jsonl' });
+    await command('agentSession.delete')({ key: 'claude:/x/a.jsonl' });
     expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(
       'Delete "Title a"? This cannot be undone.',
       { modal: true, detail: '"Title a"' },
       'Delete',
     );
-    await command('claudeSessionManager.deleteAllUnlocked')();
+    await command('agentSession.deleteAllUnlocked')();
     expect(mock.window.showWarningMessage.mock.calls.at(-1)![0]).toMatch(/^Delete all 2 unlocked Claude Code sessions/);
-    await command('claudeSessionManager.deleteOlderThan')();
+    await command('agentSession.deleteOlderThan')();
     expect(mock.window.showQuickPick).toHaveBeenCalled();
-    command('claudeSessionManager.showArchived')();
+    command('agentSession.showArchived')();
     expect(provider.archived).toBe(false);
-    await command('claudeSessionManager.unarchive')({ key: 'claude:/x/a.jsonl' });
-    await command('claudeSessionManager.archive')({ key: 'claude:/x/a.jsonl' });
+    await command('agentSession.unarchive')({ key: 'claude:/x/a.jsonl' });
+    await command('agentSession.archive')({ key: 'claude:/x/a.jsonl' });
     expect(mock.window.showInformationMessage).not.toHaveBeenCalledWith(
       expect.stringMatching(/^Archived/),
       'Unarchive',
     );
-    await command('claudeSessionManager.export')({ key: 'claude:/x/a.jsonl' });
+    await command('agentSession.export')({ key: 'claude:/x/a.jsonl' });
     expect(mock.window.showOpenDialog).toHaveBeenLastCalledWith(expect.objectContaining({ openLabel: 'Export here' }));
-    await command('claudeSessionManager.import')();
+    await command('agentSession.import')();
     expect(mock.window.showOpenDialog).toHaveBeenLastCalledWith(
       expect.objectContaining({ openLabel: 'Import into Claude Code' }),
     );
@@ -279,12 +279,12 @@ describe('activate', () => {
     provider.refresh = jest.fn();
     await flush();
     const retry = jest.spyOn(provider, 'retryUsage');
-    await command('claudeSessionManager.showUsage')('other');
+    await command('agentSession.showUsage')('other');
     expect(retry).not.toHaveBeenCalled();
-    await command('claudeSessionManager.showUsage')('codex');
+    await command('agentSession.showUsage')('codex');
     expect(retry).toHaveBeenCalledWith('codex');
-    await command('claudeSessionManager.showUsage')('claude');
-    expect(mock.commands.executeCommand).toHaveBeenCalledWith('claudeSessionManager.sessions.focus');
+    await command('agentSession.showUsage')('claude');
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('agentSession.sessions.focus');
     expect(provider.tab).toBe('claude');
   });
 

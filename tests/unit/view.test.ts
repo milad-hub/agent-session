@@ -193,13 +193,13 @@ describe('tabs', () => {
   it('lists archived Codex sessions until the tab changes', async () => {
     const view = new m.SessionsView(context(home.root, { tab: 'codex' }));
     view.view = fakeView();
-    expect(mock.commands.executeCommand).toHaveBeenCalledWith('setContext', 'claudeSessionManager.codexTab', true);
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('setContext', 'agentSession.codexTab', true);
     view.selection = new Set(['codex:a']);
     view.cache = { codex: [] };
     view.showArchived(true);
     expect(view.selection.size).toBe(0);
     expect(view.cache).toEqual({});
-    expect(mock.commands.executeCommand).toHaveBeenCalledWith('setContext', 'claudeSessionManager.archived', true);
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('setContext', 'agentSession.archived', true);
     await view.refresh();
     expect(m.codex.list).toHaveBeenLastCalledWith(true);
     expect(view.view.webview.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ archived: true }));
@@ -210,7 +210,7 @@ describe('tabs', () => {
     expect(view.archived).toBe(false);
     view.showArchived(true);
     expect(view.archived).toBe(false);
-    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('setContext', 'claudeSessionManager.codexTab', false);
+    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('setContext', 'agentSession.codexTab', false);
   });
 });
 
@@ -299,7 +299,7 @@ describe('webview messages', () => {
     web.send({ type: 'select', keys: ['claude:/x/a.jsonl', 'claude:/x/b.jsonl'] });
     expect([...view.selection]).toEqual(['claude:/x/a.jsonl', 'claude:/x/b.jsonl']);
     web.send({ type: 'cmd', cmd: 'pin', key: 'claude:/x/a.jsonl', single: true });
-    expect(mock.commands.executeCommand).toHaveBeenCalledWith('claudeSessionManager.pin', {
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('agentSession.pin', {
       key: 'claude:/x/a.jsonl',
       single: true,
     });

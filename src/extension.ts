@@ -44,26 +44,26 @@ export function activate(context: vscode.ExtensionContext): void {
     ...watchers,
     ...usageStatusBar(provider),
     { dispose: () => codexClient.dispose() },
-    vscode.window.registerWebviewViewProvider('claudeSessionManager.sessions', provider),
-    vscode.commands.registerCommand('claudeSessionManager.refresh', () => {
+    vscode.window.registerWebviewViewProvider('agentSession.sessions', provider),
+    vscode.commands.registerCommand('agentSession.refresh', () => {
       provider.usageAt = {};
       provider.refresh();
     }),
-    vscode.commands.registerCommand('claudeSessionManager.showUsage', async (kind: Kind) => {
+    vscode.commands.registerCommand('agentSession.showUsage', async (kind: Kind) => {
       if (!provider.kinds.includes(kind)) return;
       const u = provider.usage[kind];
       if (!u || u.error || !u.limits?.length) return provider.retryUsage!(kind);
-      await vscode.commands.executeCommand('claudeSessionManager.sessions.focus');
+      await vscode.commands.executeCommand('agentSession.sessions.focus');
       provider.setTab(kind);
       provider.refreshUsage(kind);
     }),
-    vscode.commands.registerCommand('claudeSessionManager.open', async (arg?: SessionArg) => {
+    vscode.commands.registerCommand('agentSession.open', async (arg?: SessionArg) => {
       const item = await provider.target(arg);
       if (item) await openSession(item, provider.cache[item.kind]);
     }),
-    vscode.commands.registerCommand('claudeSessionManager.rename', (arg?: SessionArg) => renameSession(provider, arg)),
+    vscode.commands.registerCommand('agentSession.rename', (arg?: SessionArg) => renameSession(provider, arg)),
     ...flagCommands.map(([cmd, key, on]) =>
-      vscode.commands.registerCommand(`claudeSessionManager.${cmd}`, async (arg?: SessionArg) =>
+      vscode.commands.registerCommand(`agentSession.${cmd}`, async (arg?: SessionArg) =>
         provider.setFlag(
           key,
           (await provider.resolve(arg)).map((s) => s.id),
@@ -71,23 +71,19 @@ export function activate(context: vscode.ExtensionContext): void {
         ),
       ),
     ),
-    vscode.commands.registerCommand('claudeSessionManager.deleteAllUnlocked', () => deleteAllUnlocked(provider)),
-    vscode.commands.registerCommand('claudeSessionManager.deleteOlderThan', () => deleteOlderThan(provider)),
-    vscode.commands.registerCommand('claudeSessionManager.delete', (arg?: SessionArg) => deleteSessions(provider, arg)),
-    vscode.commands.registerCommand('claudeSessionManager.archive', (arg?: SessionArg) =>
-      archiveSessions(provider, arg),
-    ),
-    vscode.commands.registerCommand('claudeSessionManager.unarchive', (arg?: SessionArg) =>
-      unarchiveSessions(provider, arg),
-    ),
+    vscode.commands.registerCommand('agentSession.deleteAllUnlocked', () => deleteAllUnlocked(provider)),
+    vscode.commands.registerCommand('agentSession.deleteOlderThan', () => deleteOlderThan(provider)),
+    vscode.commands.registerCommand('agentSession.delete', (arg?: SessionArg) => deleteSessions(provider, arg)),
+    vscode.commands.registerCommand('agentSession.archive', (arg?: SessionArg) => archiveSessions(provider, arg)),
+    vscode.commands.registerCommand('agentSession.unarchive', (arg?: SessionArg) => unarchiveSessions(provider, arg)),
     ...[true, false].map((on) =>
-      vscode.commands.registerCommand(`claudeSessionManager.${on ? 'showArchived' : 'showActive'}`, () => {
+      vscode.commands.registerCommand(`agentSession.${on ? 'showArchived' : 'showActive'}`, () => {
         provider.showArchived(on);
         provider.refresh();
       }),
     ),
-    vscode.commands.registerCommand('claudeSessionManager.export', (arg?: SessionArg) => exportSessions(provider, arg)),
-    vscode.commands.registerCommand('claudeSessionManager.import', () => importSessions(provider)),
+    vscode.commands.registerCommand('agentSession.export', (arg?: SessionArg) => exportSessions(provider, arg)),
+    vscode.commands.registerCommand('agentSession.import', () => importSessions(provider)),
   );
 }
 

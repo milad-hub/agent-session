@@ -24,6 +24,7 @@ function link(target: string, at: string): void {
 beforeEach(() => {
   jest.clearAllMocks();
   fs.rmSync(m.projectsDir, { recursive: true, force: true });
+  fs.rmSync(m.claudeArchiveDir, { recursive: true, force: true });
   fs.mkdirSync(projectDir, { recursive: true });
   mock.setWorkspaceFolders([workspace]);
 });
@@ -169,6 +170,118 @@ describe('changes', () => {
     expect(fs.readFileSync(empty, 'utf8')).toBe(
       `${JSON.stringify({ type: 'custom-title', sessionId: emptyId, customTitle: 'y' })}\n`,
     );
+  });
+
+  describe('archive', () => {
+    const archiveDir = path.join(m.claudeArchiveDir, path.basename(projectDir));
+
+    it('moves the file and its folder out of the project, lists them as archived, and moves them back', async () => {
+      const file = session('arc', { type: 'user' });
+      fs.mkdirSync(path.join(projectDir, uuid('arc'), 'tool-results'), { recursive: true });
+      const item = { id: uuid('arc'), file };
+      await m.claude.archive(item);
+      expect(fs.readdirSync(projectDir)).toEqual([]);
+      expect(fs.existsSync(path.join(archiveDir, uuid('arc'), 'tool-results'))).toBe(true);
+      const archived = await m.claude.list(true);
+      expect(archived.map((s: any) => s.id)).toEqual([uuid('arc')]);
+      expect(archived[0].file).toBe(path.join(archiveDir, `${uuid('arc')}.jsonl`));
+      expect(await m.claude.list()).toEqual([]);
+      await m.claude.unarchive(archived[0]);
+      expect(fs.existsSync(file)).toBe(true);
+      expect(fs.existsSync(path.join(projectDir, uuid('arc'), 'tool-results'))).toBe(true);
+      expect(await m.claude.list(true)).toEqual([]);
+    });
+
+    it('can unarchive with the original path, as the notification does', async () => {
+      const file = session('orig', { type: 'user' });
+      await m.claude.archive({ id: uuid('orig'), file });
+      await m.claude.unarchive({ id: uuid('orig'), file });
+      expect(fs.existsSync(file)).toBe(true);
+    });
+
+    it('refuses to overwrite and keeps both copies', async () => {
+      const file = session('twice', { type: 'user' });
+      await m.claude.archive({ id: uuid('twice'), file });
+      session('twice', { type: 'user' }, { type: 'last-prompt', lastPrompt: 'newer' });
+      await expect(m.claude.archive({ id: uuid('twice'), file })).rejects.toThrow(/already exists/);
+      expect(fs.existsSync(file)).toBe(true);
+      expect(fs.existsSync(path.join(archiveDir, `${uuid('twice')}.jsonl`))).toBe(true);
+    });
+
+    it('puts the file back when its folder cannot be moved', async () => {
+      const file = session('half', { type: 'user' });
+      const dir = path.join(projectDir, uuid('half'));
+      fs.mkdirSync(dir);
+      const real = realFs.renameSync;
+      const rename = jest.spyOn(realFs, 'renameSync').mockImplementation((from, to) => {
+        if (String(from) === dir) throw new Error('busy');
+        real(from, to);
+      });
+      await expect(m.claude.archive({ id: uuid('half'), file })).rejects.toThrow('busy');
+      rename.mockRestore();
+      expect(fs.existsSync(file)).toBe(true);
+      expect(fs.existsSync(path.join(archiveDir, `${uuid('half')}.jsonl`))).toBe(false);
+    });
+
+    it('refuses a non-session file and cannot open an archived session', async () => {
+      await expect(m.claude.archive({ id: 'x', file: path.join(projectDir, 'notes.jsonl') })).rejects.toThrow(
+        /Not a session file/,
+      );
+      expect(() => m.claude.open({ id: uuid('o'), file: path.join(archiveDir, `${uuid('o')}.jsonl`) })).toThrow(
+        'Unarchive this session to open it.',
+      );
+    });
+
+    it('keeps the pin while a copy exists in the archive or in a project folder', async () => {
+      const file = session('pin', { type: 'user' });
+      await m.claude.archive({ id: uuid('pin'), file });
+      expect(m.claude.keepPin(uuid('pin'))).toBe(true);
+      session('pin', { type: 'user' });
+      const [archived] = await m.claude.list(true);
+      await m.claude.remove(archived);
+      expect(m.claude.keepPin(uuid('pin'))).toBe(true);
+      fs.rmSync(file);
+      expect(m.claude.keepPin(uuid('pin'))).toBe(false);
+    });
+
+    it('does not replace a file that appeared at the destination or at the source', async () => {
+      const file = session('race', { type: 'user' });
+      const dir = path.join(projectDir, uuid('race'));
+      fs.mkdirSync(dir);
+      const real = realFs.renameSync;
+      const rename = jest.spyOn(realFs, 'renameSync').mockImplementation((from, to) => {
+        if (String(from) === dir) {
+          fs.writeFileSync(file, 'newer');
+          throw new Error('busy');
+        }
+        real(from, to);
+      });
+      await expect(m.claude.archive({ id: uuid('race'), file })).rejects.toThrow(/Move it back by hand/);
+      rename.mockRestore();
+      expect(fs.readFileSync(file, 'utf8')).toBe('newer');
+      expect(fs.existsSync(path.join(archiveDir, `${uuid('race')}.jsonl`))).toBe(true);
+    });
+
+    it('refuses a linked archive folder and a session outside the known folders', async () => {
+      const outside = fs.mkdtempSync(path.join(home.root, 'outside-'));
+      link(outside, m.claudeArchiveDir);
+      await expect(m.claude.list(true)).rejects.toThrow(/Not a plain folder/);
+      await expect(
+        m.claude.remove({ id: uuid('x'), file: path.join(m.claudeArchiveDir, 'p', `${uuid('x')}.jsonl`) }),
+      ).rejects.toThrow(/Not a plain folder/);
+      fs.rmSync(m.claudeArchiveDir, { recursive: true, force: true });
+      await expect(
+        m.claude.archive({ id: uuid('y'), file: path.join(home.root, 'p', `${uuid('y')}.jsonl`) }),
+      ).rejects.toThrow(/Not a session of this tool/);
+    });
+
+    it('deletes an archived session for good', async () => {
+      const file = session('gone2', { type: 'user' });
+      await m.claude.archive({ id: uuid('gone2'), file });
+      const [archived] = await m.claude.list(true);
+      await m.claude.remove(archived);
+      expect(await m.claude.list(true)).toEqual([]);
+    });
   });
 
   it('deletes the session file and its sidecar folder', async () => {

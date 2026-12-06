@@ -98,7 +98,7 @@ describe('panel script', () => {
     expect(p.context('Beta')).toMatchObject({ agentSessionKind: 'codex', agentSessionLocked: true });
     const menu = JSON.parse(fs.readFileSync('package.json', 'utf8')).contributes.menus['webview/context'];
     expect(menu.find((e: any) => e.command === 'agentSession.archive').when).toBe(
-      "webviewId == 'agentSession.sessions' && webviewSection == 'session' && agentSessionKind == 'codex' && !agentSessionLocked && !agentSessionArchived",
+      "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionLocked && !agentSessionArchived",
     );
   });
 

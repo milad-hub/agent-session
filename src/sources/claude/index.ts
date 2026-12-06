@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { checkSessionFile, isSessionFile, plainDir, readChunk, readJson, sidecarDir } from '../../util/files';
-import { claudeAccountFile, encodeProject, projectsDir, workspacePaths } from '../../util/paths';
+import { claudeAccountFile, claudeArchiveDir, encodeProject, projectsDir, workspacePaths } from '../../util/paths';
 import { relativeTime } from '../../util/time';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
@@ -23,21 +23,73 @@ function usageWindow(label: string, w: UsageWindow | null | undefined): Limit | 
   return { label, percent: expired ? 0 : Math.round(w.utilization), resetsAt: expired ? null : resetsAt };
 }
 
-function claudeProjectDirs(): { dir: string; folder: string }[] {
-  if (!fs.existsSync(projectsDir)) return [];
+function claudeProjectDirs(root = projectsDir): { dir: string; folder: string }[] {
+  if (!fs.existsSync(root)) return [];
   const folders = workspacePaths();
   const encoded = folders.map((p) => encodeProject(p).toLowerCase());
-  return fs.readdirSync(projectsDir, { withFileTypes: true }).flatMap((d) => {
+  return fs.readdirSync(root, { withFileTypes: true }).flatMap((d) => {
     const i = encoded.indexOf(d.name.toLowerCase());
-    return d.isDirectory() && i >= 0 ? [{ dir: path.join(projectsDir, d.name), folder: folders[i] }] : [];
+    return d.isDirectory() && i >= 0 ? [{ dir: path.join(root, d.name), folder: folders[i] }] : [];
   });
+}
+
+function inArchive(file: string): boolean {
+  return path.dirname(path.dirname(file)) === claudeArchiveDir;
+}
+
+function sessionPaths(file: string): { active: string; archived: string; isArchived: boolean } {
+  const checked = checkSessionFile(file);
+  const project = path.basename(path.dirname(checked));
+  const name = path.basename(checked);
+  const isArchived = inArchive(checked);
+  if (!isArchived && path.dirname(path.dirname(checked)) !== projectsDir) {
+    throw new Error(`Not a session of this tool: ${checked}`);
+  }
+  return {
+    active: path.join(projectsDir, project, name),
+    archived: path.join(claudeArchiveDir, project, name),
+    isArchived,
+  };
+}
+
+function moveSession(from: string, to: string): void {
+  plainDir(path.dirname(from));
+  plainDir(claudeArchiveDir);
+  plainDir(path.dirname(to));
+  const dir = sidecarDir(from);
+  const target = sidecarDir(to);
+  const hasDir = plainDir(dir);
+  if (fs.existsSync(to) || plainDir(target))
+    throw new Error(`${path.basename(to)} already exists in ${path.dirname(to)}.`);
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  moveFile(from, to);
+  if (!hasDir) return;
+  try {
+    fs.renameSync(dir, target);
+  } catch (e) {
+    try {
+      moveFile(to, from);
+    } catch (back) {
+      throw new Error(
+        `Moved ${path.basename(to)} to ${path.dirname(to)}, but its folder could not be moved (${(e as Error).message}) and the file could not be put back (${(back as Error).message}). Move it back by hand.`,
+        { cause: back },
+      );
+    }
+    throw e;
+  }
+}
+
+function moveFile(from: string, to: string): void {
+  fs.linkSync(from, to);
+  fs.unlinkSync(from);
 }
 
 export const claude: SessionSource = {
   kind: 'claude',
   name: 'Claude Code',
-  async list() {
-    return claudeProjectDirs().flatMap(({ dir, folder }) =>
+  async list(archived) {
+    if (archived) plainDir(claudeArchiveDir);
+    return claudeProjectDirs(archived ? claudeArchiveDir : projectsDir).flatMap(({ dir, folder }) =>
       fs
         .readdirSync(dir, { withFileTypes: true })
         .filter((d) => d.isFile() && isSessionFile(d.name))
@@ -57,15 +109,20 @@ export const claude: SessionSource = {
   },
 
   open(session, inTerminal) {
+    if (session.file && inArchive(session.file)) throw new Error('Unarchive this session to open it.');
     if (inTerminal || !vscode.extensions.getExtension('anthropic.claude-code'))
       return runInTerminal('Claude Code', 'claude', ['--resume', safeId(session.id)], session.folder);
     return vscode.commands.executeCommand('claude-vscode.editor.open', session.id);
   },
 
   keepPin(id) {
-    return fs
-      .readdirSync(projectsDir, { withFileTypes: true })
-      .some((d) => d.isDirectory() && fs.existsSync(path.join(projectsDir, d.name, `${id}.jsonl`)));
+    return [projectsDir, claudeArchiveDir].some(
+      (root) =>
+        (root === projectsDir || fs.existsSync(root)) &&
+        fs
+          .readdirSync(root, { withFileTypes: true })
+          .some((d) => d.isDirectory() && fs.existsSync(path.join(root, d.name, `${id}.jsonl`))),
+    );
   },
 
   create() {
@@ -127,8 +184,19 @@ export const claude: SessionSource = {
     fs.utimesSync(file, stat.atime, stat.mtime);
   },
 
+  async archive(item) {
+    const { active, archived } = sessionPaths(item.file!);
+    moveSession(active, archived);
+  },
+
+  async unarchive(item) {
+    const { active, archived } = sessionPaths(item.file!);
+    moveSession(archived, active);
+  },
+
   async remove(item) {
     const file = checkSessionFile(item.file!);
+    if (inArchive(file)) plainDir(claudeArchiveDir);
     plainDir(path.dirname(file));
     const dir = sidecarDir(file);
     const folder = plainDir(dir) ? fs.lstatSync(dir).ino : undefined;

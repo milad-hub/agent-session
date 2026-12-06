@@ -116,8 +116,8 @@ export const codex: SessionSource = {
     return codexClient.call('thread/archive', { threadId: item.id });
   },
 
-  unarchive(id) {
-    return codexClient.call('thread/unarchive', { threadId: id });
+  unarchive(item) {
+    return codexClient.call('thread/unarchive', { threadId: item.id });
   },
 
   exportTo(item, dest) {

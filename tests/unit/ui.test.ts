@@ -258,6 +258,8 @@ describe('activate', () => {
     await command('agentSession.deleteOlderThan')();
     expect(mock.window.showQuickPick).toHaveBeenCalled();
     command('agentSession.showArchived')();
+    expect(provider.archived).toBe(true);
+    command('agentSession.showActive')();
     expect(provider.archived).toBe(false);
     await command('agentSession.unarchive')({ key: 'claude:/x/a.jsonl' });
     await command('agentSession.archive')({ key: 'claude:/x/a.jsonl' });

@@ -40,7 +40,7 @@ export interface SessionSource {
   open(session: Session, inTerminal?: boolean): unknown;
   keepPin(id: string): boolean;
   archive?(item: Session): Promise<unknown>;
-  unarchive?(id: string): Promise<unknown>;
+  unarchive?(item: Session): Promise<unknown>;
   create(): unknown;
   usage(force?: boolean): Promise<Usage>;
   rename(item: Session, name: string): Promise<unknown>;

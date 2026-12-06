@@ -193,7 +193,7 @@ describe('tabs', () => {
   it('lists archived Codex sessions until the tab changes', async () => {
     const view = new m.SessionsView(context(home.root, { tab: 'codex' }));
     view.view = fakeView();
-    expect(mock.commands.executeCommand).toHaveBeenCalledWith('setContext', 'agentSession.codexTab', true);
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('setContext', 'agentSession.archivable', true);
     view.selection = new Set(['codex:a']);
     view.cache = { codex: [] };
     view.showArchived(true);
@@ -204,13 +204,16 @@ describe('tabs', () => {
     expect(m.codex.list).toHaveBeenLastCalledWith(true);
     expect(view.view.webview.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ archived: true }));
     await view.items('claude');
-    expect(m.claude.list).toHaveBeenLastCalledWith(false);
+    expect(m.claude.list).toHaveBeenLastCalledWith(true);
     expect(view.view.webview.postMessage).toHaveBeenCalledWith({ type: 'setArchived', archived: true });
     await view.setTab('claude');
     expect(view.archived).toBe(false);
+    const archive = m.claude.archive;
+    m.claude.archive = undefined;
     view.showArchived(true);
     expect(view.archived).toBe(false);
-    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('setContext', 'agentSession.codexTab', false);
+    m.claude.archive = archive;
+    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('setContext', 'agentSession.archivable', true);
   });
 });
 

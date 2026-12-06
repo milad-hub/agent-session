@@ -133,12 +133,12 @@
       },
       {
         "command": "agentSession.showArchived",
-        "title": "Show Archived Codex Sessions",
+        "title": "Show Archived Sessions",
         "icon": "$(archive)"
       },
       {
         "command": "agentSession.showActive",
-        "title": "Show Active Codex Sessions",
+        "title": "Show Active Sessions",
         "icon": "$(list-flat)"
       },
       {
@@ -170,7 +170,7 @@
         },
         {
           "command": "agentSession.showArchived",
-          "when": "view == agentSession.sessions && agentSession.codexTab && !agentSession.archived",
+          "when": "view == agentSession.sessions && agentSession.archivable && !agentSession.archived",
           "group": "navigation@0"
         },
         {
@@ -217,7 +217,7 @@
         },
         {
           "command": "agentSession.archive",
-          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && agentSessionKind == 'codex' && !agentSessionLocked && !agentSessionArchived",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionLocked && !agentSessionArchived",
           "group": "2_actions@2"
         },
         {

@@ -112,6 +112,31 @@ describe('listing', () => {
     expect(list.find((s: any) => s.id === uuid('second')).folder).toBe(path.join(home.root, 'second'));
   });
 
+  it('skips a file that vanishes or cannot be read, and a folder that vanishes', async () => {
+    session('good', { type: 'ai-title', aiTitle: 'ok' });
+    const gone = session('gone', { type: 'user' });
+    const second = path.join(home.root, 'Second');
+    const secondDir = path.join(m.projectsDir, m.encodeProject(second));
+    fs.mkdirSync(secondDir);
+    mock.setWorkspaceFolders([workspace, second]);
+    const realLstat = realFs.lstatSync;
+    const realReaddir = realFs.readdirSync;
+    const stat = jest.spyOn(realFs, 'lstatSync').mockImplementation(((p: fs.PathLike, o?: any) => {
+      if (String(p) === gone) throw Object.assign(new Error('gone'), { code: 'ENOENT' });
+      return realLstat(p, o);
+    }) as typeof fs.lstatSync);
+    const readdir = jest.spyOn(realFs, 'readdirSync').mockImplementation(((p: fs.PathLike, o?: any) => {
+      if (String(p) === secondDir) throw Object.assign(new Error('gone'), { code: 'ENOENT' });
+      return realReaddir(p, o);
+    }) as typeof fs.readdirSync);
+    try {
+      expect((await m.claude.list()).map((s: any) => s.label)).toEqual(['ok']);
+    } finally {
+      stat.mockRestore();
+      readdir.mockRestore();
+    }
+  });
+
   it('returns nothing without a projects folder or an open folder', async () => {
     mock.setWorkspaceFolders([]);
     expect(await m.claude.list()).toEqual([]);

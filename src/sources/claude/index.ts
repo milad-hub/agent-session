@@ -33,6 +33,14 @@ function claudeProjectDirs(root = projectsDir): { dir: string; folder: string }[
   });
 }
 
+function skipFailing<T>(read: () => T[]): T[] {
+  try {
+    return read();
+  } catch {
+    return [];
+  }
+}
+
 function inArchive(file: string): boolean {
   return path.dirname(path.dirname(file)) === claudeArchiveDir;
 }
@@ -90,21 +98,25 @@ export const claude: SessionSource = {
   async list(archived) {
     if (archived) plainDir(claudeArchiveDir);
     return claudeProjectDirs(archived ? claudeArchiveDir : projectsDir).flatMap(({ dir, folder }) =>
-      fs
-        .readdirSync(dir, { withFileTypes: true })
-        .filter((d) => d.isFile() && isSessionFile(d.name))
-        .map(({ name: n }) => {
-          const file = path.join(dir, n);
-          const stat = fs.statSync(file);
-          return {
-            id: path.basename(n, '.jsonl'),
-            file,
-            folder,
-            label: claudeTitle(file, stat),
-            mtimeMs: stat.mtimeMs,
-            size: stat.size,
-          };
-        }),
+      skipFailing(() => fs.readdirSync(dir))
+        .filter(isSessionFile)
+        .flatMap((n) =>
+          skipFailing(() => {
+            const file = path.join(dir, n);
+            const stat = fs.lstatSync(file);
+            if (!stat.isFile()) return [];
+            return [
+              {
+                id: path.basename(n, '.jsonl'),
+                file,
+                folder,
+                label: claudeTitle(file, stat),
+                mtimeMs: stat.mtimeMs,
+                size: stat.size,
+              },
+            ];
+          }),
+        ),
     );
   },
 

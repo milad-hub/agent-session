@@ -29,6 +29,7 @@ export interface Usage {
   limits?: Limit[];
   at?: number;
   note?: string;
+  stale?: boolean;
   error?: string;
 }
 

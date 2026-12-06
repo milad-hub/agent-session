@@ -22,6 +22,7 @@ export function usageTooltip(kind: Kind, u: Usage): vscode.MarkdownString {
     md.appendMarkdown(`${l.label}: **${l.percent}%** used${when}\n\n`);
   }
   for (const line of u.extra || []) md.appendMarkdown(`${line}\n\n`);
+  if (u.stale && u.note) md.appendMarkdown(`$(history) ${u.note}\n\n`);
   if (u.error) md.appendMarkdown(`$(warning) ${u.error}\n\n`);
   if (u.email) md.appendMarkdown(`${u.email}\n\n`);
   const updated = u.at ? `Updated ${relativeTime(u.at) === 'now' ? 'just now' : `${relativeTime(u.at)} ago`} · ` : '';
@@ -51,7 +52,9 @@ export function usageStatusBar(provider: SessionsView): vscode.Disposable[] {
     if (!item) return;
     if (!u) return item.hide();
     const session = (u.limits || []).find((l) => l.label === 'Session (5hr)') || (u.limits || [])[0];
-    item.text = session ? `${meter(session.percent)} ${session.percent}%` : `${meter(0)} $(warning)`;
+    item.text = session
+      ? `${meter(session.percent)} ${session.percent}%${u.stale ? ' $(history)' : ''}`
+      : `${meter(0)} $(warning)`;
     item.tooltip = usageTooltip(kind, u);
     item.show();
   };

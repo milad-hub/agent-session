@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { checkSessionFile, isSessionFile, plainDir, readChunk, readJson, sidecarDir } from '../../util/files';
 import { claudeAccountFile, encodeProject, projectsDir, workspacePaths } from '../../util/paths';
+import { relativeTime } from '../../util/time';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
 import type { Limit, SessionSource, Usage } from '../types';
@@ -80,10 +81,15 @@ export const claude: SessionSource = {
     const email = oauth.emailAddress;
     const plan =
       typeof oauth.organizationType === 'string' ? oauth.organizationType.replace(/^claude_/, '') : undefined;
-    const unavailable = { email, plan, error: 'Open Claude Code to refresh usage.' };
+    const unavailable = { email, plan, error: 'Run /usage in Claude Code to load usage.' };
     const cached = account.cachedUsageUtilization;
     const age = Date.now() - cached?.fetchedAtMs;
-    if (!cached?.utilization || cached.accountUuid !== oauth.accountUuid || !(age >= 0 && age <= MAX_CACHE_AGE)) {
+    if (
+      !cached?.utilization ||
+      cached.accountUuid !== oauth.accountUuid ||
+      !Number.isFinite(cached.fetchedAtMs) ||
+      !(age >= 0)
+    ) {
       return unavailable;
     }
     const data: Record<string, UsageWindow | null | undefined> = cached.utilization;
@@ -98,12 +104,18 @@ export const claude: SessionSource = {
       .filter((l): l is Limit => Boolean(l))
       .map((l) => `${l.label}: ${l.percent}%`);
     const minutes = Math.floor(age / 60000);
+    const stale = age > MAX_CACHE_AGE;
     return {
       email,
       plan,
       extra,
       at: cached.fetchedAtMs,
-      note: minutes ? `As of ${minutes} min ago` : undefined,
+      stale,
+      note: stale
+        ? `As of ${relativeTime(cached.fetchedAtMs)} ago. Run /usage in Claude Code to refresh.`
+        : minutes
+          ? `As of ${minutes} min ago`
+          : undefined,
       limits,
     };
   },

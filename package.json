@@ -14,6 +14,20 @@
     "type": "git",
     "url": "https://github.com/milad-hub/agent-session.git"
   },
+  "icon": "icon.png",
+  "categories": [
+    "AI",
+    "Chat",
+    "Other"
+  ],
+  "keywords": [
+    "Claude Code",
+    "Codex",
+    "sessions",
+    "chat history",
+    "usage limits",
+    "agent"
+  ],
   "engines": {
     "vscode": "^1.90.0"
   },

@@ -36,6 +36,8 @@ export function load(): any {
       codexSessionsDir: paths.codexSessionsDir,
       encodeProject: paths.encodeProject,
       normalizePath: paths.normalizePath,
+      foldCase: paths.foldCase,
+      unverifiedFolder: src('sources/claude').unverifiedFolder,
       readChunk: files.readChunk,
       lastRecord: titles.lastRecord,
       claudeTitle: titles.claudeTitle,

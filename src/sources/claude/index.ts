@@ -3,6 +3,8 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { checkSessionFile, isSessionFile, plainDir, readChunk, readJson, sidecarDir } from '../../util/files';
 import {
+  foldCase,
+  normalizePath,
   claudeAccountFile,
   claudeArchiveDir,
   claudeSettingsFile,
@@ -33,9 +35,9 @@ function usageWindow(label: string, w: UsageWindow | null | undefined): Limit | 
 function claudeProjectDirs(root = projectsDir): { dir: string; folder: string }[] {
   if (!fs.existsSync(root)) return [];
   const folders = workspacePaths();
-  const encoded = folders.map((p) => encodeProject(p).toLowerCase());
+  const encoded = folders.map((p) => foldCase(encodeProject(p)));
   return fs.readdirSync(root, { withFileTypes: true }).flatMap((d) => {
-    const i = encoded.indexOf(d.name.toLowerCase());
+    const i = encoded.indexOf(foldCase(d.name));
     return d.isDirectory() && i >= 0 ? [{ dir: path.join(root, d.name), folder: folders[i] }] : [];
   });
 }
@@ -46,6 +48,30 @@ function skipFailing<T>(read: () => T[]): T[] {
   } catch {
     return [];
   }
+}
+
+const HEAD = 1024 * 1024;
+
+export function unverifiedFolder(session: { file?: string; folder?: string }): boolean {
+  if (!session.file || !session.folder) return false;
+  let lines: string[];
+  try {
+    const head = readChunk(session.file, 0, HEAD);
+    lines = head.split('\n');
+    if (Buffer.byteLength(head) >= HEAD) lines.pop();
+  } catch {
+    return true;
+  }
+  for (const line of lines) {
+    let cwd: unknown;
+    try {
+      cwd = JSON.parse(line).cwd;
+    } catch {
+      continue;
+    }
+    if (typeof cwd === 'string' && cwd) return normalizePath(cwd) !== normalizePath(session.folder);
+  }
+  return true;
 }
 
 export function lockNote(): string {
@@ -282,7 +308,7 @@ export const claude: SessionSource = {
     const target =
       claudeProjectDirs()
         .map((p) => p.dir)
-        .find((d) => path.basename(d).toLowerCase() === encoded.toLowerCase()) || path.join(projectsDir, encoded);
+        .find((d) => foldCase(path.basename(d)) === foldCase(encoded)) || path.join(projectsDir, encoded);
     plainDir(target);
     const valid = files.filter((f) => isSessionFile(path.basename(f)));
     if (valid.length < files.length) {

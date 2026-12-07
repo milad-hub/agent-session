@@ -39,9 +39,14 @@ describe('formatting', () => {
     expect(m.encodeProject('/home/me/my.repo_x')).toBe('-home-me-my-repo-x');
   });
 
-  it('normalizes paths case-insensitively and strips the long-path prefix', () => {
-    expect(m.normalizePath('\\\\?\\' + path.resolve('A', 'B'))).toBe(path.resolve('A', 'B').toLowerCase());
-    expect(m.normalizePath(path.join('Some', '..', 'Dir'))).toBe(path.resolve('Dir').toLowerCase());
+  it('normalizes paths, keeping case only on Linux, and strips the long-path prefixes', () => {
+    const fold = (p: string) => (process.platform === 'linux' ? p : p.toLowerCase());
+    expect(m.normalizePath('\\\\?\\' + path.resolve('A', 'B'))).toBe(fold(path.resolve('A', 'B')));
+    expect(m.normalizePath(path.join('Some', '..', 'Dir'))).toBe(fold(path.resolve('Dir')));
+    expect(m.foldCase('AbC')).toBe(fold('AbC'));
+    if (process.platform === 'win32') {
+      expect(m.normalizePath('\\\\?\\UNC\\Server\\Share\\Repo')).toBe('\\\\server\\share\\repo');
+    }
   });
 
   it('formats relative times', () => {

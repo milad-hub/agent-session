@@ -15,8 +15,12 @@ export function encodeProject(fsPath: string): string {
   return fsPath.replace(/[^a-zA-Z0-9]/g, '-');
 }
 
+export function foldCase(s: string): string {
+  return process.platform === 'linux' ? s : s.toLowerCase();
+}
+
 export function normalizePath(p: string): string {
-  return path.resolve(p.replace(/^\\\\\?\\/, '')).toLowerCase();
+  return foldCase(path.resolve(p.replace(/^\\\\\?\\UNC\\/i, '\\\\').replace(/^\\\\\?\\/, '')));
 }
 
 export function workspacePaths(): string[] {

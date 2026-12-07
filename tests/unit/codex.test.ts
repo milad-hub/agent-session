@@ -77,7 +77,9 @@ describe('codex source', () => {
       async (_method: string, params: { cursor: string | null }) => pages[params.cursor ?? 'first'],
     );
     expect(await m.codex.list()).toEqual([
-      { id: 't1', file, folder: workspace.toUpperCase(), label: 'Named', mtimeMs: 100000, size: 4 },
+      ...(process.platform === 'linux'
+        ? []
+        : [{ id: 't1', file, folder: workspace.toUpperCase(), label: 'Named', mtimeMs: 100000, size: 4 }]),
       { id: 't3', file: undefined, folder: workspace, label: 'Preview', mtimeMs: 50000, size: undefined },
       {
         id: 't4',

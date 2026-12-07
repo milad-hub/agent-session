@@ -305,6 +305,44 @@ describe('archived list', () => {
   });
 });
 
+describe('sessions of another folder', () => {
+  function recorded(id: string, records: string) {
+    const file = `${home.root}/${id}.jsonl`;
+    fs.writeFileSync(file, records);
+    const old = (NOW - DAY) / 1000;
+    fs.utimesSync(file, old, old);
+    return session(id, NOW - DAY, { file, folder: '/work/proj-v2' });
+  }
+
+  it('keeps sessions whose recorded folder is another one or cannot be read', async () => {
+    listed = [
+      recorded('mine', '{"type":"summary"}\nnot json\n{"cwd":"/work/proj-v2","type":"user"}\n'),
+      recorded('theirs', '{"cwd":"/work/proj.v2","type":"user"}\n'),
+      recorded('unknown', '{"type":"user"}\n'),
+      recorded('empty', '{"cwd":""}\n'),
+      session('nofile', NOW - DAY),
+    ];
+    await m.deleteAllUnlocked(provider());
+    expect(removed()).toEqual(['mine', 'nofile']);
+    expect(mock.window.showInformationMessage).toHaveBeenCalledWith(
+      'Kept 3 session(s) whose recorded working folder is another folder or could not be read.',
+    );
+    expect(m.unverifiedFolder({ file: `${home.root}/missing.jsonl`, folder: '/x' })).toBe(true);
+    const big = `${home.root}/big.jsonl`;
+    fs.writeFileSync(big, 'x'.repeat(1024 * 1024 - 10) + '\n{"cwd":"/work/proj-v2"}\n');
+    expect(m.unverifiedFolder({ file: big, folder: '/work/proj-v2' })).toBe(true);
+    if (process.platform !== 'linux') {
+      expect(m.unverifiedFolder({ file: `${home.root}/mine.jsonl`, folder: '/WORK/Proj-V2' })).toBe(false);
+    }
+  });
+
+  it('deletes a chosen session even if its recorded folder differs', async () => {
+    listed = [recorded('theirs', '{"cwd":"/work/proj.v2"}\n')];
+    await m.deleteSessions(provider(), { key: `claude:${listed[0].file}` });
+    expect(removed()).toEqual(['theirs']);
+  });
+});
+
 describe('recently modified sessions', () => {
   it('leaves sessions modified in the last 10 minutes out of both bulk deletes and says so', async () => {
     listed = [session('now', NOW - 9 * 60 * 1000), session('older', NOW - 11 * 60 * 1000), session('held', NOW - DAY)];

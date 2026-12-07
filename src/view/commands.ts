@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { sources } from '../sources';
+import { unverifiedFolder } from '../sources/claude';
 import type { Item } from '../sources/types';
 import { report } from '../util/ui';
 import type { SessionArg, SessionsView } from './sessionsView';
@@ -63,6 +64,7 @@ export async function removeSessions(
   const removed: Item[] = [];
   let lockedMeanwhile = 0;
   let usedMeanwhile = 0;
+  let elsewhere = 0;
   for (const s of sessions) {
     if (provider.flagged('locked').has(s.id)) {
       lockedMeanwhile++;
@@ -70,6 +72,10 @@ export async function removeSessions(
     }
     if (skipRecent && recent(s)) {
       usedMeanwhile++;
+      continue;
+    }
+    if (skipRecent && s.kind === 'claude' && unverifiedFolder(s)) {
+      elsewhere++;
       continue;
     }
     try {
@@ -84,6 +90,11 @@ export async function removeSessions(
   }
   if (usedMeanwhile) {
     vscode.window.showInformationMessage(`Kept ${usedMeanwhile} session(s) modified since they were listed.`);
+  }
+  if (elsewhere) {
+    vscode.window.showInformationMessage(
+      `Kept ${elsewhere} session(s) whose recorded working folder is another folder or could not be read.`,
+    );
   }
   const pinned = provider.flagged('pinned');
   const gone = removed.filter((s) => {

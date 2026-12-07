@@ -62,7 +62,7 @@
         "agentSession.refreshClaudeUsage": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Keep Claude usage current without typing `/usage`. While Claude sessions change, at most once a minute across all windows, and otherwise once an hour, Agent Session runs Claude Code's own `/usage` in the background (`claude -p /usage`: no model call, no saved session, hooks and MCP servers off). Claude Code fetches the numbers from Anthropic as `/usage` does; Agent Session itself never reads your sign-in token or calls the network."
+          "markdownDescription": "Keep Claude usage current without typing `/usage`. While Claude sessions change, at most once a minute across all windows, and otherwise once an hour, Agent Session runs Claude Code's own `/usage` in the background (`claude -p /usage`: no model call, no saved session, hooks, MCP servers and project settings off). Claude Code fetches the numbers from Anthropic as `/usage` does; Agent Session itself never reads your sign-in token or calls the network."
         }
       }
     },

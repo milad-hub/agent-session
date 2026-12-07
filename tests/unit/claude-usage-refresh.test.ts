@@ -1,5 +1,4 @@
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { tempHome } from '../fixtures/env';
@@ -86,11 +85,13 @@ describe('refreshClaudeUsage', () => {
         'agent-session-no-model',
         '--no-session-persistence',
         '--strict-mcp-config',
+        '--setting-sources',
+        'user',
         '--settings',
         '{"disableAllHooks":true,"autoMemoryEnabled":false}',
       ],
       {
-        cwd: os.tmpdir(),
+        cwd: dir,
         stdio: 'ignore',
         windowsHide: true,
         env: expect.objectContaining({ DISABLE_AUTOUPDATER: '1' }),

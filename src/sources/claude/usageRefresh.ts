@@ -1,6 +1,5 @@
 import { spawn, type ChildProcess } from 'child_process';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { readJson } from '../../util/files';
@@ -9,6 +8,7 @@ import { claudeAccountFile } from '../../util/paths';
 export const MINUTE = 60 * 1000;
 const TIMEOUT = MINUTE;
 const MAX_BACKOFF = 60 * MINUTE;
+const BACKOFF = 'claude-usage-backoff.json';
 const ARGS = [
   '-p',
   '/usage',
@@ -16,6 +16,8 @@ const ARGS = [
   'agent-session-no-model',
   '--no-session-persistence',
   '--strict-mcp-config',
+  '--setting-sources',
+  'user',
   '--settings',
   JSON.stringify({ disableAllHooks: true, autoMemoryEnabled: false }),
 ];
@@ -60,10 +62,10 @@ function claim(lock: string): boolean {
   }
 }
 
-function run(bin: string): Promise<void> {
+function run(bin: string, cwd: string): Promise<void> {
   return new Promise((resolve) => {
     const child = spawn(bin, ARGS, {
-      cwd: os.tmpdir(),
+      cwd,
       stdio: 'ignore',
       windowsHide: true,
       env: { ...process.env, DISABLE_AUTOUPDATER: '1' },
@@ -87,10 +89,11 @@ export function stopClaudeUsage(): void {
   active?.kill('SIGKILL');
 }
 
-async function attempt(bin: string, olderThan: number, backoff: string): Promise<boolean> {
+async function attempt(bin: string, olderThan: number, dir: string): Promise<boolean> {
+  const backoff = path.join(dir, BACKOFF);
   const before = fetchedAt();
   if (before === undefined || Date.now() - before < Math.max(olderThan, MINUTE)) return false;
-  await run(bin);
+  await run(bin, dir);
   const ok = (fetchedAt() ?? before) > before;
   if (ok) fs.rmSync(backoff, { force: true });
   else {
@@ -104,12 +107,11 @@ async function attempt(bin: string, olderThan: number, backoff: string): Promise
 export function refreshClaudeUsage(dir: string, olderThan: number, now = false): Promise<boolean> {
   if (running) return running;
   const on = vscode.workspace.getConfiguration('agentSession').get<boolean>('refreshClaudeUsage', true);
-  const backoff = path.join(dir, 'claude-usage-backoff.json');
-  if (on === false || (!now && Date.now() < readJson(backoff).nextTry)) return Promise.resolve(false);
+  if (on === false || (!now && Date.now() < readJson(path.join(dir, BACKOFF)).nextTry)) return Promise.resolve(false);
   const bin = claudeBinary();
   const lock = path.join(dir, 'claude-usage.lock');
   if (!bin || !claim(lock)) return Promise.resolve(false);
-  running = attempt(bin, olderThan, backoff)
+  running = attempt(bin, olderThan, dir)
     .finally(() => {
       running = undefined;
       fs.rmSync(lock, { recursive: true, force: true });

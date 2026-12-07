@@ -14,7 +14,6 @@ import { relativeTime } from '../../util/time';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
 import type { Limit, SessionSource, Usage } from '../types';
-import { liveUsageEnabled, readLiveUsage } from './liveUsage';
 import { claudeTitle } from './titles';
 
 const MAX_CACHE_AGE = 60 * 60 * 1000;
@@ -166,19 +165,23 @@ export const claude: SessionSource = {
     const plan =
       typeof oauth.organizationType === 'string' ? oauth.organizationType.replace(/^claude_/, '') : undefined;
     const unavailable = { email, plan, error: 'Run /usage in Claude Code to load usage.' };
-    const sources = [account.cachedUsageUtilization, readLiveUsage()].flatMap((c) => {
-      if (!c?.utilization || c.accountUuid !== oauth.accountUuid || !Number.isFinite(c.fetchedAtMs)) return [];
-      const data = c.utilization as Record<string, UsageWindow | null | undefined>;
-      const limits = [
-        usageWindow(windowLabel(300), data.five_hour),
-        usageWindow(windowLabel(10080), data.seven_day),
-      ].filter((l): l is Limit => Boolean(l));
-      const age = Date.now() - c.fetchedAtMs;
-      return limits.length && age >= 0 ? [{ fetchedAtMs: c.fetchedAtMs as number, age, data, limits }] : [];
-    });
-    if (!sources.length) return unavailable;
-    const { fetchedAtMs, age, limits } = sources.reduce((a, b) => (b.fetchedAtMs > a.fetchedAtMs ? b : a));
-    const extra = Object.entries(sources[0].data)
+    const cached = account.cachedUsageUtilization;
+    const age = Date.now() - cached?.fetchedAtMs;
+    if (
+      !cached?.utilization ||
+      cached.accountUuid !== oauth.accountUuid ||
+      !Number.isFinite(cached.fetchedAtMs) ||
+      !(age >= 0)
+    ) {
+      return unavailable;
+    }
+    const data: Record<string, UsageWindow | null | undefined> = cached.utilization;
+    const limits = [
+      usageWindow(windowLabel(300), data.five_hour),
+      usageWindow(windowLabel(10080), data.seven_day),
+    ].filter((l): l is Limit => Boolean(l));
+    if (!limits.length) return unavailable;
+    const extra = Object.entries(data)
       .filter(([key]) => /^seven_day_./.test(key))
       .map(([key, w]) => usageWindow(`Weekly ${key.slice(10).replace(/_/g, ' ')}`, w))
       .filter((l): l is Limit => Boolean(l))
@@ -189,10 +192,10 @@ export const claude: SessionSource = {
       email,
       plan,
       extra,
-      at: fetchedAtMs,
+      at: cached.fetchedAtMs,
       stale,
       note: stale
-        ? `As of ${relativeTime(fetchedAtMs)} ago. ${liveUsageEnabled() ? 'It updates after the next Claude Code reply.' : 'Run /usage in Claude Code to refresh.'}`
+        ? `As of ${relativeTime(cached.fetchedAtMs)} ago. Run /usage in Claude Code to refresh.`
         : minutes
           ? `As of ${minutes} min ago`
           : undefined,

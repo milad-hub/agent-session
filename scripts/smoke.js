@@ -31,6 +31,7 @@ const vscode = {
   StatusBarAlignment: { Left: 1, Right: 2 },
   workspace: {
     workspaceFolders: undefined,
+    getConfiguration: () => ({ get: (_key, fallback) => fallback }),
     createFileSystemWatcher: () => ({ onDidCreate: noop, onDidDelete: noop, onDidChange: noop, dispose: noop }),
   },
   window: {
@@ -70,7 +71,7 @@ const context = {
 };
 extension.activate(context);
 if (!provider) fail('no webview view provider was registered');
-if (registered.length !== 20) fail(`expected 20 registrations, got ${registered.length}`);
+if (registered.length !== 18) fail(`expected 18 registrations, got ${registered.length}`);
 
 const view = {
   visible: false,

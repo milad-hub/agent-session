@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { tempHome } from '../fixtures/env';
 import { load } from '../fixtures/impl';
@@ -305,13 +306,25 @@ describe('refreshUsage', () => {
     expect(view.usage.claude.at).toBe(NOW);
   });
 
-  it('restarts the Codex app-server on a forced refresh', async () => {
+  it('restarts the Codex app-server only on a recheck, and asks Claude Code for fresh numbers', async () => {
     const view = new m.SessionsView(context(home.root));
     const dispose = jest.spyOn(m.codexClient, 'dispose');
-    await view.refreshUsage('codex', true);
-    expect(dispose).toHaveBeenCalled();
-    await view.refreshUsage('claude', true);
+    view.refreshUsage = jest.fn(async () => {});
+    view.freshenClaude = jest.fn(async () => true);
+    await view.recheckUsage('codex');
     expect(dispose).toHaveBeenCalledTimes(1);
+    expect(view.refreshUsage).toHaveBeenLastCalledWith('codex', true);
+    await view.recheckUsage('claude');
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(view.freshenClaude).toHaveBeenCalledWith(60 * 1000, true);
+    expect(view.refreshUsage).toHaveBeenLastCalledWith('claude', true);
+  });
+
+  it('keeps Claude usage fresh only when Claude Code is installed', async () => {
+    installTools(home.root, { codex: true });
+    const view = new m.SessionsView(context(home.root));
+    expect(await view.freshenClaude(60 * 1000)).toBe(false);
+    expect(view.storageDir).toBe(path.join(home.root, 'storage'));
   });
 });
 

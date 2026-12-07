@@ -445,6 +445,63 @@ describe('changes', () => {
   });
 });
 
+describe('long repository paths', () => {
+  const base = process.platform === 'win32' ? 'C:\\' : '/';
+  const long = base + 'x'.repeat(220);
+  const twin = base + 'x'.repeat(205) + 'y'.repeat(15);
+  const prefix = m.encodeProject(long).slice(0, 200) + '-';
+  function store(dirName: string, id: string): string {
+    const dir = path.join(m.projectsDir, dirName);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${uuid(id)}.jsonl`), jsonl({ type: 'user' }));
+    return dir;
+  }
+  function exported(id: string): string {
+    const src = fs.mkdtempSync(path.join(home.root, 'in-'));
+    const file = path.join(src, `${uuid(id)}.jsonl`);
+    fs.writeFileSync(file, jsonl({ type: 'user' }));
+    return file;
+  }
+  afterEach(() => {
+    for (const d of fs.readdirSync(m.projectsDir)) {
+      if (d.startsWith(prefix.slice(0, 20))) fs.rmSync(path.join(m.projectsDir, d), { recursive: true, force: true });
+    }
+  });
+
+  it('finds the folder Claude Code shortened with a hash, and prefers an exact name', async () => {
+    mock.setWorkspaceFolders([long]);
+    store(prefix + 'abc123', 'hashed');
+    expect((await m.claude.list()).map((x: any) => x.id)).toEqual([uuid('hashed')]);
+    store(m.encodeProject(long), 'exact');
+    store(prefix + 'def456', 'other');
+    expect((await m.claude.list()).map((x: any) => x.id)).toEqual([uuid('exact')]);
+    expect(mock.window.showWarningMessage).not.toHaveBeenCalled();
+  });
+
+  it('lists nothing and warns once when two shortened folders, or two open folders, could match', async () => {
+    mock.setWorkspaceFolders([long]);
+    store(prefix + 'aaa', 'one');
+    store(prefix + 'bbb', 'two');
+    expect(await m.claude.list()).toEqual([]);
+    await m.claude.list();
+    expect(mock.window.showWarningMessage).toHaveBeenCalledTimes(1);
+    expect(mock.window.showWarningMessage.mock.calls[0][0]).toMatch(/several Claude Code folders could belong to/);
+    await expect(m.claude.importFiles([exported('amb')])).rejects.toThrow('Import is not possible');
+    fs.rmSync(path.join(m.projectsDir, prefix + 'bbb'), { recursive: true });
+    mock.setWorkspaceFolders([long, twin]);
+    expect(await m.claude.list()).toEqual([]);
+  });
+
+  it('imports into the shortened folder, and refuses when there is none yet', async () => {
+    mock.setWorkspaceFolders([long]);
+    const file = exported('imp');
+    await expect(m.claude.importFiles([file])).rejects.toThrow('too long to import into');
+    const dir = store(prefix + 'abc123', 'hashed');
+    expect(await m.claude.importFiles([file])).toBe(1);
+    expect(fs.existsSync(path.join(dir, `${uuid('imp')}.jsonl`))).toBe(true);
+  });
+});
+
 describe('import', () => {
   function exported(name: string, withSidecar: boolean, id = uuid(name)): string {
     const dir = fs.mkdtempSync(path.join(home.root, 'in-'));

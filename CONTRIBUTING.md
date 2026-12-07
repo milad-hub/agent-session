@@ -19,7 +19,7 @@ npm test            # Jest
 npm run coverage    # Jest with the coverage gate
 npm run typecheck   # tsc --noEmit
 npm run lint        # ESLint and Prettier
-npm run package     # build the .vsix
+npm run package     # build artifacts/agent-session-<version>.vsix
 npm run deploy      # build the .vsix and install it into VS Code
 npm run font        # rebuild media/bar.woff and the icon list in package.json
 ```

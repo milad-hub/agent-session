@@ -32,14 +32,43 @@ function usageWindow(label: string, w: UsageWindow | null | undefined): Limit | 
   return { label, percent: expired ? 0 : Math.round(w.utilization), resetsAt: expired ? null : resetsAt };
 }
 
-function claudeProjectDirs(root = projectsDir): { dir: string; folder: string }[] {
-  if (!fs.existsSync(root)) return [];
+const MAX_NAME = 200;
+const warned = new Set<string>();
+
+function scanProjects(root = projectsDir): { found: { dir: string; folder: string }[]; ambiguous: Set<string> } {
+  const ambiguous = new Set<string>();
+  if (!fs.existsSync(root)) return { found: [], ambiguous };
+  const names = fs
+    .readdirSync(root, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name);
+  const folded = names.map(foldCase);
   const folders = workspacePaths();
   const encoded = folders.map((p) => foldCase(encodeProject(p)));
-  return fs.readdirSync(root, { withFileTypes: true }).flatMap((d) => {
-    const i = encoded.indexOf(foldCase(d.name));
-    return d.isDirectory() && i >= 0 ? [{ dir: path.join(root, d.name), folder: folders[i] }] : [];
+  const prefix = encoded.map((e) => (e.length > MAX_NAME && !folded.includes(e) ? e.slice(0, MAX_NAME) + '-' : ''));
+  const found = names.flatMap((name, k) => {
+    const exact = encoded.indexOf(folded[k]);
+    if (exact >= 0) return [{ dir: path.join(root, name), folder: folders[exact] }];
+    const owners = folders.filter((_, i) => prefix[i] && folded[k].startsWith(prefix[i]));
+    if (!owners.length) return [];
+    const clear =
+      owners.length === 1 && folded.filter((n) => n.startsWith(prefix[folders.indexOf(owners[0])])).length === 1;
+    if (clear) return [{ dir: path.join(root, name), folder: owners[0] }];
+    owners.forEach((o) => ambiguous.add(o));
+    return [];
   });
+  for (const folder of ambiguous) {
+    if (warned.has(folder)) continue;
+    warned.add(folder);
+    vscode.window.showWarningMessage(
+      `Agent Session: several Claude Code folders could belong to ${folder}, whose path is too long for an exact match, so its Claude sessions are not listed.`,
+    );
+  }
+  return { found, ambiguous };
+}
+
+function claudeProjectDirs(root = projectsDir): { dir: string; folder: string }[] {
+  return scanProjects(root).found;
 }
 
 function skipFailing<T>(read: () => T[]): T[] {
@@ -305,10 +334,19 @@ export const claude: SessionSource = {
         : await vscode.window.showWorkspaceFolderPick({ placeHolder: 'Import into which folder?' });
     if (!folder) return 0;
     const encoded = encodeProject(folder.uri.fsPath);
-    const target =
-      claudeProjectDirs()
-        .map((p) => p.dir)
-        .find((d) => foldCase(path.basename(d)) === foldCase(encoded)) || path.join(projectsDir, encoded);
+    const scan = scanProjects();
+    if (scan.ambiguous.has(folder.uri.fsPath)) {
+      throw new Error(
+        'Several Claude Code folders could belong to this folder, whose path is too long for an exact match. Import is not possible.',
+      );
+    }
+    const found = scan.found.find((p) => p.folder === folder.uri.fsPath)?.dir;
+    if (!found && encoded.length > MAX_NAME) {
+      throw new Error(
+        'This folder path is too long to import into. Start a Claude Code session in it once, then import again.',
+      );
+    }
+    const target = found || path.join(projectsDir, encoded);
     plainDir(target);
     const valid = files.filter((f) => isSessionFile(path.basename(f)));
     if (valid.length < files.length) {

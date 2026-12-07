@@ -26,13 +26,13 @@ export function load(): any {
     const executable = src('sources/codex/executable');
     const commands = src('view/commands');
     const statusBar = src('statusBar/usage');
+    const usageRefresh = src('sources/claude/usageRefresh');
     const extension = src('extension');
     loaded = {
       claudeDir: paths.claudeDir,
       claudeAccountFile: paths.claudeAccountFile,
       projectsDir: paths.projectsDir,
       claudeArchiveDir: paths.claudeArchiveDir,
-      ...src('sources/claude/liveUsage'),
       codexSessionsDir: paths.codexSessionsDir,
       encodeProject: paths.encodeProject,
       normalizePath: paths.normalizePath,
@@ -45,6 +45,9 @@ export function load(): any {
       windowLabel: src('sources/limits').windowLabel,
       safeId: ui.safeId,
       claude: src('sources/claude').claude,
+      refreshClaudeUsage: usageRefresh.refreshClaudeUsage,
+      claudeWait: usageRefresh.claudeWait,
+      stopClaudeUsage: usageRefresh.stopClaudeUsage,
       codex: src('sources/codex').codex,
       codexClient: client.codexClient,
       CodexClient: client.CodexClient,

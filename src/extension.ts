@@ -1,11 +1,10 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { disableLiveUsage, enableLiveUsage, installScript, liveDir, liveUsageFile } from './sources/claude/liveUsage';
+import { claudeWait, MINUTE, stopClaudeUsage } from './sources/claude/usageRefresh';
 import { codexClient } from './sources/codex/client';
 import type { Kind } from './sources/types';
 import { usageStatusBar } from './statusBar/usage';
 import { claudeAccountFile, codexSessionsDir, projectsDir } from './util/paths';
-import { report } from './util/ui';
 import {
   archiveSessions,
   unarchiveSessions,
@@ -32,12 +31,33 @@ export function activate(context: vscode.ExtensionContext): void {
       new vscode.RelativePattern(vscode.Uri.file(codexSessionsDir), '**/*.jsonl'),
     ),
   ];
-  for (const w of watchers) {
+  let usageTimer: ReturnType<typeof setTimeout> | undefined;
+  let claudeTimer: ReturnType<typeof setTimeout> | undefined;
+  const codexTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const claudeActive = () => {
+    if (claudeTimer) return;
+    claudeTimer = setTimeout(() => {
+      claudeTimer = undefined;
+      provider.freshenClaude(MINUTE);
+    }, claudeWait());
+  };
+  const codexActive = (uri: vscode.Uri) => {
+    clearTimeout(codexTimers.get(uri.fsPath));
+    codexTimers.set(
+      uri.fsPath,
+      setTimeout(() => {
+        codexTimers.delete(uri.fsPath);
+        if (provider.kinds.includes('codex')) provider.refreshUsage('codex', true);
+      }, 3000),
+    );
+  };
+  watchers.forEach((w, i) => {
     w.onDidCreate(later);
     w.onDidDelete(later);
     w.onDidChange(later);
-  }
-  let usageTimer: ReturnType<typeof setTimeout> | undefined;
+    w.onDidCreate(i ? codexActive : claudeActive);
+    w.onDidChange(i ? codexActive : claudeActive);
+  });
   const account = vscode.workspace.createFileSystemWatcher(
     new vscode.RelativePattern(vscode.Uri.file(path.dirname(claudeAccountFile)), path.basename(claudeAccountFile)),
   );
@@ -45,33 +65,8 @@ export function activate(context: vscode.ExtensionContext): void {
     clearTimeout(usageTimer);
     usageTimer = setTimeout(() => provider.refreshUsage('claude', true), 1000);
   };
-  const live = vscode.workspace.createFileSystemWatcher(
-    new vscode.RelativePattern(vscode.Uri.file(liveDir), path.basename(liveUsageFile)),
-  );
-  for (const w of [account, live]) {
-    w.onDidCreate(usageLater);
-    w.onDidChange(usageLater);
-  }
-  live.onDidDelete(usageLater);
-  try {
-    installScript();
-  } catch (e) {
-    report(e);
-  }
-  const liveUsage = (on: boolean) => () => {
-    try {
-      if (on) enableLiveUsage();
-      else disableLiveUsage();
-      vscode.window.showInformationMessage(
-        on
-          ? 'Live Claude usage is on. It updates after every Claude Code reply; your status line still shows as before.'
-          : 'Live Claude usage is off. Your status line setting is restored.',
-      );
-    } catch (e) {
-      report(e);
-    }
-    provider.refreshUsage('claude', true);
-  };
+  account.onDidCreate(usageLater);
+  account.onDidChange(usageLater);
   const flagCommands: [string, string, boolean][] = [
     ['pin', 'pinned', true],
     ['unpin', 'pinned', false],
@@ -81,14 +76,19 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     ...watchers,
     account,
-    live,
-    { dispose: () => clearTimeout(usageTimer) },
+    {
+      dispose: () => {
+        [usageTimer, claudeTimer, ...codexTimers.values()].forEach(clearTimeout);
+        stopClaudeUsage();
+      },
+    },
     ...usageStatusBar(provider),
     { dispose: () => codexClient.dispose() },
     vscode.window.registerWebviewViewProvider('agentSession.sessions', provider),
     vscode.commands.registerCommand('agentSession.refresh', () => {
       provider.usageAt = {};
       provider.refresh();
+      provider.freshenClaude(MINUTE, true);
     }),
     vscode.commands.registerCommand('agentSession.showUsage', async (kind: Kind) => {
       if (!provider.kinds.includes(kind)) return;
@@ -125,8 +125,6 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand('agentSession.export', (arg?: SessionArg) => exportSessions(provider, arg)),
     vscode.commands.registerCommand('agentSession.import', () => importSessions(provider)),
-    vscode.commands.registerCommand('agentSession.enableLiveClaudeUsage', liveUsage(true)),
-    vscode.commands.registerCommand('agentSession.disableLiveClaudeUsage', liveUsage(false)),
   );
 }
 

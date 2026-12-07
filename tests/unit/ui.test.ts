@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { tempHome } from '../fixtures/env';
@@ -109,6 +110,8 @@ describe('status bar', () => {
       kinds: ['claude', 'codex'],
       usage: {} as Record<string, any>,
       refreshUsage: jest.fn(async () => {}),
+      recheckUsage: jest.fn(async () => {}),
+      freshenClaude: jest.fn(async () => false),
     } as any;
     const disposables = m.usageStatusBar(provider);
     expect(mock.window.createStatusBarItem).toHaveBeenNthCalledWith(1, 'agentSession.usage.claude', 2, 102);
@@ -121,6 +124,7 @@ describe('status bar', () => {
     });
     expect(codexItem.color).toBe('#33B5FF');
     expect(provider.refreshUsage.mock.calls).toEqual([['claude'], ['codex']]);
+    expect(provider.freshenClaude).toHaveBeenCalledWith(60 * 60 * 1000);
 
     provider.onUsage('claude');
     expect(claudeItem.hide).toHaveBeenCalled();
@@ -147,12 +151,13 @@ describe('status bar', () => {
     const retry = provider.retryUsage('claude');
     expect(claudeItem.text).toBe('$(agent-bar-0) $(sync~spin)');
     await retry;
-    expect(provider.refreshUsage).toHaveBeenLastCalledWith('claude', true);
+    expect(provider.recheckUsage).toHaveBeenLastCalledWith('claude');
     await provider.retryUsage('other');
 
     provider.refreshUsage.mockClear();
     jest.advanceTimersByTime(60 * 1000);
     expect(provider.refreshUsage.mock.calls).toEqual([['claude'], ['codex']]);
+    expect(provider.freshenClaude).toHaveBeenCalledTimes(2);
     expect(disposables).toHaveLength(3);
     disposables[2].dispose();
     jest.advanceTimersByTime(5 * 60 * 1000);
@@ -172,51 +177,6 @@ describe('activate', () => {
     const command = (id: string) => mock.commands.registerCommand.mock.calls.find(([name]) => name === id)![1];
     return { ctx, provider, command };
   }
-
-  it('turns live Claude usage on and off, and reports a failure', async () => {
-    const fs = jest.requireActual('fs');
-    const { provider, command } = start({ claude: true });
-    provider.refreshUsage = jest.fn();
-    const settings = path.join(m.claudeDir, 'settings.json');
-    process.env.PATH = path.dirname(process.execPath);
-    command('agentSession.enableLiveClaudeUsage')();
-    expect(mock.window.showInformationMessage).toHaveBeenLastCalledWith(
-      'Live Claude usage is on. It updates after every Claude Code reply; your status line still shows as before.',
-    );
-    expect(provider.refreshUsage).toHaveBeenLastCalledWith('claude', true);
-    command('agentSession.disableLiveClaudeUsage')();
-    expect(mock.window.showInformationMessage).toHaveBeenLastCalledWith(
-      'Live Claude usage is off. Your status line setting is restored.',
-    );
-    fs.writeFileSync(settings, '{ broken');
-    try {
-      command('agentSession.enableLiveClaudeUsage')();
-      expect(mock.window.showErrorMessage).toHaveBeenLastCalledWith(
-        `Agent Session: ${settings} is not valid JSON. Fix it, then try again.`,
-      );
-    } finally {
-      fs.rmSync(settings);
-    }
-  });
-
-  it('reports a status line script it cannot update on start', () => {
-    const fs = jest.requireActual('fs');
-    fs.mkdirSync(m.liveDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(m.claudeDir, 'settings.json'),
-      JSON.stringify({
-        statusLine: { command: `node "${path.join(m.liveDir, 'statusline.js').replace(/\\/g, '/')}"` },
-      }),
-    );
-    fs.mkdirSync(path.join(m.liveDir, 'statusline.js'));
-    try {
-      start({ claude: true });
-      expect(mock.window.showErrorMessage).toHaveBeenCalled();
-    } finally {
-      fs.rmSync(m.liveDir, { recursive: true, force: true });
-      fs.rmSync(path.join(m.claudeDir, 'settings.json'), { force: true });
-    }
-  });
 
   it('registers the view, the commands and the watchers', () => {
     const { ctx } = start({ claude: true, codex: true });
@@ -239,17 +199,14 @@ describe('activate', () => {
       'agentSession.showActive',
       'agentSession.export',
       'agentSession.import',
-      'agentSession.enableLiveClaudeUsage',
-      'agentSession.disableLiveClaudeUsage',
     ]);
     const patterns = mock.workspace.createFileSystemWatcher.mock.calls.map(([p]: any[]) => [p.base.fsPath, p.pattern]);
     expect(patterns).toEqual([
       [m.projectsDir, '*/*.jsonl'],
       [m.codexSessionsDir, '**/*.jsonl'],
       [path.dirname(m.claudeAccountFile), path.basename(m.claudeAccountFile)],
-      [m.liveDir, 'usage.json'],
     ]);
-    expect(ctx.subscriptions).toHaveLength(2 + 3 + 3 + 1 + 1 + 19);
+    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 17);
   });
 
   it('refreshes the list 1.5 s after the last file change', () => {
@@ -283,13 +240,81 @@ describe('activate', () => {
     expect(provider.refreshUsage).toHaveBeenCalledWith('claude', true);
   });
 
+  it('asks Claude Code for fresh usage while Claude sessions change, once the numbers are a minute old', () => {
+    const { provider } = start({ claude: true });
+    provider.freshenClaude = jest.fn();
+    fs.writeFileSync(
+      m.claudeAccountFile,
+      JSON.stringify({
+        oauthAccount: { accountUuid: 'a' },
+        cachedUsageUtilization: { accountUuid: 'a', fetchedAtMs: NOW - 20 * 1000 },
+      }),
+    );
+    const watcher = mock.workspace.createFileSystemWatcher.mock.results[0].value;
+    const active = watcher.onDidChange.mock.calls[1][0];
+    expect(watcher.onDidCreate.mock.calls[1][0]).toBe(active);
+    expect(watcher.onDidDelete).toHaveBeenCalledTimes(1);
+    active();
+    jest.advanceTimersByTime(39 * 1000);
+    active();
+    jest.advanceTimersByTime(999);
+    expect(provider.freshenClaude).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(provider.freshenClaude).toHaveBeenCalledWith(60 * 1000);
+    active();
+    jest.advanceTimersByTime(5000);
+    expect(provider.freshenClaude).toHaveBeenCalledTimes(2);
+  });
+
+  it('re-reads Codex usage 3 s after each Codex session file stops changing', () => {
+    const { provider } = start({ claude: true, codex: true });
+    provider.refreshUsage = jest.fn();
+    const watcher = mock.workspace.createFileSystemWatcher.mock.results[1].value;
+    const active = watcher.onDidChange.mock.calls[1][0];
+    expect(watcher.onDidCreate.mock.calls[1][0]).toBe(active);
+    const a = { fsPath: 'a.jsonl' };
+    const b = { fsPath: 'b.jsonl' };
+    active(a);
+    jest.advanceTimersByTime(2000);
+    active(a);
+    active(b);
+    jest.advanceTimersByTime(2999);
+    expect(provider.refreshUsage).not.toHaveBeenCalled();
+    active(b);
+    jest.advanceTimersByTime(1);
+    expect(provider.refreshUsage).toHaveBeenCalledTimes(1);
+    expect(provider.refreshUsage).toHaveBeenCalledWith('codex', true);
+    jest.advanceTimersByTime(2999);
+    expect(provider.refreshUsage).toHaveBeenCalledTimes(2);
+    provider.kinds = ['claude'];
+    active(a);
+    jest.advanceTimersByTime(3000);
+    expect(provider.refreshUsage).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops pending usage checks with the subscriptions', () => {
+    const { ctx, provider } = start({ claude: true, codex: true });
+    provider.freshenClaude = jest.fn();
+    provider.refreshUsage = jest.fn();
+    const [claude, codex, account] = mock.workspace.createFileSystemWatcher.mock.results.map((r) => r.value);
+    claude.onDidChange.mock.calls[1][0]();
+    codex.onDidChange.mock.calls[1][0]({ fsPath: 'a.jsonl' });
+    account.onDidChange.mock.calls[0][0]();
+    ctx.subscriptions.forEach((s) => s.dispose());
+    jest.advanceTimersByTime(2 * 60 * 1000);
+    expect(provider.freshenClaude).not.toHaveBeenCalled();
+    expect(provider.refreshUsage).not.toHaveBeenCalled();
+  });
+
   it('runs the commands against the provider', async () => {
     const { provider, command } = start({ claude: true, codex: true });
     provider.refresh = jest.fn();
+    provider.freshenClaude = jest.fn();
     provider.usageAt = { claude: NOW };
     command('agentSession.refresh')();
     expect(provider.usageAt).toEqual({});
     expect(provider.refresh).toHaveBeenCalled();
+    expect(provider.freshenClaude).toHaveBeenCalledWith(60 * 1000, true);
 
     await command('agentSession.pin')({ key: 'claude:/x/a.jsonl' });
     await command('agentSession.lock')({ key: 'claude:/x/b.jsonl' });

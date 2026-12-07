@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { installedKinds, sources } from '../sources';
 import { lockNote } from '../sources/claude';
+import { MINUTE, refreshClaudeUsage } from '../sources/claude/usageRefresh';
 import { codexClient } from '../sources/codex/client';
 import type { Item, Kind, SessionSource, Usage } from '../sources/types';
 import { formatDate, relativeTime } from '../util/time';
@@ -37,9 +38,11 @@ export class SessionsView implements vscode.WebviewViewProvider {
   retryUsage?: (kind: Kind) => Promise<void>;
   view?: vscode.WebviewView;
   seq?: number;
+  storageDir: string;
 
   constructor(context: vscode.ExtensionContext) {
     this.state = context.globalState;
+    this.storageDir = context.globalStorageUri.fsPath;
     this.selection = new Set();
     this.kinds = installedKinds();
     const saved = this.state.get<Kind>('tab', 'claude');
@@ -61,7 +64,6 @@ export class SessionsView implements vscode.WebviewViewProvider {
     const seq = (this.usageSeq[kind] = (this.usageSeq[kind] || 0) + 1);
     let usage: Usage;
     try {
-      if (force && kind === 'codex') codexClient.dispose();
       usage = await sources[kind].usage(force);
     } catch (e) {
       usage = { error: (e as Error).message };
@@ -70,6 +72,17 @@ export class SessionsView implements vscode.WebviewViewProvider {
     this.usage[kind] = usage.limits?.length ? { ...usage, at: usage.at || Date.now() } : usage;
     this.postUsage(kind);
     this.onUsage(kind);
+  }
+
+  freshenClaude(olderThan: number, now = false): Promise<boolean> {
+    if (!this.kinds.includes('claude')) return Promise.resolve(false);
+    return refreshClaudeUsage(this.storageDir, olderThan, now);
+  }
+
+  async recheckUsage(kind: Kind): Promise<void> {
+    if (kind === 'codex') codexClient.dispose();
+    else await this.freshenClaude(MINUTE, true);
+    await this.refreshUsage(kind, true);
   }
 
   get source(): SessionSource {

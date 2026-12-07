@@ -3,6 +3,8 @@ import type { Kind, Usage } from '../sources/types';
 import { clock, relativeTime } from '../util/time';
 import type { SessionsView } from '../view/sessionsView';
 
+const HOUR = 60 * 60 * 1000;
+
 const STATUS: Record<Kind, { name: string; color: string; priority: number }> = {
   claude: { name: 'Claude Code', color: '#FF8A3D', priority: 102 },
   codex: { name: 'Codex', color: '#33B5FF', priority: 101 },
@@ -61,9 +63,12 @@ export function usageStatusBar(provider: SessionsView): vscode.Disposable[] {
   provider.onUsage = paint;
   provider.retryUsage = async (kind) => {
     if (items[kind]) items[kind].text = `${meter(0)} $(sync~spin)`;
-    await provider.refreshUsage(kind, true);
+    await provider.recheckUsage(kind);
   };
-  const poll = () => provider.kinds.forEach((kind) => provider.refreshUsage(kind));
+  const poll = () => {
+    provider.freshenClaude(HOUR);
+    provider.kinds.forEach((kind) => provider.refreshUsage(kind));
+  };
   poll();
   const timer = setInterval(() => {
     poll();

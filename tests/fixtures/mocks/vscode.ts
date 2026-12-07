@@ -43,8 +43,13 @@ export interface Disposable {
 
 const disposable = (): Disposable => ({ dispose: jest.fn() });
 
+export const settings: Record<string, unknown> = {};
+
 export const workspace = {
   workspaceFolders: undefined as { uri: Uri; name: string; index: number }[] | undefined,
+  getConfiguration: jest.fn((section: string) => ({
+    get: (key: string, fallback?: unknown) => settings[`${section}.${key}`] ?? fallback,
+  })),
   createFileSystemWatcher: jest.fn(() => ({
     onDidCreate: jest.fn() as jest.Mock,
     onDidDelete: jest.fn() as jest.Mock,

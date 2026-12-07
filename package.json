@@ -56,6 +56,16 @@
     "onStartupFinished"
   ],
   "contributes": {
+    "configuration": {
+      "title": "Agent Session",
+      "properties": {
+        "agentSession.refreshClaudeUsage": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Keep Claude usage current without typing `/usage`. While Claude sessions change, at most once a minute across all windows, and otherwise once an hour, Agent Session runs Claude Code's own `/usage` in the background (`claude -p /usage`: no model call, no saved session, hooks and MCP servers off). Claude Code fetches the numbers from Anthropic as `/usage` does; Agent Session itself never reads your sign-in token or calls the network."
+        }
+      }
+    },
     "viewsContainers": {
       "activitybar": [
         {
@@ -144,16 +154,6 @@
       {
         "command": "agentSession.delete",
         "title": "Delete"
-      },
-      {
-        "command": "agentSession.enableLiveClaudeUsage",
-        "title": "Enable Live Claude Usage",
-        "category": "Agent Session"
-      },
-      {
-        "command": "agentSession.disableLiveClaudeUsage",
-        "title": "Disable Live Claude Usage",
-        "category": "Agent Session"
       }
     ],
     "menus": {

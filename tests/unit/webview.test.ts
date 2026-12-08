@@ -64,6 +64,40 @@ function panel() {
 afterEach(() => open.splice(0).forEach((dom) => dom.window.close()));
 
 describe('panel script', () => {
+  it('moves with the arrow keys, scrolls the row into view and marks it for screen readers', () => {
+    const p = panel();
+    const { window } = open[0];
+    const scrolled: string[] = [];
+    window.HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.dataset.key!);
+    };
+    p.send({ type: 'data', kind: 'claude', sessions: rows });
+    p.key('ArrowDown');
+    p.key('ArrowDown');
+    const doc = window.document;
+    expect([...doc.querySelectorAll('[aria-current="true"]')].map((r) => (r as HTMLElement).dataset.key)).toEqual([
+      'k2',
+    ]);
+    expect(scrolled.at(-1)).toBe('k2');
+  });
+
+  it('focuses the search box on / and clears it on Escape', () => {
+    const p = panel();
+    const doc = open[0].window.document;
+    const search = doc.getElementById('search') as HTMLInputElement;
+    p.send({ type: 'data', kind: 'claude', sessions: rows });
+    p.key('/');
+    expect(doc.activeElement).toBe(search);
+    p.type('Al');
+    expect(p.text()).not.toContain('Beta');
+    p.key('/', search);
+    p.key('Escape', search);
+    expect(search.value).toBe('');
+    expect(p.text()).toContain('Beta');
+    p.key('Escape', search);
+    expect(search.value).toBe('');
+  });
+
   it('shows the age of each row, with the folder name when given', () => {
     const p = panel();
     const at = (title: string, ago: number, place = '') => ({ ...row(title, title), when: Date.now() - ago, place });

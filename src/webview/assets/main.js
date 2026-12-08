@@ -142,8 +142,24 @@ function countdown(ms) {
   return 'in ' + s + 's';
 }
 
+function ago(ms) {
+  const s = Math.round((Date.now() - ms) / 1000);
+  if (s < 60) return 'now';
+  if (s < 3600) return Math.floor(s / 60) + 'm';
+  if (s < 86400) return Math.floor(s / 3600) + 'h';
+  return Math.floor(s / 86400) + 'd';
+}
+
+function timeText(el) {
+  return el.dataset.place + ago(Number(el.dataset.when)) + ' · ' + el.dataset.date;
+}
+
 function tick() {
   for (const el of usageBody.querySelectorAll('.u-count')) el.textContent = countdown(Number(el.dataset.at) - Date.now());
+  for (const el of document.querySelectorAll('.time[data-when]')) {
+    const text = timeText(el);
+    if (el.textContent !== text) el.textContent = text;
+  }
 }
 
 setInterval(tick, 1000);
@@ -219,7 +235,10 @@ function row(s) {
   if (!s.locked) actions.append(button('delete', 'delete', 'Delete', s.key));
   const time = document.createElement('span');
   time.className = 'time';
-  time.textContent = s.time;
+  time.dataset.when = s.when;
+  time.dataset.place = s.place ? s.place + ' · ' : '';
+  time.dataset.date = s.date;
+  time.textContent = timeText(time);
   el.append(icon, title, actions);
   if (s.locked) {
     const lock = document.createElement('span');

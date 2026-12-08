@@ -7,7 +7,16 @@ tempHome();
 const m = load();
 const open: JSDOM[] = [];
 
-const row = (key: string, title: string) => ({ key, title, pinned: false, locked: false, time: '', tooltip: '' });
+const row = (key: string, title: string) => ({
+  key,
+  title,
+  pinned: false,
+  locked: false,
+  place: '',
+  when: Date.now(),
+  date: '1 Jan, 10:00',
+  tooltip: '',
+});
 const rows = [row('k1', 'Alpha'), row('k2', 'Beta'), row('k3', 'Gamma')];
 
 function panel() {
@@ -55,6 +64,32 @@ function panel() {
 afterEach(() => open.splice(0).forEach((dom) => dom.window.close()));
 
 describe('panel script', () => {
+  it('shows the age of each row, with the folder name when given', () => {
+    const p = panel();
+    const at = (title: string, ago: number, place = '') => ({ ...row(title, title), when: Date.now() - ago, place });
+    p.send({
+      type: 'data',
+      kind: 'claude',
+      sessions: [
+        at('A', 59e3),
+        at('B', 60e3),
+        at('C', 3599e3),
+        at('D', 3600e3, 'repo'),
+        at('E', 86399e3),
+        at('F', 3 * 86400e3),
+      ],
+    });
+    const doc = open[0].window.document;
+    expect([...doc.querySelectorAll('.time')].map((t) => t.textContent)).toEqual([
+      'now · 1 Jan, 10:00',
+      '1m · 1 Jan, 10:00',
+      '59m · 1 Jan, 10:00',
+      'repo · 1h · 1 Jan, 10:00',
+      '23h · 1 Jan, 10:00',
+      '3d · 1 Jan, 10:00',
+    ]);
+  });
+
   it('opens a clicked row by its key and puts the key in the context menu data', () => {
     const p = panel();
     p.send({ type: 'data', kind: 'claude', sessions: rows });

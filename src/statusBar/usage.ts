@@ -1,14 +1,11 @@
 import * as vscode from 'vscode';
+import { sources } from '../sources';
 import type { Kind, Usage } from '../sources/types';
 import { clock, locale, relativeTime } from '../util/time';
 import type { SessionsView } from '../view/sessionsView';
 
 const HOUR = 60 * 60 * 1000;
 const STALE = 15 * 60 * 1000;
-const STATUS: Record<Kind, { name: string; color: string; priority: number }> = {
-  claude: { name: 'Claude Code', color: '#FF8A00', priority: 102 },
-  codex: { name: 'Codex', color: '#33B5FF', priority: 101 },
-};
 
 export function meter(percent: number): string {
   return `$(agent-bar-${Math.round(Math.max(0, Math.min(100, percent)) / 2)})`;
@@ -16,7 +13,7 @@ export function meter(percent: number): string {
 
 export function usageTooltip(kind: Kind, u: Usage): vscode.MarkdownString {
   const md = new vscode.MarkdownString();
-  md.appendMarkdown(`**${STATUS[kind].name}**${u.plan ? ` · ${u.plan}` : ''}\n\n`);
+  md.appendMarkdown(`**${sources[kind].name}**${u.plan ? ` · ${u.plan}` : ''}\n\n`);
   for (const l of u.limits || []) {
     if (l.resetsAt && l.resetsAt <= Date.now()) {
       md.appendMarkdown(`${l.label}: reset, not measured since\n\n`);
@@ -40,8 +37,8 @@ export function usageTooltip(kind: Kind, u: Usage): vscode.MarkdownString {
 
 export function usageStatusBar(provider: SessionsView): vscode.Disposable[] {
   const items: Partial<Record<Kind, vscode.StatusBarItem>> = {};
-  for (const kind of Object.keys(STATUS) as Kind[]) {
-    const s = STATUS[kind];
+  for (const kind of Object.keys(sources) as Kind[]) {
+    const s = sources[kind];
     const item = vscode.window.createStatusBarItem(
       `agentSession.usage.${kind}`,
       vscode.StatusBarAlignment.Right,
@@ -65,7 +62,7 @@ export function usageStatusBar(provider: SessionsView): vscode.Disposable[] {
       : reset
         ? `${meter(0)}reset`
         : `${meter(session.percent)}${session.percent}%${old ? ' $(history)' : ''}`;
-    item.color = old && !reset ? new vscode.ThemeColor('disabledForeground') : STATUS[kind].color;
+    item.color = old && !reset ? new vscode.ThemeColor('disabledForeground') : sources[kind].color;
     item.backgroundColor =
       session && !reset && session.percent > 90 ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
     item.tooltip = usageTooltip(kind, u);

@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { onPath } from '../codex/executable';
 import { checkSessionFile, isSessionFile, plainDir, readChunk, readJson, sidecarDir } from '../../util/files';
 import {
   foldCase,
@@ -240,6 +241,9 @@ function moveFile(from: string, to: string): void {
 export const claude: SessionSource = {
   kind: 'claude',
   name: 'Claude Code',
+  color: '#FF8A00',
+  priority: 102,
+  installed: () => !!vscode.extensions.getExtension('anthropic.claude-code') || onPath('claude'),
   async list(archived) {
     if (archived) plainDir(claudeArchiveDir);
     return claudeProjectDirs(archived ? claudeArchiveDir : projectsDir).flatMap(({ dir, folder }) =>

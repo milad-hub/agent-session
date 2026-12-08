@@ -50,7 +50,7 @@ const vscode = {
     },
     executeCommand: noop,
   },
-  extensions: { getExtension: (id) => (id === 'anthropic.claude-code' ? {} : undefined) },
+  extensions: { getExtension: (id) => (id === 'anthropic.claude-code' ? {} : undefined), onDidChange: disposable },
 };
 
 const load = Module._load;

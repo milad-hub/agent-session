@@ -19,6 +19,10 @@ export class Uri {
   }
 }
 
+export class ThemeColor {
+  constructor(public id: string) {}
+}
+
 export class RelativePattern {
   constructor(
     public readonly base: Uri,

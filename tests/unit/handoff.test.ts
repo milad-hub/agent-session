@@ -120,7 +120,7 @@ describe('continueIn', () => {
     fs.writeFileSync(file, claudeLines.join('\n'));
     jest.spyOn(m.codex, 'installed').mockReturnValue(true);
     jest.spyOn(m.claude, 'installed').mockReturnValue(true);
-    mock.window.showWarningMessage.mockResolvedValue('Continue');
+    mock.window.showWarningMessage.mockResolvedValue('Copy');
     await m.continueIn(item({ file, folder: home.root }), path.join(home.root, 'storage'));
     const brief = path.join(home.root, 'storage', 'handoff', `claude-${ID}.md`);
     expect(fs.readFileSync(brief, 'utf8')).toContain('Fix the login bug');

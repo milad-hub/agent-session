@@ -145,11 +145,15 @@
       },
       {
         "command": "agentSession.resumeInTerminal",
-        "title": "Resume in Terminal"
+        "title": "Resume in terminal"
       },
       {
-        "command": "agentSession.continueInOther",
-        "title": "Continue in the Other Tool…"
+        "command": "agentSession.copyToCodex",
+        "title": "Copy to Codex…"
+      },
+      {
+        "command": "agentSession.copyToClaude",
+        "title": "Copy to Claude Code…"
       },
       {
         "command": "agentSession.rename",
@@ -217,16 +221,16 @@
       },
       {
         "command": "agentSession.copyId",
-        "title": "Copy Session ID",
+        "title": "Copy session ID",
         "category": "Agent Session"
       },
       {
         "command": "agentSession.copyResumeCommand",
-        "title": "Copy Resume Command"
+        "title": "Copy resume command"
       },
       {
         "command": "agentSession.revealFile",
-        "title": "Reveal Session File"
+        "title": "Reveal session file"
       },
       {
         "command": "agentSession.diagnostics",
@@ -289,8 +293,13 @@
           "group": "0_open@1"
         },
         {
-          "command": "agentSession.continueInOther",
-          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived",
+          "command": "agentSession.copyToCodex",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived && agentSessionKind == 'claude'",
+          "group": "0_open@2"
+        },
+        {
+          "command": "agentSession.copyToClaude",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived && agentSessionKind == 'codex'",
           "group": "0_open@2"
         },
         {
@@ -438,7 +447,11 @@
           "when": "false"
         },
         {
-          "command": "agentSession.continueInOther",
+          "command": "agentSession.copyToCodex",
+          "when": "false"
+        },
+        {
+          "command": "agentSession.copyToClaude",
           "when": "false"
         },
         {

@@ -23,6 +23,10 @@ export function normalizePath(p: string): string {
   return foldCase(path.resolve(p.replace(/^\\\\\?\\UNC\\/i, '\\\\').replace(/^\\\\\?\\/, '')));
 }
 
+export function isOpenFolder(folder: string | undefined): boolean {
+  return !!folder && workspacePaths().map(normalizePath).includes(normalizePath(folder));
+}
+
 export function workspacePaths(): string[] {
   return (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath);
 }

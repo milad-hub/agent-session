@@ -67,6 +67,7 @@ function fail(message) {
 const extension = require(bundle);
 const context = {
   globalState: { get: (_key, fallback) => fallback, update: async () => {} },
+  workspaceState: { get: (_key, fallback) => fallback, update: async () => {} },
   globalStorageUri: { fsPath: path.join(home, 'storage') },
   subscriptions: [],
 };

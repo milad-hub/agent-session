@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-type Entry = { mtimeMs: number; size: number; title: string };
+type Entry = { mtimeMs: number; size: number; title: string; cwd?: string };
 
 const titleCache = new Map<string, Entry>();
 let store: string | undefined;
@@ -48,9 +48,24 @@ async function readAt(handle: fs.promises.FileHandle, start: number, length: num
   return buf.toString('utf8', 0, bytesRead);
 }
 
+function firstCwd(lines: string[]): string | undefined {
+  for (const line of lines) {
+    if (!line.includes('"cwd"')) continue;
+    try {
+      const cwd = JSON.parse(line).cwd;
+      if (typeof cwd === 'string' && cwd) return cwd;
+    } catch {}
+  }
+  return undefined;
+}
+
 export async function claudeTitle(file: string, stat: fs.Stats): Promise<string> {
+  return (await claudeMeta(file, stat)).title;
+}
+
+export async function claudeMeta(file: string, stat: fs.Stats): Promise<Entry> {
   const cached = titleCache.get(file);
-  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.title;
+  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached;
   const tailSize = Math.min(stat.size, 512 * 1024);
   const handle = await fs.promises.open(file, 'r');
   let all: string[];
@@ -66,7 +81,8 @@ export async function claudeTitle(file: string, stat: fs.Stats): Promise<string>
     lastRecord(all, 'ai-title')?.aiTitle ||
     lastRecord(all, 'last-prompt')?.lastPrompt ||
     path.basename(file, '.jsonl');
-  titleCache.set(file, { mtimeMs: stat.mtimeMs, size: stat.size, title });
+  const entry: Entry = { mtimeMs: stat.mtimeMs, size: stat.size, title, cwd: firstCwd(all) };
+  titleCache.set(file, entry);
   dirty = true;
-  return title;
+  return entry;
 }

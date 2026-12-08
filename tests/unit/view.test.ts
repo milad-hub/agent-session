@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { tempHome } from '../fixtures/env';
+import { memento, tempHome } from '../fixtures/env';
 import { load } from '../fixtures/impl';
 import { context, fakeView, flush, installTools, session } from '../fixtures/view';
 
@@ -110,6 +110,7 @@ describe('refresh', () => {
       kind: 'claude',
       error: undefined,
       archived: false,
+      scope: 'repo',
       sessions: [
         {
           key: 'claude:/x/a.jsonl',
@@ -176,7 +177,45 @@ describe('refresh', () => {
       sessions: [],
       error: 'broken',
       archived: false,
+      scope: 'repo',
     });
+  });
+
+  it('switches between this repo and all repositories, remembered per window', async () => {
+    mock.setWorkspaceFolders([]);
+    const empty = new m.SessionsView({ ...context(home.root), workspaceState: memento() });
+    expect(empty.scope).toBe('all');
+    mock.setWorkspaceFolders([path.join(home.root, 'one')]);
+    const view = new m.SessionsView({ ...context(home.root), workspaceState: memento() });
+    expect(view.scope).toBe('repo');
+    m.claude.list = jest.fn(async () => [
+      session('a', NOW, { folder: path.join(home.root, 'other') }),
+      session('b', NOW, { label: 'Fix login' }),
+    ]);
+    const web = fakeView();
+    view.resolveWebviewView(web);
+    expect(web.webview.html).toContain('data-scope="repo"');
+    web.send({ type: 'scope', scope: 'all' });
+    await flush();
+    expect(view.scope).toBe('all');
+    expect(view.windowState.get('scope')).toBe('all');
+    expect(m.claude.list).toHaveBeenLastCalledWith(false, true);
+    const rows = web.webview.postMessage.mock.calls.at(-1)[0];
+    expect(rows.scope).toBe('all');
+    expect(rows.sessions[0].place).toBe('other');
+    web.send({ type: 'query', q: 'OTH' });
+    expect(view.shown(view.cache.claude).map((s: any) => s.id)).toEqual(['a']);
+    web.send({ type: 'query', q: 'login' });
+    expect(view.shown(view.cache.claude).map((s: any) => s.id)).toEqual(['b']);
+    web.send({ type: 'query' });
+    expect(view.query).toBe('');
+    web.send({ type: 'scope', scope: 'all' });
+    web.send({ type: 'scope', scope: 'bogus' });
+    await flush();
+    expect(view.scope).toBe('repo');
+    installTools(home.root, { claude: true, codex: true });
+    view.redetect();
+    expect(web.webview.html).toContain('data-scope="repo"');
   });
 
   it('does not refresh while the view is hidden', async () => {
@@ -263,10 +302,10 @@ describe('tabs', () => {
     expect(view.cache).toEqual({});
     expect(mock.commands.executeCommand).toHaveBeenCalledWith('setContext', 'agentSession.archived', true);
     await view.refresh();
-    expect(m.codex.list).toHaveBeenLastCalledWith(true);
+    expect(m.codex.list).toHaveBeenLastCalledWith(true, false);
     expect(view.view.webview.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ archived: true }));
     await view.items('claude');
-    expect(m.claude.list).toHaveBeenLastCalledWith(true);
+    expect(m.claude.list).toHaveBeenLastCalledWith(true, false);
     expect(view.view.webview.postMessage).toHaveBeenCalledWith({ type: 'setArchived', archived: true });
     await view.setTab('claude');
     expect(view.archived).toBe(false);

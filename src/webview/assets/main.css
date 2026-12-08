@@ -6,6 +6,10 @@ body { margin: 0; padding: 0; font-family: var(--vscode-font-family); font-size:
 .tabs button.active { color: var(--vscode-foreground); border-bottom-color: var(--vscode-focusBorder); }
 .search { padding: 6px 8px; }
 .search input { box-sizing: border-box; width: 100%; padding: 3px 6px; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); border-radius: 2px; outline: none; font: inherit; }
+.scope { display: flex; gap: 4px; padding: 0 12px 6px; }
+.scope button { flex: 1; padding: 2px 6px; border: 1px solid var(--vscode-input-border, transparent); border-radius: 2px; background: none; color: var(--vscode-descriptionForeground); font: inherit; cursor: pointer; }
+.scope button[aria-pressed="true"] { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+.scope button:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
 .search input:focus { border-color: var(--vscode-focusBorder); }
 #list { outline: none; }
 .row { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px 0 12px; cursor: pointer; user-select: none; }

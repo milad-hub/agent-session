@@ -17,6 +17,8 @@ const MANAGE_USAGE: Record<Kind, string> = {
   codex: 'https://chatgpt.com/codex/settings/usage',
 };
 
+export type Scope = 'repo' | 'all';
+
 export interface SessionArg {
   key?: string;
   single?: boolean;
@@ -29,6 +31,8 @@ interface Message {
   key?: string;
   single?: boolean;
   cmd?: string;
+  scope?: Scope;
+  q?: string;
 }
 
 export class SessionsView implements vscode.WebviewViewProvider {
@@ -47,10 +51,15 @@ export class SessionsView implements vscode.WebviewViewProvider {
   view?: vscode.WebviewView;
   seq?: number;
   storageDir: string;
+  windowState: vscode.Memento;
+  scope: Scope;
+  query = '';
 
   constructor(context: vscode.ExtensionContext) {
     this.state = context.globalState;
     this.storageDir = context.globalStorageUri.fsPath;
+    this.windowState = context.workspaceState;
+    this.scope = this.windowState.get<Scope>('scope', workspacePaths().length ? 'repo' : 'all');
     useTitleStore(path.join(this.storageDir, 'claude-titles.json'));
     this.selection = new Set();
     this.kinds = installedKinds();
@@ -68,7 +77,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
     if (kinds.join() === this.kinds.join()) return false;
     this.kinds = kinds;
     if (!kinds.includes(this.tab!)) this.tab = kinds[0];
-    if (this.view) this.view.webview.html = html(this.tab, this.kinds);
+    if (this.view) this.view.webview.html = html(this.tab, this.kinds, this.scope);
     return true;
   }
 
@@ -121,10 +130,10 @@ export class SessionsView implements vscode.WebviewViewProvider {
     this.refresh();
   }
 
-  async items(kind: Kind | undefined = this.tab): Promise<Item[]> {
+  async items(kind: Kind | undefined = this.tab, scope: Scope = this.scope): Promise<Item[]> {
     if (!kind || !this.kinds.includes(kind)) return [];
-    const seq = (this.itemsSeq[kind] = (this.itemsSeq[kind] || 0) + 1);
-    const list = await sources[kind].list(this.archived && !!sources[kind].archive);
+    const seq = scope === this.scope ? (this.itemsSeq[kind] = (this.itemsSeq[kind] || 0) + 1) : -1;
+    const list = await sources[kind].list(this.archived && !!sources[kind].archive, scope === 'all');
     const pinned = this.flagged('pinned');
     const locked = this.flagged('locked');
     const items = list
@@ -138,6 +147,24 @@ export class SessionsView implements vscode.WebviewViewProvider {
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.mtimeMs - a.mtimeMs);
     if (seq === this.itemsSeq[kind]) this.cache[kind] = items;
     return items;
+  }
+
+  shown(items: Item[]): Item[] {
+    const q = this.query.toLowerCase();
+    return items.filter((s) => s.label.toLowerCase().includes(q) || this.place(s).toLowerCase().includes(q));
+  }
+
+  place(s: Item): string {
+    return (this.scope === 'all' || workspacePaths().length > 1) && s.folder ? path.basename(s.folder) : '';
+  }
+
+  async setScope(scope: Scope): Promise<void> {
+    if (scope === this.scope) return;
+    this.scope = scope;
+    this.selection = new Set();
+    this.cache = {};
+    await this.windowState.update('scope', scope);
+    this.refresh();
   }
 
   async resolve(arg?: SessionArg): Promise<Item[]> {
@@ -162,13 +189,12 @@ export class SessionsView implements vscode.WebviewViewProvider {
     let error: string | undefined;
     try {
       const note = kind === 'claude' && !this.archived ? lockNote() : '';
-      const several = workspacePaths().length > 1;
       sessions = (await this.items(kind)).map((s) => ({
         key: s.key,
         title: s.label,
         pinned: s.pinned,
         locked: s.locked,
-        place: several && s.folder ? path.basename(s.folder) : '',
+        place: this.place(s),
         when: s.mtimeMs,
         date: formatDate(s.mtimeMs),
         tooltip: [
@@ -192,6 +218,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
       sessions,
       error,
       archived: this.archived && !!sources[kind].archive,
+      scope: this.scope,
     });
   }
 
@@ -218,7 +245,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
     view.webview.options = { enableScripts: true };
-    view.webview.html = html(this.tab, this.kinds);
+    view.webview.html = html(this.tab, this.kinds, this.scope);
     view.webview.onDidReceiveMessage((msg: Message) => {
       if (msg.type === 'ready') {
         this.kinds.forEach((kind) => this.postUsage(kind));
@@ -226,6 +253,8 @@ export class SessionsView implements vscode.WebviewViewProvider {
       }
       if (msg.type === 'tab') this.setTab(msg.kind!);
       if (msg.type === 'select') this.selection = new Set(msg.keys);
+      if (msg.type === 'scope') this.setScope(msg.scope === 'all' ? 'all' : 'repo');
+      if (msg.type === 'query') this.query = String(msg.q ?? '');
       if (msg.type === 'open') this.target({ key: msg.key }).then((s) => s && openSession(s, this.cache[s.kind]));
       if (msg.type === 'new') Promise.resolve(this.source.create()).catch(report);
       if (msg.type === 'manage' && this.tab) vscode.env.openExternal(vscode.Uri.parse(MANAGE_USAGE[this.tab]));

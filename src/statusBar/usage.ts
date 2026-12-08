@@ -52,7 +52,8 @@ export function usageStatusBar(provider: SessionsView): vscode.Disposable[] {
     const u = provider.usage[kind];
     if (!item) return;
     if (!u) return item.hide();
-    const session = (u.limits || []).find((l) => l.label === 'Session (5hr)') || (u.limits || [])[0];    item.text = session
+    const session = (u.limits || []).find((l) => l.label === 'Session (5hr)') || (u.limits || [])[0];
+    item.text = session
       ? `${meter(session.percent)}${session.percent}%${u.stale ? ' $(history)' : ''}`
       : `${meter(0)}$(warning)`;
     item.tooltip = usageTooltip(kind, u);

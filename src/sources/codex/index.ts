@@ -118,6 +118,7 @@ export const codex: SessionSource = {
         label: windowLabel(w.windowDurationMins),
         percent: Math.round(w.usedPercent),
         resetsAt: w.resetsAt ? w.resetsAt * 1000 : null,
+        windowMs: w.windowDurationMins * 60 * 1000,
       };
     const resets = rateLimitResetCredits?.availableCount;
     const extra = [

@@ -505,3 +505,19 @@ describe('activate', () => {
     expect(dispose).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('usage pace', () => {
+  it('compares the share used with the share of the window gone', () => {
+    jest.useFakeTimers({ now: NOW });
+    const hour = 3600 * 1000;
+    const at = (percent: number, left: number) => ({ label: 'x', percent, resetsAt: NOW + left, windowMs: 5 * hour });
+    expect(m.pace(at(60, 2 * hour))).toBe(', 60% of the window gone: on pace');
+    expect(m.pace(at(90, 2 * hour))).toBe(', 60% of the window gone: ahead of pace');
+    expect(m.pace(at(10, 2 * hour))).toBe(', 60% of the window gone: under pace');
+    expect(m.pace(at(10, 10 * hour))).toBe(', 0% of the window gone: ahead of pace');
+    expect(m.pace({ label: 'x', percent: 1, resetsAt: NOW - 1, windowMs: hour })).toBe('');
+    expect(m.pace({ label: 'x', percent: 1, resetsAt: null, windowMs: hour })).toBe('');
+    expect(m.pace({ label: 'x', percent: 1, resetsAt: NOW + 1 })).toBe('');
+    jest.useRealTimers();
+  });
+});

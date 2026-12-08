@@ -76,6 +76,7 @@ export function load(): any {
       html: src('webview/html').html,
       meter: statusBar.meter,
       usageTooltip: statusBar.usageTooltip,
+      pace: statusBar.pace,
       usageStatusBar: statusBar.usageStatusBar,
       activate: extension.activate,
       deactivate: extension.deactivate,

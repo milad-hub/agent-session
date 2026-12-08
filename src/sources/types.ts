@@ -22,6 +22,7 @@ export interface Limit {
   label: string;
   percent: number;
   resetsAt: number | null;
+  windowMs?: number;
 }
 
 export interface Credits {

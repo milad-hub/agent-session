@@ -60,8 +60,8 @@ describe('claude.usage', () => {
       extra: ['Weekly opus: 40%'],
       credits: undefined,
       limits: [
-        { label: 'Session (5hr)', percent: 42, resetsAt: Date.parse('2026-06-15T14:00:00Z') },
-        { label: 'Weekly (7 day)', percent: 12, resetsAt: null },
+        { label: 'Session (5hr)', percent: 42, resetsAt: Date.parse('2026-06-15T14:00:00Z'), windowMs: 18_000_000 },
+        { label: 'Weekly (7 day)', percent: 12, resetsAt: null, windowMs: 604_800_000 },
       ],
     });
   });
@@ -104,7 +104,9 @@ describe('claude.usage', () => {
         },
       }),
     );
-    expect((await m.claude.usage()).limits).toEqual([{ label: 'Session (5hr)', percent: 0, resetsAt: null }]);
+    expect((await m.claude.usage()).limits).toEqual([
+      { label: 'Session (5hr)', percent: 0, resetsAt: null, windowMs: 18_000_000 },
+    ]);
   });
 
   it('treats extra weekly windows like the main ones', async () => {

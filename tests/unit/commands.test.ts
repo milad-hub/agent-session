@@ -648,3 +648,20 @@ describe('bulk target', () => {
     expect(mock.window.showWarningMessage.mock.calls).toHaveLength(calls);
   });
 });
+
+describe('empty sessions', () => {
+  it('offers the sessions with no prompt as a bulk target', async () => {
+    mock.setWorkspaceFolders([path.join(home.root, 'repo')]);
+    const view = provider();
+    listed = [session('blank', NOW - 40 * DAY, { empty: true }), session('used', NOW - 40 * DAY)];
+    mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
+      expect(items.map((i) => i.label)).toEqual(['Shown (2)', 'All repositories (2)', 'Empty (1)']);
+      return items[2];
+    });
+    await m.deleteAllUnlocked(view);
+    expect(mock.window.showWarningMessage.mock.calls[0][0]).toBe(
+      'Delete 1 unlocked Claude Code session(s) with no prompt? This cannot be undone.',
+    );
+    expect(removed()).toEqual(['blank']);
+  });
+});

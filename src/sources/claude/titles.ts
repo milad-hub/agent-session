@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-type Entry = { mtimeMs: number; size: number; title: string; cwd?: string };
+type Entry = { mtimeMs: number; size: number; title: string; cwd?: string; empty?: boolean };
 
 const titleCache = new Map<string, Entry>();
 let store: string | undefined;
@@ -48,6 +48,10 @@ async function readAt(handle: fs.promises.FileHandle, start: number, length: num
   return buf.toString('utf8', 0, bytesRead);
 }
 
+function headTailCovers(stat: fs.Stats): boolean {
+  return stat.size <= 512 * 1024;
+}
+
 function firstCwd(lines: string[]): string | undefined {
   for (const line of lines) {
     if (!line.includes('"cwd"')) continue;
@@ -81,7 +85,8 @@ export async function claudeMeta(file: string, stat: fs.Stats): Promise<Entry> {
     lastRecord(all, 'ai-title')?.aiTitle ||
     lastRecord(all, 'last-prompt')?.lastPrompt ||
     path.basename(file, '.jsonl');
-  const entry: Entry = { mtimeMs: stat.mtimeMs, size: stat.size, title, cwd: firstCwd(all) };
+  const empty = !headTailCovers(stat) ? false : !all.some((line) => line.includes('"type":"user"'));
+  const entry: Entry = { mtimeMs: stat.mtimeMs, size: stat.size, title, cwd: firstCwd(all), empty };
   titleCache.set(file, entry);
   dirty = true;
   return entry;

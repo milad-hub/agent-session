@@ -93,6 +93,7 @@ export const commands = {
 
 export const extensions = {
   getExtension: jest.fn() as jest.Mock,
+  onDidChange: jest.fn(disposable) as jest.Mock,
 };
 
 export function setWorkspaceFolders(paths: string[]): void {

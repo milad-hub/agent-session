@@ -86,6 +86,9 @@ export function activate(context: vscode.ExtensionContext): void {
       },
     },
     ...usageStatusBar(provider),
+    vscode.extensions.onDidChange(() => {
+      if (provider.redetect()) provider.kinds.forEach((kind) => provider.refreshUsage(kind, true));
+    }),
     { dispose: () => codexClient.dispose() },
     vscode.window.registerWebviewViewProvider('agentSession.sessions', provider),
     vscode.commands.registerCommand('agentSession.refresh', () => {

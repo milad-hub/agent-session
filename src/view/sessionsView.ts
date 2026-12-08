@@ -61,6 +61,15 @@ export class SessionsView implements vscode.WebviewViewProvider {
     this.showArchived(false);
   }
 
+  redetect(): boolean {
+    const kinds = installedKinds();
+    if (kinds.join() === this.kinds.join()) return false;
+    this.kinds = kinds;
+    if (!kinds.includes(this.tab!)) this.tab = kinds[0];
+    if (this.view) this.view.webview.html = html(this.tab, this.kinds);
+    return true;
+  }
+
   postUsage(kind: Kind): void {
     if (this.view && this.usage[kind]) this.view.webview.postMessage({ type: 'usage', kind, usage: this.usage[kind] });
   }

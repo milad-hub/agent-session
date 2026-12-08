@@ -47,7 +47,7 @@ It refuses a dirty tree or a HEAD that is not `origin/main`, claims the `vX.Y.Z`
 
 ## What CI requires
 
-Every pull request runs on Ubuntu, macOS and Windows: typecheck, lint, tests, a full `vsce package` and a smoke check of the built bundle. A separate job enforces the coverage thresholds in `config/jest.config.js`, and dependency review checks new dependencies. All of it must be green before a branch can merge. Coverage thresholds are a ratchet: raise them when coverage rises, never lower them.
+Every pull request runs on Ubuntu and Windows: typecheck, lint, tests, a full `vsce package` and a smoke check of the built bundle. A separate job enforces the coverage thresholds in `config/jest.config.js`, and dependency review checks new dependencies. All of it must be green before a branch can merge. Coverage thresholds are a ratchet: raise them when coverage rises, never lower them.
 
 ## Pull requests
 

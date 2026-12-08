@@ -6,7 +6,7 @@ import { MINUTE, refreshClaudeUsage } from '../sources/claude/usageRefresh';
 import { codexClient } from '../sources/codex/client';
 import type { Item, Kind, SessionSource, Usage } from '../sources/types';
 import { workspacePaths } from '../util/paths';
-import { formatDate, relativeTime } from '../util/time';
+import { formatDate } from '../util/time';
 import { report } from '../util/ui';
 import { html } from '../webview/html';
 import { openSession } from './commands';
@@ -157,7 +157,9 @@ export class SessionsView implements vscode.WebviewViewProvider {
         title: s.label,
         pinned: s.pinned,
         locked: s.locked,
-        time: `${several && s.folder ? path.basename(s.folder) + ' · ' : ''}${relativeTime(s.mtimeMs)} · ${formatDate(s.mtimeMs)}`,
+        place: several && s.folder ? path.basename(s.folder) : '',
+        when: s.mtimeMs,
+        date: formatDate(s.mtimeMs),
         tooltip: [
           s.label,
           `Last used: ${new Date(s.mtimeMs).toLocaleString()}`,
@@ -219,10 +221,8 @@ export class SessionsView implements vscode.WebviewViewProvider {
       if (msg.type === 'cmd')
         vscode.commands.executeCommand(`agentSession.${msg.cmd}`, { key: msg.key, single: msg.single });
     });
-    const timer = setInterval(() => view.visible && this.refresh(), 60 * 1000);
     view.onDidChangeVisibility(() => view.visible && this.refresh());
     view.onDidDispose(() => {
-      clearInterval(timer);
       this.view = undefined;
     });
   }

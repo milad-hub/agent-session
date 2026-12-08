@@ -116,7 +116,9 @@ describe('refresh', () => {
           title: 'Title a',
           pinned: true,
           locked: false,
-          time: '2h · 15 Jun, 10:00',
+          place: '',
+          when: NOW - 2 * 3600 * 1000,
+          date: '15 Jun, 10:00',
           tooltip: `Title a\nLast used: ${new Date(NOW - 2 * 3600 * 1000).toLocaleString()}\n2 KB\na`,
         },
         {
@@ -124,7 +126,9 @@ describe('refresh', () => {
           title: 'Title b',
           pinned: false,
           locked: false,
-          time: 'now · 15 Jun, 11:59',
+          place: '',
+          when: NOW - 30 * 1000,
+          date: '15 Jun, 11:59',
           tooltip: `Title b\nLast used: ${new Date(NOW - 30 * 1000).toLocaleString()}\nb`,
         },
       ],
@@ -194,13 +198,13 @@ describe('refresh', () => {
     mock.setWorkspaceFolders([one, two]);
     await view.refresh();
     let rows = view.view.webview.postMessage.mock.calls.at(-1)[0].sessions;
-    expect(rows[0].time.startsWith('one · ')).toBe(true);
+    expect(rows[0].place).toBe('one');
     expect(rows[0].tooltip).toContain(`Folder: ${one}`);
-    expect(rows[1].time.startsWith('one')).toBe(false);
+    expect(rows[1].place).toBe('');
     mock.setWorkspaceFolders([one]);
     await view.refresh();
     rows = view.view.webview.postMessage.mock.calls.at(-1)[0].sessions;
-    expect(rows[0].time.startsWith('one')).toBe(false);
+    expect(rows[0].place).toBe('');
   });
 
   it('drops a result that arrives after a newer refresh started', async () => {
@@ -418,23 +422,20 @@ describe('webview messages', () => {
     expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Session: no editor');
   });
 
-  it('refreshes every minute and on becoming visible, until disposed', () => {
+  it('refreshes on becoming visible, not on a timer, until disposed', () => {
     const view = new m.SessionsView(context(home.root));
     const web = fakeView();
     view.resolveWebviewView(web);
     view.refresh = jest.fn();
-    jest.advanceTimersByTime(60 * 1000);
-    expect(view.refresh).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(5 * 60 * 1000);
+    expect(view.refresh).not.toHaveBeenCalled();
     web.visible = false;
-    jest.advanceTimersByTime(60 * 1000);
     web.changeVisibility();
-    expect(view.refresh).toHaveBeenCalledTimes(1);
+    expect(view.refresh).not.toHaveBeenCalled();
     web.visible = true;
     web.changeVisibility();
-    expect(view.refresh).toHaveBeenCalledTimes(2);
+    expect(view.refresh).toHaveBeenCalledTimes(1);
     web.dispose();
     expect(view.view).toBeUndefined();
-    jest.advanceTimersByTime(5 * 60 * 1000);
-    expect(view.refresh).toHaveBeenCalledTimes(2);
   });
 });

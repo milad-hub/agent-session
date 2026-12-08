@@ -53,5 +53,5 @@ export interface SessionSource {
   rename(item: Session, name: string): Promise<unknown>;
   remove(item: Session): Promise<unknown>;
   exportTo(item: Session, dest: string): void;
-  importFiles(files: string[]): Promise<number>;
+  importFiles(files: string[], locked?: Set<string>): Promise<number>;
 }

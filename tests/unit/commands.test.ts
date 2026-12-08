@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { tempHome } from '../fixtures/env';
 import { load } from '../fixtures/impl';
@@ -523,6 +524,24 @@ describe('export and import', () => {
     expect(mock.window.showInformationMessage).toHaveBeenCalledWith('Exported 1 session(s) to /dest');
   });
 
+  it('asks before overwriting an exported file and skips it when declined', async () => {
+    const dest = fs.mkdtempSync(path.join(home.root, 'out-'));
+    fs.writeFileSync(path.join(dest, 'week.jsonl'), 'old');
+    const view = provider();
+    m.claude.exportTo = jest.fn();
+    view.selection = new Set([key('week')]);
+    mock.window.showOpenDialog.mockResolvedValueOnce([mock.Uri.file(dest)]);
+    mock.window.showWarningMessage.mockResolvedValueOnce(undefined);
+    await m.exportSessions(view);
+    expect(mock.window.showWarningMessage).toHaveBeenCalledWith(
+      'week.jsonl already exists. Overwrite?',
+      { modal: true },
+      'Overwrite',
+    );
+    expect(m.claude.exportTo).not.toHaveBeenCalled();
+    expect(mock.window.showInformationMessage).toHaveBeenCalledWith(`Exported 0 session(s) to ${dest}`);
+  });
+
   it('refuses to export two copies that would overwrite each other', async () => {
     listed.push(session('week', NOW, { file: '/y/week.jsonl' }));
     const view = provider();
@@ -567,7 +586,7 @@ describe('export and import', () => {
       filters: { 'Claude Code session': ['jsonl'] },
       openLabel: 'Import into Claude Code',
     });
-    expect(m.claude.importFiles).toHaveBeenCalledWith(['/a.jsonl', '/b.jsonl']);
+    expect(m.claude.importFiles).toHaveBeenCalledWith(['/a.jsonl', '/b.jsonl'], new Set());
     expect(mock.window.showInformationMessage).toHaveBeenCalledWith('Imported 2 Claude Code session(s)');
     expect(view.refresh).toHaveBeenCalled();
   });

@@ -66,6 +66,13 @@ describe('claude.usage', () => {
     });
   });
 
+  it('adds the organization name for team and enterprise plans only', async () => {
+    account(cache(), { accountUuid: 'acc-1', organizationType: 'claude_team', organizationName: 'Acme' });
+    expect((await m.claude.usage()).org).toBe('Acme');
+    account(cache(), { accountUuid: 'acc-1', organizationName: 'Personal org' });
+    expect((await m.claude.usage()).org).toBeUndefined();
+  });
+
   it('reads usage credits, an out-of-credits warning, and odd currencies', async () => {
     const credits = async (extra_usage: unknown) => {
       account(cache({ utilization: { five_hour: { utilization: 1 }, extra_usage } }));

@@ -79,7 +79,7 @@ function renderUsage() {
   if (u.email || u.plan) {
     const head = div('u-head');
     if (u.email) head.append(div('u-email', u.email));
-    if (u.plan) head.append(div('u-plan', BRAND[tab] + ' ' + u.plan.charAt(0).toUpperCase() + u.plan.slice(1)));
+    if (u.plan) head.append(div('u-plan', BRAND[tab] + ' ' + u.plan.charAt(0).toUpperCase() + u.plan.slice(1) + (u.org ? ' · ' + u.org : '')));
     parts.push(head);
   }
   for (const l of u.limits || []) {

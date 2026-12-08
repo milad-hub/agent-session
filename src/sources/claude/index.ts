@@ -250,7 +250,11 @@ export const claude: SessionSource = {
     const email = oauth.emailAddress;
     const plan =
       typeof oauth.organizationType === 'string' ? oauth.organizationType.replace(/^claude_/, '') : undefined;
-    const unavailable = { email, plan, error: 'Run /usage in Claude Code to load usage.' };
+    const org =
+      /^(team|enterprise)$/.test(plan || '') && typeof oauth.organizationName === 'string'
+        ? oauth.organizationName
+        : undefined;
+    const unavailable = { email, plan, ...(org && { org }), error: 'Run /usage in Claude Code to load usage.' };
     const cached = account.cachedUsageUtilization;
     const age = Date.now() - cached?.fetchedAtMs;
     if (
@@ -278,6 +282,7 @@ export const claude: SessionSource = {
     return {
       email,
       plan,
+      ...(org && { org }),
       extra,
       credits,
       at: cached.fetchedAtMs,

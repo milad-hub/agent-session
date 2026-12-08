@@ -30,6 +30,7 @@ export interface Credits {
 export interface Usage {
   email?: string;
   plan?: string;
+  org?: string;
   extra?: string[];
   credits?: Credits;
   limits?: Limit[];

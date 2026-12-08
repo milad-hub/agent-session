@@ -211,7 +211,28 @@ describe('activate', () => {
       [m.codexSessionsDir, '**/*.jsonl'],
       [path.dirname(m.claudeAccountFile), path.basename(m.claudeAccountFile)],
     ]);
-    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 18);
+    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 1 + 18);
+  });
+
+  it('detects a tool installed after activation without a reload', () => {
+    const { provider } = start({ claude: true });
+    provider.refreshUsage = jest.fn();
+    const web = fakeView();
+    provider.view = web;
+    const changed = mock.extensions.onDidChange.mock.calls.at(-1)[0];
+    changed();
+    expect(provider.refreshUsage).not.toHaveBeenCalled();
+    installTools(home.root, { claude: true, codex: true });
+    changed();
+    expect(provider.kinds).toEqual(['claude', 'codex']);
+    expect(web.webview.html).toContain('codex');
+    expect(provider.refreshUsage).toHaveBeenCalledWith('codex', true);
+    installTools(home.root, { codex: true });
+    provider.view = undefined;
+    provider.tab = 'claude';
+    changed();
+    expect(provider.kinds).toEqual(['codex']);
+    expect(provider.tab).toBe('codex');
   });
 
   it('refreshes the list 1.5 s after the last file change', () => {

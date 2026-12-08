@@ -35,7 +35,7 @@ export function usageTooltip(kind: Kind, u: Usage): vscode.MarkdownString {
 
 export function usageStatusBar(provider: SessionsView): vscode.Disposable[] {
   const items: Partial<Record<Kind, vscode.StatusBarItem>> = {};
-  for (const kind of provider.kinds) {
+  for (const kind of Object.keys(STATUS) as Kind[]) {
     const s = STATUS[kind];
     const item = vscode.window.createStatusBarItem(
       `agentSession.usage.${kind}`,
@@ -51,7 +51,7 @@ export function usageStatusBar(provider: SessionsView): vscode.Disposable[] {
     const item = items[kind];
     const u = provider.usage[kind];
     if (!item) return;
-    if (!u) return item.hide();
+    if (!u || !provider.kinds.includes(kind)) return item.hide();
     const session = (u.limits || []).find((l) => l.label === 'Session (5hr)') || (u.limits || [])[0];
     item.text = session
       ? `${meter(session.percent)}${session.percent}%${u.stale ? ' $(history)' : ''}`
@@ -71,7 +71,7 @@ export function usageStatusBar(provider: SessionsView): vscode.Disposable[] {
   poll();
   const timer = setInterval(() => {
     poll();
-    provider.kinds.forEach(paint);
+    (Object.keys(items) as Kind[]).forEach(paint);
   }, 60 * 1000);
   return [...(Object.values(items) as vscode.StatusBarItem[]), { dispose: () => clearInterval(timer) }];
 }

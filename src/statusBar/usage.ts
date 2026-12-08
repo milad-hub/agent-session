@@ -4,8 +4,6 @@ import { clock, relativeTime } from '../util/time';
 import type { SessionsView } from '../view/sessionsView';
 
 const HOUR = 60 * 60 * 1000;
-const FULL = '#F14C4C';
-
 const STATUS: Record<Kind, { name: string; color: string; priority: number }> = {
   claude: { name: 'Claude Code', color: '#FF8A00', priority: 102 },
   codex: { name: 'Codex', color: '#33B5FF', priority: 101 },
@@ -54,9 +52,7 @@ export function usageStatusBar(provider: SessionsView): vscode.Disposable[] {
     const u = provider.usage[kind];
     if (!item) return;
     if (!u) return item.hide();
-    const session = (u.limits || []).find((l) => l.label === 'Session (5hr)') || (u.limits || [])[0];
-    item.color = session && session.percent >= 100 ? FULL : STATUS[kind].color;
-    item.text = session
+    const session = (u.limits || []).find((l) => l.label === 'Session (5hr)') || (u.limits || [])[0];    item.text = session
       ? `${meter(session.percent)}${session.percent}%${u.stale ? ' $(history)' : ''}`
       : `${meter(0)}$(warning)`;
     item.tooltip = usageTooltip(kind, u);

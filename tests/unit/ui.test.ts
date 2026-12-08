@@ -146,7 +146,7 @@ describe('status bar', () => {
     expect(codexItem.color).toBe('#33B5FF');
     provider.usage.codex = { limits: [{ label: '2h window', percent: 100 }] };
     provider.onUsage('codex');
-    expect(codexItem.color).toBe('#F14C4C');
+    expect(codexItem.color).toBe('#33B5FF');
     provider.usage.codex = { error: 'x' };
     provider.onUsage('codex');
     expect(codexItem.text).toBe('$(agent-bar-0)$(warning)');

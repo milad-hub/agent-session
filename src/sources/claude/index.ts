@@ -16,7 +16,7 @@ import { relativeTime } from '../../util/time';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
 import type { Credits, Limit, SessionSource, Usage } from '../types';
-import { claudeTitle } from './titles';
+import { claudeTitle, forgetTitle } from './titles';
 
 const MAX_CACHE_AGE = 60 * 60 * 1000;
 
@@ -313,8 +313,10 @@ export const claude: SessionSource = {
     const stat = fs.statSync(file);
     const tail = stat.size ? readChunk(file, stat.size - 1, 1) : '\n';
     const record = JSON.stringify({ type: 'custom-title', sessionId: item.id, customTitle: name });
-    fs.appendFileSync(file, (tail === '\n' ? '' : '\n') + record + '\n');
-    fs.utimesSync(file, stat.atime, stat.mtime);
+    const text = (tail === '\n' ? '' : '\n') + record + '\n';
+    fs.appendFileSync(file, text);
+    forgetTitle(file);
+    if (fs.statSync(file).size === stat.size + Buffer.byteLength(text)) fs.utimesSync(file, stat.atime, stat.mtime);
   },
 
   async archive(item) {

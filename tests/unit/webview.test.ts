@@ -88,6 +88,21 @@ describe('panel script', () => {
     expect(p.text()).toContain('Alpha');
     expect(p.text()).not.toContain('Beta');
     expect(p.last()).toEqual({ type: 'query', q: 'API' });
+    p.type('');
+    const missing = doc.getElementById('missing') as HTMLButtonElement;
+    expect(missing.hidden).toBe(false);
+    p.send({
+      type: 'data',
+      kind: 'claude',
+      scope: 'all',
+      sessions: [{ ...row('k1', 'Alpha'), missing: true }, row('k2', 'Beta')],
+    });
+    missing.click();
+    expect(p.last()).toEqual({ type: 'missing', on: true });
+    expect(missing.getAttribute('aria-pressed')).toBe('true');
+    expect(p.text()).not.toContain('Beta');
+    missing.click();
+    expect(p.text()).toContain('Beta');
     p.type('zzz');
     p.send({ type: 'data', kind: 'claude', scope: 'all', sessions: [] });
     expect(p.text()).toBe('No sessions.');

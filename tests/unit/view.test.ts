@@ -118,6 +118,7 @@ describe('refresh', () => {
           pinned: true,
           locked: false,
           place: '',
+          missing: false,
           when: NOW - 2 * 3600 * 1000,
           date: '15 Jun, 10:00',
           tooltip: `Title a\nLast used: ${new Date(NOW - 2 * 3600 * 1000).toLocaleString('en-GB')}\n2 KB\na`,
@@ -128,6 +129,7 @@ describe('refresh', () => {
           pinned: false,
           locked: false,
           place: '',
+          missing: false,
           when: NOW - 30 * 1000,
           date: '15 Jun, 11:59',
           tooltip: `Title b\nLast used: ${new Date(NOW - 30 * 1000).toLocaleString('en-GB')}\nb`,
@@ -209,6 +211,11 @@ describe('refresh', () => {
     expect(view.shown(view.cache.claude).map((s: any) => s.id)).toEqual(['b']);
     web.send({ type: 'query' });
     expect(view.query).toBe('');
+    expect(rows.sessions.map((r: any) => r.missing)).toEqual([true, false]);
+    web.send({ type: 'missing', on: true });
+    expect(view.shown(view.cache.claude).map((s: any) => s.id)).toEqual(['a']);
+    web.send({ type: 'missing', on: false });
+    expect(view.shown(view.cache.claude)).toHaveLength(2);
     web.send({ type: 'scope', scope: 'all' });
     web.send({ type: 'scope', scope: 'bogus' });
     await flush();

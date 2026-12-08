@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { installedKinds, sources } from '../sources';
@@ -17,6 +18,10 @@ const MANAGE_USAGE: Record<Kind, string> = {
   codex: 'https://chatgpt.com/codex/settings/usage',
 };
 
+export function folderMissing(folder: string | undefined): boolean {
+  return !!folder && !fs.existsSync(folder);
+}
+
 export type Scope = 'repo' | 'all';
 
 export interface SessionArg {
@@ -33,6 +38,7 @@ interface Message {
   cmd?: string;
   scope?: Scope;
   q?: string;
+  on?: boolean;
 }
 
 export class SessionsView implements vscode.WebviewViewProvider {
@@ -54,6 +60,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
   windowState: vscode.Memento;
   scope: Scope;
   query = '';
+  missingOnly = false;
 
   constructor(context: vscode.ExtensionContext) {
     this.state = context.globalState;
@@ -151,7 +158,12 @@ export class SessionsView implements vscode.WebviewViewProvider {
 
   shown(items: Item[]): Item[] {
     const q = this.query.toLowerCase();
-    return items.filter((s) => s.label.toLowerCase().includes(q) || this.place(s).toLowerCase().includes(q));
+    const missing = this.missingOnly && this.scope === 'all';
+    return items.filter(
+      (s) =>
+        (!missing || folderMissing(s.folder)) &&
+        (s.label.toLowerCase().includes(q) || this.place(s).toLowerCase().includes(q)),
+    );
   }
 
   place(s: Item): string {
@@ -195,6 +207,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
         pinned: s.pinned,
         locked: s.locked,
         place: this.place(s),
+        missing: this.scope === 'all' && folderMissing(s.folder),
         when: s.mtimeMs,
         date: formatDate(s.mtimeMs),
         tooltip: [
@@ -255,6 +268,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
       if (msg.type === 'select') this.selection = new Set(msg.keys);
       if (msg.type === 'scope') this.setScope(msg.scope === 'all' ? 'all' : 'repo');
       if (msg.type === 'query') this.query = String(msg.q ?? '');
+      if (msg.type === 'missing') this.missingOnly = !!msg.on;
       if (msg.type === 'open') this.target({ key: msg.key }).then((s) => s && openSession(s, this.cache[s.kind]));
       if (msg.type === 'new') Promise.resolve(this.source.create()).catch(report);
       if (msg.type === 'manage' && this.tab) vscode.env.openExternal(vscode.Uri.parse(MANAGE_USAGE[this.tab]));

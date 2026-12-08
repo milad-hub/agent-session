@@ -13,7 +13,7 @@
 - [ ] `npm run typecheck`, `npm run lint` and `npm run coverage` pass
 - [ ] CI is green on Windows, macOS and Linux
 - [ ] Tried in an Extension Development Host (F5) with real Claude Code and Codex sessions
-- [ ] README.md updated (feature table, data sections, version history)
+- [ ] README.md (feature table, data sections) and CHANGELOG.md (Unreleased) updated
 
 ## Notes for the reviewer
 

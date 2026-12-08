@@ -125,6 +125,10 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand('agentSession.export', (arg?: SessionArg) => exportSessions(provider, arg)),
     vscode.commands.registerCommand('agentSession.import', () => importSessions(provider)),
+    vscode.commands.registerCommand('agentSession.copyId', async (arg?: SessionArg) => {
+      const items = await provider.resolve(arg);
+      if (items.length) await vscode.env.clipboard.writeText(items.map((s) => s.id).join('\n'));
+    }),
   );
 }
 

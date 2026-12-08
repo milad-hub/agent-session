@@ -203,6 +203,7 @@ describe('activate', () => {
       'agentSession.showActive',
       'agentSession.export',
       'agentSession.import',
+      'agentSession.copyId',
     ]);
     const patterns = mock.workspace.createFileSystemWatcher.mock.calls.map(([p]: any[]) => [p.base.fsPath, p.pattern]);
     expect(patterns).toEqual([
@@ -210,7 +211,7 @@ describe('activate', () => {
       [m.codexSessionsDir, '**/*.jsonl'],
       [path.dirname(m.claudeAccountFile), path.basename(m.claudeAccountFile)],
     ]);
-    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 17);
+    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 18);
   });
 
   it('refreshes the list 1.5 s after the last file change', () => {
@@ -379,6 +380,11 @@ describe('activate', () => {
     expect(mock.window.showOpenDialog).toHaveBeenLastCalledWith(
       expect.objectContaining({ openLabel: 'Import into Claude Code' }),
     );
+    await command('agentSession.copyId')({ key: 'claude:/x/a.jsonl' });
+    expect(mock.env.clipboard.writeText).toHaveBeenLastCalledWith('a');
+    mock.env.clipboard.writeText.mockClear();
+    await command('agentSession.copyId')({ key: 'claude:/missing.jsonl' });
+    expect(mock.env.clipboard.writeText).not.toHaveBeenCalled();
   });
 
   it('shows usage: retries without numbers, else focuses the tool tab', async () => {

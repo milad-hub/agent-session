@@ -71,7 +71,7 @@ const context = {
 };
 extension.activate(context);
 if (!provider) fail('no webview view provider was registered');
-if (registered.length !== 18) fail(`expected 18 registrations, got ${registered.length}`);
+if (registered.length !== 19) fail(`expected 19 registrations, got ${registered.length}`);
 
 const view = {
   visible: false,

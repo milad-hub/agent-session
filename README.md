@@ -45,7 +45,7 @@ The panel is in the Activity Bar as **Agent Session**.
 | Part | What it does |
 |---|---|
 | Tabs | **Claude Code** and **Codex**. Hidden when only one tool is installed. The chosen tab is remembered. |
-| Account and usage | Card titled "Account and usage", the same for Claude Code and Codex. Email in bold and the plan (`Claude Pro`, `ChatGPT Plus`), a divider, then a 5-hour limit and a Weekly limit, each with its percent, "Resets at … · in 1h 43m" (`in 2d 4h` over a day) and an orange bar. For Claude Code, "Usage credits" follows with its percent, "£0.07 / £15.00 spent" and a bar, or "You're out of usage credits" (from `extra_usage` in the same cache). The percent turns orange from 80 %. A "Manage usage on claude.ai" (or "chatgpt.com") link at the bottom opens the account's usage page. Further lines (other weekly limits, credits) and notes follow in small grey text. |
+| Account and usage | Card titled "Account and usage", the same for Claude Code and Codex. Email in bold and the plan (`Claude Pro`, `ChatGPT Plus`), a divider, then a 5-hour limit and a Weekly limit, each with its percent, "Resets at … · in 1h 43m 12s" (`in 2d 4h` over a day) and an orange bar. For Claude Code, "Usage credits" follows with its percent, "£0.07 / £15.00 spent" and a bar, or "You're out of usage credits" (from `extra_usage` in the same cache). For Codex, a limit reached because workspace credits ran out (`…credits_depleted`) shows the same "You're out of usage credits"; other reasons read "Limit reached: Primary". The percent turns orange from 80 %. A "Manage usage on claude.ai" (or "chatgpt.com") link at the bottom opens the account's usage page. Further lines (other weekly limits, credits) and notes follow in small grey text. |
 | New session | Starts a new session of the selected tool. |
 | Search | Filters by session name as you type. |
 | Row | Click opens the session. Hover shows pin, lock, rename, export and delete buttons; a button acts on its own row only, even when several rows are selected. Locked rows show a lock icon and have no delete button. |
@@ -231,7 +231,7 @@ The webview also keeps the search text with `vscode.setState`. While Claude Code
 - File watchers on `~/.claude/projects/*/*.jsonl` and `~/.codex/sessions/**/*.jsonl` refresh the list 1.5 s after the last change.
 - The list refreshes every 60 s while the panel is visible, so relative times stay current.
 - Usage is checked at most once a minute per tool, and at once when an error is clicked. Codex usage is also read 3 s after a Codex session file stops changing (each file on its own timer), so it follows each turn; Claude usage follows Claude session files through the background `/usage` (see Claude Code data → Usage). Each answer replaces the previous one, so an error or an expired cache is shown as it is.
-- The panel countdown is updated every 15 seconds in the webview. The status bar tooltip is rebuilt once a minute.
+- The panel countdown ticks every second in the webview. The status bar tooltip is rebuilt once a minute.
 
 ### Webview and menus
 

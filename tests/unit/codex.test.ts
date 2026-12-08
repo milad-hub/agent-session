@@ -114,7 +114,7 @@ describe('codex source', () => {
     expect(await m.codex.usage()).toEqual({
       email: 'me@example.com',
       plan: 'pro',
-      extra: ['Free limit resets available: 2', 'Credits: 12.50', 'Limit reached: primary'],
+      extra: ['Free limit resets available: 2', 'Credits: 12.50', 'Limit reached: Primary'],
       limits: [
         { label: 'Session (5hr)', percent: 33, resetsAt: 1_800_000_000_000 },
         { label: 'Weekly (7 day)', percent: 80, resetsAt: null },
@@ -122,6 +122,17 @@ describe('codex source', () => {
     });
     expect(m.codexClient.call).toHaveBeenCalledWith('account/rateLimits/read');
     expect(m.codexClient.call).toHaveBeenCalledWith('account/read', {});
+  });
+
+  it('shows depleted workspace credits as out of usage credits', async () => {
+    m.codexClient.call = jest.fn(async (method: string) =>
+      method === 'account/read'
+        ? { account: {} }
+        : { rateLimits: { rateLimitReachedType: 'workspace_member_credits_depleted' } },
+    );
+    const usage = await m.codex.usage();
+    expect(usage.credits).toEqual({ warning: "You're out of usage credits" });
+    expect(usage.extra).toEqual([]);
   });
 
   it('falls back to the account plan and tolerates missing limits', async () => {

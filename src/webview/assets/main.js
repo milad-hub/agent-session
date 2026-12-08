@@ -99,7 +99,8 @@ function renderUsage() {
   }
   if (u.credits) {
     const item = div('u-limit');
-    const top = line('Usage credits', u.credits.percent + '%', 'u-pct' + (u.credits.percent >= 80 ? ' high' : ''));
+    const pct = u.credits.percent;
+    const top = line('Usage credits', pct === undefined ? '' : pct + '%', 'u-pct' + (pct >= 80 ? ' high' : ''));
     top.firstChild.className = 'u-label';
     item.append(top);
     if (u.credits.warning) {
@@ -133,15 +134,17 @@ function countdown(ms) {
   const h = Math.floor((minutes % 1440) / 60);
   const m = minutes % 60;
   if (d) return 'in ' + d + 'd ' + h + 'h';
-  if (h) return 'in ' + h + 'h' + (m ? ' ' + m + 'm' : '');
-  return 'in ' + m + 'm';
+  const s = Math.max(0, Math.floor(ms / 1000)) % 60;
+  if (h) return 'in ' + h + 'h ' + m + 'm ' + s + 's';
+  if (m) return 'in ' + m + 'm ' + s + 's';
+  return 'in ' + s + 's';
 }
 
 function tick() {
   for (const el of usageBody.querySelectorAll('.u-count')) el.textContent = countdown(Number(el.dataset.at) - Date.now());
 }
 
-setInterval(tick, 15000);
+setInterval(tick, 1000);
 
 function paintTabs() {
   tabs.forEach(b => b.classList.toggle('active', b.dataset.kind === tab));

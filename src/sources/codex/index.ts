@@ -90,12 +90,18 @@ export const codex: SessionSource = {
       rateLimits.credits?.hasCredits
         ? `Credits: ${rateLimits.credits.unlimited ? 'unlimited' : rateLimits.credits.balance}`
         : '',
-      rateLimits.rateLimitReachedType ? `Limit reached: ${rateLimits.rateLimitReachedType}` : '',
-    ].filter(Boolean);
+    ];
+    const reached: string | undefined = rateLimits.rateLimitReachedType;
+    const outOfCredits = !!reached && /credits_depleted/.test(reached);
+    if (reached && !outOfCredits) {
+      const text = reached.replace(/_/g, ' ');
+      extra.push(`Limit reached: ${text.charAt(0).toUpperCase()}${text.slice(1)}`);
+    }
     return {
       email: account?.email,
       plan: rateLimits.planType || account?.planType,
-      extra,
+      extra: extra.filter(Boolean),
+      ...(outOfCredits && { credits: { warning: "You're out of usage credits" } }),
       limits: [limit(rateLimits.primary), limit(rateLimits.secondary)].filter((l): l is Limit => Boolean(l)),
     };
   },

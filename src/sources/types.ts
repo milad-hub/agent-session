@@ -23,8 +23,8 @@ export interface Limit {
 }
 
 export interface Credits {
-  percent: number;
-  spent: string;
+  percent?: number;
+  spent?: string;
   warning?: string;
 }
 

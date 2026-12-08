@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess, type SpawnOptions } from 'child_process';
 import * as readline from 'readline';
-import { bundledCodex, onPath } from './executable';
+import { codexExecutable } from './executable';
 
 interface Waiter {
   resolve(value: any): void;
@@ -85,11 +85,12 @@ export class CodexClient {
   }
 
   start(): Connection {
-    const bundled = onPath('codex') ? undefined : bundledCodex();
+    const file = codexExecutable();
     const options: SpawnOptions = { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true };
-    const proc = bundled
-      ? spawn(bundled, ['app-server'], options)
-      : spawn('codex app-server', { ...options, shell: true });
+    const proc =
+      file && process.platform === 'win32' && /\.(cmd|bat)$/i.test(file)
+        ? spawn(`"${file}" app-server`, { ...options, shell: true })
+        : spawn(file ?? 'codex', ['app-server'], options);
     const conn = new Connection(proc, (c) => this.drop(c));
     const fail = (err: Error) => {
       conn.fail(err);
@@ -97,7 +98,9 @@ export class CodexClient {
     };
     proc.stdin!.on('error', () => this.drop(conn));
     proc.on('error', fail);
-    proc.on('exit', () => fail(new Error('Codex app-server exited. Is the Codex CLI installed and on PATH?')));
+    proc.on('exit', () =>
+      fail(new Error(`Codex app-server exited (${file ?? 'codex'}). Check that the Codex CLI is installed and runs.`)),
+    );
     this.conn = conn;
     return conn;
   }

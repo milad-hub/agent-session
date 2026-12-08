@@ -44,6 +44,7 @@ interface ExtraUsage {
 function usageCredits(raw: unknown): Credits | undefined {
   const e = raw as ExtraUsage | null | undefined;
   if (!e || typeof e.monthly_limit !== 'number' || !Number.isFinite(e.monthly_limit)) return undefined;
+  if (e.disabled_reason === 'out_of_credits') return undefined;
   const places = typeof e.decimal_places === 'number' ? e.decimal_places : 2;
   const money = (minor: number) => {
     const value = minor / 10 ** places;
@@ -59,7 +60,6 @@ function usageCredits(raw: unknown): Credits | undefined {
   return {
     percent,
     spent: `${money(used)} / ${money(e.monthly_limit)} spent`,
-    warning: e.disabled_reason === 'out_of_credits' ? "You're out of usage credits" : undefined,
   };
 }
 

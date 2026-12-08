@@ -69,6 +69,7 @@ function div(cls, text) {
 
 function renderUsage() {
   const u = usage[tab];
+  usageBody.parentElement.dataset.kind = tab;
   if (!u) return usageBody.replaceChildren(note('Loading…'));
   const parts = [];
   if (u.email || u.plan) {
@@ -100,19 +101,14 @@ function renderUsage() {
   if (u.credits) {
     const item = div('u-limit');
     const pct = u.credits.percent;
-    const top = line('Usage credits', pct === undefined ? '' : pct + '%', 'u-pct' + (pct >= 80 ? ' high' : ''));
+    const top = line('Usage credits', pct + '%', 'u-pct' + (pct >= 80 ? ' high' : ''));
     top.firstChild.className = 'u-label';
-    item.append(top);
-    if (u.credits.warning) {
-      item.append(div('u-warn', '⚠ ' + u.credits.warning));
-    } else {
-      item.append(div('u-note', u.credits.spent));
-      const bar = div('u-bar');
-      const fill = document.createElement('span');
-      fill.style.width = Math.max(0, Math.min(100, u.credits.percent)) + '%';
-      bar.append(fill);
-      item.append(bar);
-    }
+    item.append(top, div('u-note', u.credits.spent));
+    const bar = div('u-bar');
+    const fill = document.createElement('span');
+    fill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    bar.append(fill);
+    item.append(bar);
     parts.push(item);
   }
   for (const text of u.extra || []) parts.push(note(text));

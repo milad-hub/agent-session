@@ -124,14 +124,14 @@ describe('codex source', () => {
     expect(m.codexClient.call).toHaveBeenCalledWith('account/read', {});
   });
 
-  it('shows depleted workspace credits as out of usage credits', async () => {
+  it('shows nothing for depleted workspace credits', async () => {
     m.codexClient.call = jest.fn(async (method: string) =>
       method === 'account/read'
         ? { account: {} }
         : { rateLimits: { rateLimitReachedType: 'workspace_member_credits_depleted' } },
     );
     const usage = await m.codex.usage();
-    expect(usage.credits).toEqual({ warning: "You're out of usage credits" });
+    expect(usage.credits).toBeUndefined();
     expect(usage.extra).toEqual([]);
   });
 

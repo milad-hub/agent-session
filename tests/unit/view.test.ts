@@ -352,10 +352,26 @@ describe('webview messages', () => {
     m.claude.list = jest.fn(async () => [session('a', 1)]);
     web.send({ type: 'open', key: 'claude:/x/a.jsonl' });
     await flush();
-    expect(mock.commands.executeCommand).toHaveBeenCalledWith('claude-vscode.editor.open', 'a');
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith(
+      'claude-vscode.editor.open',
+      'a',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { programmatic: 'honor-preferred-location' },
+    );
     web.send({ type: 'new' });
     await flush();
-    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('claude-vscode.editor.open');
+    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith(
+      'claude-vscode.editor.open',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { programmatic: 'honor-preferred-location' },
+    );
     web.send({ type: 'manage' });
     expect(mock.env.openExternal.mock.calls.at(-1)[0].fsPath).toBe('https://claude.ai/settings/usage');
     web.send({ type: 'tab', kind: 'codex' });

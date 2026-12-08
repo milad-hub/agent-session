@@ -25,6 +25,7 @@ export function load(): any {
     const client = src('sources/codex/client');
     const executable = src('sources/codex/executable');
     const commands = src('view/commands');
+    const diag = src('view/diagnostics');
     const statusBar = src('statusBar/usage');
     const usageRefresh = src('sources/claude/usageRefresh');
     const extension = src('extension');
@@ -77,6 +78,7 @@ export function load(): any {
       meter: statusBar.meter,
       usageTooltip: statusBar.usageTooltip,
       pace: statusBar.pace,
+      diagnostics: diag.diagnostics,
       usageStatusBar: statusBar.usageStatusBar,
       activate: extension.activate,
       deactivate: extension.deactivate,

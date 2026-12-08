@@ -53,6 +53,8 @@ const disposable = (): Disposable => ({ dispose: jest.fn() });
 
 export const settings: Record<string, unknown> = {};
 
+export const version = '1.99.0';
+
 export const env = { language: 'en-GB', openExternal: jest.fn(), clipboard: { writeText: jest.fn() } };
 
 export const workspace = {

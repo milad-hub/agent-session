@@ -53,6 +53,7 @@ export function context(root: string, state: Record<string, unknown> = {}) {
     workspaceState: memento({ scope: 'repo' }),
     globalStorageUri: mock.Uri.file(path.join(root, 'storage')),
     subscriptions: [] as { dispose(): void }[],
+    extension: { packageJSON: { version: '9.9.9' } },
   };
 }
 

@@ -223,6 +223,11 @@
       {
         "command": "agentSession.revealFile",
         "title": "Reveal Session File"
+      },
+      {
+        "command": "agentSession.diagnostics",
+        "title": "Show Diagnostics",
+        "category": "Agent Session"
       }
     ],
     "menus": {

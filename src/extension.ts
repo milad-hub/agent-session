@@ -20,6 +20,7 @@ import {
   openSession,
   renameSession,
 } from './view/commands';
+import { diagnostics } from './view/diagnostics';
 import { SessionsView, type SessionArg } from './view/sessionsView';
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -155,6 +156,10 @@ export function activate(context: vscode.ExtensionContext): void {
       } catch (e) {
         report(e);
       }
+    }),
+    vscode.commands.registerCommand('agentSession.diagnostics', async () => {
+      await vscode.env.clipboard.writeText(await diagnostics(provider, context.extension.packageJSON.version));
+      vscode.window.showInformationMessage('Agent Session diagnostics copied to the clipboard.');
     }),
     vscode.commands.registerCommand('agentSession.revealFile', async (arg?: SessionArg) => {
       const item = await provider.target(arg);

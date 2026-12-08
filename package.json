@@ -77,6 +77,21 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Keep Claude usage current without typing `/usage`. While Claude sessions change, at most once a minute across all windows, and otherwise once an hour, Agent Session runs Claude Code's own `/usage` in the background (`claude -p /usage`: no model call, no saved session, hooks, MCP servers and project settings off). Claude Code fetches the numbers from Anthropic as `/usage` does; Agent Session itself never reads your sign-in token or calls the network."
+        },
+        "agentSession.openIn": {
+          "type": "string",
+          "enum": [
+            "editor",
+            "terminal",
+            "ask"
+          ],
+          "enumDescriptions": [
+            "Open in the tool's chat editor (Claude Code or Codex extension).",
+            "Resume with the CLI in a terminal (`claude --resume <id>`, `codex resume <id>`).",
+            "Ask each time."
+          ],
+          "default": "editor",
+          "markdownDescription": "Where a click on a session opens it. Sessions of a folder that is not open, and sessions of a tool whose extension is missing, always resume in a terminal."
         }
       }
     },
@@ -122,6 +137,10 @@
       {
         "command": "agentSession.open",
         "title": "Open"
+      },
+      {
+        "command": "agentSession.resumeInTerminal",
+        "title": "Resume in Terminal"
       },
       {
         "command": "agentSession.rename",
@@ -191,6 +210,14 @@
         "command": "agentSession.copyId",
         "title": "Copy Session ID",
         "category": "Agent Session"
+      },
+      {
+        "command": "agentSession.copyResumeCommand",
+        "title": "Copy Resume Command"
+      },
+      {
+        "command": "agentSession.revealFile",
+        "title": "Reveal Session File"
       }
     ],
     "menus": {
@@ -243,6 +270,11 @@
           "group": "0_open@0"
         },
         {
+          "command": "agentSession.resumeInTerminal",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived",
+          "group": "0_open@1"
+        },
+        {
           "command": "agentSession.pin",
           "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionPinned && !agentSessionArchived",
           "group": "1_flags@0"
@@ -281,6 +313,16 @@
           "command": "agentSession.copyId",
           "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session'",
           "group": "2_edit@1"
+        },
+        {
+          "command": "agentSession.copyResumeCommand",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived",
+          "group": "2_edit@2"
+        },
+        {
+          "command": "agentSession.revealFile",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session'",
+          "group": "2_edit@3"
         },
         {
           "command": "agentSession.export",
@@ -370,6 +412,18 @@
         },
         {
           "command": "agentSession.hideHidden",
+          "when": "false"
+        },
+        {
+          "command": "agentSession.resumeInTerminal",
+          "when": "false"
+        },
+        {
+          "command": "agentSession.copyResumeCommand",
+          "when": "false"
+        },
+        {
+          "command": "agentSession.revealFile",
           "when": "false"
         }
       ]

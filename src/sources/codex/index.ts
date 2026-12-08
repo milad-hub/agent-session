@@ -90,8 +90,14 @@ export const codex: SessionSource = {
       }));
   },
 
-  open(session) {
-    if (!vscode.extensions.getExtension('openai.chatgpt') || (session.folder && !isOpenFolder(session.folder)))
+  resumeCommand: (session) => `codex resume ${safeId(session.id)}`,
+
+  open(session, inTerminal) {
+    if (
+      inTerminal ||
+      !vscode.extensions.getExtension('openai.chatgpt') ||
+      (session.folder && !isOpenFolder(session.folder))
+    )
       return runInTerminal('Codex', 'codex', ['resume', safeId(session.id)], session.folder);
     const uri = vscode.Uri.from({ scheme: 'openai-codex', authority: 'route', path: `/local/${session.id}` });
     return vscode.commands.executeCommand('vscode.openWith', uri, 'chatgpt.conversationEditor');

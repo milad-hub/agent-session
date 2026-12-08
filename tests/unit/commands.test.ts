@@ -665,3 +665,26 @@ describe('empty sessions', () => {
     expect(removed()).toEqual(['blank']);
   });
 });
+
+describe('open in', () => {
+  it('opens in the editor, a terminal or asks, as agentSession.openIn says', async () => {
+    const item = { ...session('o', NOW), kind: 'codex', key: 'codex:o' };
+    m.codex.open = jest.fn();
+    await m.openSession(item);
+    expect(m.codex.open).toHaveBeenLastCalledWith(item, false);
+    mock.settings['agentSession.openIn'] = 'terminal';
+    await m.openSession(item);
+    expect(m.codex.open).toHaveBeenLastCalledWith(item, true);
+    mock.settings['agentSession.openIn'] = 'ask';
+    mock.window.showQuickPick.mockResolvedValueOnce('Editor');
+    await m.openSession(item);
+    expect(m.codex.open).toHaveBeenLastCalledWith(item, false);
+    mock.window.showQuickPick.mockResolvedValueOnce(undefined);
+    await m.openSession(item);
+    expect(m.codex.open).toHaveBeenCalledTimes(3);
+    delete mock.settings['agentSession.openIn'];
+    expect(m.codex.resumeCommand({ id: '0b9c2f3e-1111-4222-8333-944455556666' })).toBe(
+      'codex resume 0b9c2f3e-1111-4222-8333-944455556666',
+    );
+  });
+});

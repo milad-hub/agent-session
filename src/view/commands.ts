@@ -8,10 +8,22 @@ import { workspacePaths } from '../util/paths';
 import { confirmOverwrite, report } from '../util/ui';
 import type { SessionArg, SessionsView } from './sessionsView';
 
-export async function openSession(session: Item, listed: Item[] = []): Promise<void> {
+export async function openSession(session: Item, listed: Item[] = [], inTerminal?: boolean): Promise<void> {
   try {
     const copies = listed.some((s) => s.id === session.id && s.key !== session.key);
-    await sources[session.kind].open(session, copies);
+    let terminal =
+      inTerminal ?? vscode.workspace.getConfiguration('agentSession').get<string>('openIn', 'editor') === 'terminal';
+    if (
+      inTerminal === undefined &&
+      vscode.workspace.getConfiguration('agentSession').get<string>('openIn', 'editor') === 'ask'
+    ) {
+      const pick = await vscode.window.showQuickPick(['Editor', 'Terminal'], {
+        placeHolder: `Open "${session.label}" in…`,
+      });
+      if (!pick) return;
+      terminal = pick === 'Terminal';
+    }
+    await sources[session.kind].open(session, copies || terminal);
   } catch (e) {
     report(e);
   }

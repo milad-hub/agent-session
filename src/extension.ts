@@ -1,11 +1,13 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { sources } from './sources';
 import { isOpenProjectDir } from './sources/claude';
 import { claudeWait, MINUTE, stopClaudeUsage } from './sources/claude/usageRefresh';
 import { codexClient } from './sources/codex/client';
 import type { Kind } from './sources/types';
 import { usageStatusBar } from './statusBar/usage';
 import { claudeAccountFile, codexSessionsDir, projectsDir } from './util/paths';
+import { report } from './util/ui';
 import {
   archiveSessions,
   unarchiveSessions,
@@ -139,6 +141,23 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand('agentSession.export', (arg?: SessionArg) => exportSessions(provider, arg)),
     vscode.commands.registerCommand('agentSession.import', () => importSessions(provider)),
+    vscode.commands.registerCommand('agentSession.resumeInTerminal', async (arg?: SessionArg) => {
+      const item = await provider.target(arg);
+      if (item) await openSession(item, provider.cache[item.kind], true);
+    }),
+    vscode.commands.registerCommand('agentSession.copyResumeCommand', async (arg?: SessionArg) => {
+      const item = await provider.target(arg);
+      if (!item) return;
+      try {
+        await vscode.env.clipboard.writeText(sources[item.kind].resumeCommand(item));
+      } catch (e) {
+        report(e);
+      }
+    }),
+    vscode.commands.registerCommand('agentSession.revealFile', async (arg?: SessionArg) => {
+      const item = await provider.target(arg);
+      if (item?.file) await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(item.file));
+    }),
     vscode.commands.registerCommand('agentSession.copyId', async (arg?: SessionArg) => {
       const items = await provider.resolve(arg);
       if (items.length) await vscode.env.clipboard.writeText(items.map((s) => s.id).join('\n'));

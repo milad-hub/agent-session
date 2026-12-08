@@ -25,7 +25,7 @@ function pill(x, y, w, h, clockwise) {
     : `M${x + r} ${y} A${r} ${r} 0 0 0 ${x + r} ${y + h} H${x + w - r} A${r} ${r} 0 0 0 ${x + w - r} ${y} H${x + r} Z`;
 }
 
-const BAR = 260;
+const BAR = 340;
 const Y = (H - BAR) / 2;
 
 function fillWidth(i) {

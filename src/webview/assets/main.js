@@ -28,9 +28,9 @@ document.getElementById('new').addEventListener('click', () => vscode.postMessag
 
 function resetText(ms) {
   const d = new Date(ms);
-  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   if (d.toDateString() === new Date().toDateString()) return 'Resets at ' + time;
-  return 'Resets ' + d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ' at ' + time;
+  return 'Resets ' + d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ' at ' + time;
 }
 
 function line(left, right, cls) {

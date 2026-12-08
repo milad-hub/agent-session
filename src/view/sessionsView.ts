@@ -6,7 +6,7 @@ import { MINUTE, refreshClaudeUsage } from '../sources/claude/usageRefresh';
 import { codexClient } from '../sources/codex/client';
 import type { Item, Kind, SessionSource, Usage } from '../sources/types';
 import { workspacePaths } from '../util/paths';
-import { formatDate } from '../util/time';
+import { formatDate, locale } from '../util/time';
 import { report } from '../util/ui';
 import { html } from '../webview/html';
 import { openSession } from './commands';
@@ -171,7 +171,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
         date: formatDate(s.mtimeMs),
         tooltip: [
           s.label,
-          `Last used: ${new Date(s.mtimeMs).toLocaleString()}`,
+          `Last used: ${new Date(s.mtimeMs).toLocaleString(locale())}`,
           s.size != null ? `${(s.size / 1024).toFixed(0)} KB` : '',
           s.id,
           s.folder ? `Folder: ${s.folder}` : '',

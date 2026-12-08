@@ -64,6 +64,10 @@ describe('formatting', () => {
     jest.useFakeTimers({ now: new Date('2026-06-15T12:00:00Z') });
     expect(m.formatDate(Date.parse('2026-03-04T05:06:00Z'))).toBe('4 Mar, 05:06');
     expect(m.formatDate(Date.parse('2025-12-31T23:59:00Z'))).toBe('31 Dec 2025, 23:59');
+    const env = jest.requireMock('vscode').env;
+    env.language = '';
+    expect(m.formatDate(Date.parse('2026-03-04T05:06:00Z'))).toBe('Mar 4, 05:06');
+    env.language = 'en-GB';
   });
 
   it('labels limit windows', () => {

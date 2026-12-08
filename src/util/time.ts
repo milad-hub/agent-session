@@ -1,3 +1,7 @@
+import * as vscode from 'vscode';
+
+export const locale = (): string => vscode.env.language || 'en';
+
 export function relativeTime(ms: number): string {
   const s = Math.round((Date.now() - ms) / 1000);
   if (s < 60) return 'now';
@@ -16,7 +20,7 @@ export function formatDate(ms: number): string {
     hour12: false,
   };
   if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
-  return d.toLocaleString('en-GB', opts);
+  return d.toLocaleString(locale(), opts);
 }
 
 export function clock(ms: number): string {

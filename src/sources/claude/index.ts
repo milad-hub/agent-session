@@ -12,7 +12,7 @@ import {
   encodeProject,
   isOpenFolder,
   projectsDir,
-  workspacePaths,
+  repoPaths,
 } from '../../util/paths';
 import { relativeTime } from '../../util/time';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
@@ -120,7 +120,7 @@ function scanProjects(root = projectsDir): { found: { dir: string; folder: strin
     .filter((d) => d.isDirectory())
     .map((d) => d.name);
   const folded = names.map(foldCase);
-  const folders = workspacePaths();
+  const folders = repoPaths();
   const encoded = folders.map((p) => foldCase(encodeProject(p)));
   const prefix = encoded.map((e) => (e.length > MAX_NAME && !folded.includes(e) ? e.slice(0, MAX_NAME) + '-' : ''));
   const found = names.flatMap((name, k) => {

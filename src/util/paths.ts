@@ -1,3 +1,4 @@
+import { execFileSync } from 'child_process';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -29,4 +30,37 @@ export function isOpenFolder(folder: string | undefined): boolean {
 
 export function workspacePaths(): string[] {
   return (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath);
+}
+
+const worktreeCache = new Map<string, { at: number; paths: string[] }>();
+
+function worktrees(folder: string): string[] {
+  const hit = worktreeCache.get(folder);
+  if (hit && Date.now() - hit.at < 60000) return hit.paths;
+  let paths: string[] = [];
+  try {
+    paths = execFileSync('git', ['-C', folder, 'worktree', 'list', '--porcelain'], {
+      encoding: 'utf8',
+      timeout: 3000,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+      .split(/\r?\n/)
+      .filter((l) => l.startsWith('worktree '))
+      .map((l) => path.resolve(l.slice(9)));
+  } catch {}
+  worktreeCache.set(folder, { at: Date.now(), paths });
+  return paths;
+}
+
+export function repoPaths(): string[] {
+  const seen = new Set<string>();
+  return workspacePaths()
+    .flatMap((f) => [f, ...worktrees(f)])
+    .filter((p) => {
+      const key = normalizePath(p);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 }

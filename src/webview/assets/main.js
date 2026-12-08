@@ -97,6 +97,23 @@ function renderUsage() {
     item.append(bar);
     parts.push(item);
   }
+  if (u.credits) {
+    const item = div('u-limit');
+    const top = line('Usage credits', u.credits.percent + '%', 'u-pct' + (u.credits.percent >= 80 ? ' high' : ''));
+    top.firstChild.className = 'u-label';
+    item.append(top);
+    if (u.credits.warning) {
+      item.append(div('u-warn', '⚠ ' + u.credits.warning));
+    } else {
+      item.append(div('u-note', u.credits.spent));
+      const bar = div('u-bar');
+      const fill = document.createElement('span');
+      fill.style.width = Math.max(0, Math.min(100, u.credits.percent)) + '%';
+      bar.append(fill);
+      item.append(bar);
+    }
+    parts.push(item);
+  }
   for (const text of u.extra || []) parts.push(note(text));
   if (u.note) parts.push(note(u.note));
   if (u.error) parts.push(note(u.error));

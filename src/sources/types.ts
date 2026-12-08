@@ -22,10 +22,17 @@ export interface Limit {
   resetsAt: number | null;
 }
 
+export interface Credits {
+  percent: number;
+  spent: string;
+  warning?: string;
+}
+
 export interface Usage {
   email?: string;
   plan?: string;
   extra?: string[];
+  credits?: Credits;
   limits?: Limit[];
   at?: number;
   note?: string;

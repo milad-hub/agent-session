@@ -37,6 +37,7 @@ body { margin: 0; padding: 0; font-family: var(--vscode-font-family); font-size:
 .u-pct.high { color: #FF9F1A; }
 .u-bar { height: 6px; margin-top: 8px; border-radius: 3px; background: rgba(128, 128, 128, .3); overflow: hidden; }
 .u-bar span { display: block; height: 100%; border-radius: 3px; background: #FF9F1A; }
+.u-warn { margin-top: 6px; font-weight: 600; }
 .u-count { font-variant-numeric: tabular-nums; }
 .u-note { margin-top: 4px; font-size: .85em; color: var(--vscode-descriptionForeground); }
 svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }

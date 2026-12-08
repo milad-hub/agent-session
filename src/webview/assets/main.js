@@ -218,11 +218,11 @@ function button(cmd, icon, title, key) {
 
 function row(s) {
   const el = document.createElement('div');
-  el.className = 'row' + (selected.has(s.key) ? ' selected' : '');
+  el.className = 'row' + (selected.has(s.key) ? ' selected' : '') + (s.hidden ? ' hidden-row' : '');
   if (selected.has(s.key)) el.setAttribute('aria-current', 'true');
   el.dataset.key = s.key;
   el.title = s.tooltip;
-  el.dataset.vscodeContext = JSON.stringify({ webviewSection: 'session', key: s.key, agentSessionPinned: s.pinned, agentSessionLocked: s.locked, agentSessionKind: tab, agentSessionArchived: archived, preventDefaultContextMenuItems: true });
+  el.dataset.vscodeContext = JSON.stringify({ webviewSection: 'session', key: s.key, agentSessionPinned: s.pinned, agentSessionLocked: s.locked, agentSessionHidden: !!s.hidden, agentSessionKind: tab, agentSessionArchived: archived, preventDefaultContextMenuItems: true });
   const icon = document.createElement('span');
   icon.className = 'icon';
   icon.innerHTML = ICONS[s.pinned ? 'pin' : 'chat'];

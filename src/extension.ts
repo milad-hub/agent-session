@@ -76,6 +76,8 @@ export function activate(context: vscode.ExtensionContext): void {
     ['unpin', 'pinned', false],
     ['lock', 'locked', true],
     ['unlock', 'locked', false],
+    ['hide', 'hidden', true],
+    ['unhide', 'hidden', false],
   ];
   context.subscriptions.push(
     ...watchers,
@@ -129,6 +131,11 @@ export function activate(context: vscode.ExtensionContext): void {
         provider.showArchived(on);
         provider.refresh();
       }),
+    ),
+    ...[true, false].map((on) =>
+      vscode.commands.registerCommand(`agentSession.${on ? 'showHidden' : 'hideHidden'}`, () =>
+        provider.setShowHidden(on),
+      ),
     ),
     vscode.commands.registerCommand('agentSession.export', (arg?: SessionArg) => exportSessions(provider, arg)),
     vscode.commands.registerCommand('agentSession.import', () => importSessions(provider)),

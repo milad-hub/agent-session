@@ -50,6 +50,7 @@ export interface SessionSource {
   installed(): boolean;
   list(archived?: boolean, all?: boolean): Promise<Session[]>;
   open(session: Session, inTerminal?: boolean): unknown;
+  resumeCommand(session: Session): string;
   keepPin(id: string): boolean;
   archive?(item: Session): Promise<unknown>;
   unarchive?(item: Session): Promise<unknown>;

@@ -293,6 +293,8 @@ export const claude: SessionSource = {
     return sessions.filter((s): s is Session => !!s);
   },
 
+  resumeCommand: (session) => `claude --resume ${safeId(session.id)}`,
+
   open(session, inTerminal) {
     if (session.file && inArchive(session.file)) throw new Error('Unarchive this session to open it.');
     if (

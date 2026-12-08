@@ -221,6 +221,9 @@ describe('activate', () => {
       'agentSession.hideHidden',
       'agentSession.export',
       'agentSession.import',
+      'agentSession.resumeInTerminal',
+      'agentSession.copyResumeCommand',
+      'agentSession.revealFile',
       'agentSession.copyId',
     ]);
     const patterns = mock.workspace.createFileSystemWatcher.mock.calls.map(([p]: any[]) => [p.base.fsPath, p.pattern]);
@@ -229,7 +232,7 @@ describe('activate', () => {
       [m.codexSessionsDir, '**/*.jsonl'],
       [path.dirname(m.claudeAccountFile), path.basename(m.claudeAccountFile)],
     ]);
-    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 1 + 22);
+    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 1 + 25);
   });
 
   it('detects a tool installed after activation without a reload', () => {
@@ -453,6 +456,26 @@ describe('activate', () => {
     mock.env.clipboard.writeText.mockClear();
     await command('agentSession.copyId')({ key: 'claude:/missing.jsonl' });
     expect(mock.env.clipboard.writeText).not.toHaveBeenCalled();
+    await command('agentSession.copyResumeCommand')({ key: 'claude:/x/a.jsonl' });
+    expect(mock.window.showErrorMessage).toHaveBeenLastCalledWith('Agent Session: Unexpected session id: a');
+    m.claude.list = jest.fn(async () => [session('a', NOW, { id: '0b9c2f3e-1111-4222-8333-944455556666' })]);
+    await provider.items();
+    await command('agentSession.copyResumeCommand')({ key: 'claude:/x/a.jsonl' });
+    expect(mock.env.clipboard.writeText).toHaveBeenLastCalledWith(
+      'claude --resume 0b9c2f3e-1111-4222-8333-944455556666',
+    );
+    await command('agentSession.copyResumeCommand')({ key: 'claude:/missing.jsonl' });
+    await command('agentSession.revealFile')({ key: 'claude:/x/a.jsonl' });
+    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith(
+      'revealFileInOS',
+      expect.objectContaining({ fsPath: expect.stringContaining('a.jsonl') }),
+    );
+    await command('agentSession.revealFile')({ key: 'claude:/missing.jsonl' });
+    m.claude.open = jest.fn();
+    await command('agentSession.resumeInTerminal')({ key: 'claude:/x/a.jsonl' });
+    expect(m.claude.open).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'claude:/x/a.jsonl' }), true);
+    await command('agentSession.resumeInTerminal')({ key: 'claude:/missing.jsonl' });
+    expect(m.claude.open).toHaveBeenCalledTimes(1);
   });
 
   it('shows usage: retries without numbers, else focuses the tool tab', async () => {

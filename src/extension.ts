@@ -149,10 +149,12 @@ export function activate(context: vscode.ExtensionContext): void {
       const item = await provider.target(arg);
       if (item) await openSession(item, provider.cache[item.kind], true);
     }),
-    vscode.commands.registerCommand('agentSession.continueInOther', async (arg?: SessionArg) => {
-      const item = await provider.target(arg);
-      if (item) await continueIn(item, context.globalStorageUri.fsPath).catch(report);
-    }),
+    ...(['continueInCodex', 'continueInClaude'] as const).map((id) =>
+      vscode.commands.registerCommand(`agentSession.${id}`, async (arg?: SessionArg) => {
+        const item = await provider.target(arg);
+        if (item) await continueIn(item, context.globalStorageUri.fsPath).catch(report);
+      }),
+    ),
     vscode.commands.registerCommand('agentSession.copyResumeCommand', async (arg?: SessionArg) => {
       const item = await provider.target(arg);
       if (!item) return;

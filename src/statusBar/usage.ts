@@ -70,8 +70,6 @@ export function usageStatusBar(provider: SessionsView): vscode.Disposable[] {
         ? `${meter(0)}reset`
         : `${meter(session.percent)}${session.percent}%${old ? ' $(history)' : ''}`;
     item.color = old && !reset ? new vscode.ThemeColor('disabledForeground') : sources[kind].color;
-    item.backgroundColor =
-      session && !reset && session.percent > 90 ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
     item.tooltip = usageTooltip(kind, u);
     item.show();
   };

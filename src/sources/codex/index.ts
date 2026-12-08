@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { bundledCodex, onPath } from './executable';
 import { fileSize, readChunk, SESSION_ID } from '../../util/files';
-import { codexSessionsDir, isOpenFolder, normalizePath, workspacePaths } from '../../util/paths';
+import { codexSessionsDir, isOpenFolder, normalizePath, repoPaths, workspacePaths } from '../../util/paths';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
 import type { Limit, SessionSource } from '../types';
@@ -62,7 +62,7 @@ export const codex: SessionSource = {
   priority: 101,
   installed: () => onPath('codex') || !!bundledCodex(),
   async list(archived, all) {
-    const folders = workspacePaths();
+    const folders = repoPaths();
     if (!folders.length && !all) return [];
     const current = folders.map(normalizePath);
     const threads: Thread[] = [];

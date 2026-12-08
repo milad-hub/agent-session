@@ -67,6 +67,10 @@ function div(cls, text) {
   return el;
 }
 
+function level(percent) {
+  return percent >= 100 ? ' full' : percent >= 80 ? ' high' : '';
+}
+
 function renderUsage() {
   const u = usage[tab];
   usageBody.parentElement.dataset.kind = tab;
@@ -80,7 +84,7 @@ function renderUsage() {
   }
   for (const l of u.limits || []) {
     const item = div('u-limit');
-    const top = line(limitName(l.label), l.percent + '%', 'u-pct' + (l.percent >= 80 ? ' high' : ''));
+    const top = line(limitName(l.label), l.percent + '%', 'u-pct' + level(l.percent));
     top.firstChild.className = 'u-label';
     item.append(top);
     if (l.resetsAt) {
@@ -91,7 +95,7 @@ function renderUsage() {
       sub.append(count);
       item.append(sub);
     }
-    const bar = div('u-bar');
+    const bar = div('u-bar' + level(l.percent));
     const fill = document.createElement('span');
     fill.style.width = Math.max(0, Math.min(100, l.percent)) + '%';
     bar.append(fill);
@@ -101,10 +105,10 @@ function renderUsage() {
   if (u.credits) {
     const item = div('u-limit');
     const pct = u.credits.percent;
-    const top = line('Usage credits', pct + '%', 'u-pct' + (pct >= 80 ? ' high' : ''));
+    const top = line('Usage credits', pct + '%', 'u-pct' + level(pct));
     top.firstChild.className = 'u-label';
     item.append(top, div('u-note', u.credits.spent));
-    const bar = div('u-bar');
+    const bar = div('u-bar' + level(pct));
     const fill = document.createElement('span');
     fill.style.width = Math.max(0, Math.min(100, pct)) + '%';
     bar.append(fill);
@@ -112,12 +116,14 @@ function renderUsage() {
     parts.push(item);
   }
   for (const text of u.extra || []) parts.push(note(text));
-  const manage = document.createElement('button');
-  manage.type = 'button';
-  manage.className = 'u-link';
-  manage.textContent = 'Manage usage on ' + (tab === 'codex' ? 'chatgpt.com' : 'claude.ai');
-  manage.addEventListener('click', () => vscode.postMessage({ type: 'manage' }));
-  parts.push(manage);
+  if (u.credits) {
+    const manage = document.createElement('button');
+    manage.type = 'button';
+    manage.className = 'u-link';
+    manage.textContent = 'Manage usage on ' + (tab === 'codex' ? 'chatgpt.com' : 'claude.ai');
+    manage.addEventListener('click', () => vscode.postMessage({ type: 'manage' }));
+    parts.push(manage);
+  }
   if (u.note) parts.push(note(u.note));
   if (u.error) parts.push(note(u.error));
   usageBody.replaceChildren(...parts);

@@ -4,6 +4,7 @@ import { clock, relativeTime } from '../util/time';
 import type { SessionsView } from '../view/sessionsView';
 
 const HOUR = 60 * 60 * 1000;
+const FULL = '#F14C4C';
 
 const STATUS: Record<Kind, { name: string; color: string; priority: number }> = {
   claude: { name: 'Claude Code', color: '#FF8A00', priority: 102 },
@@ -54,6 +55,7 @@ export function usageStatusBar(provider: SessionsView): vscode.Disposable[] {
     if (!item) return;
     if (!u) return item.hide();
     const session = (u.limits || []).find((l) => l.label === 'Session (5hr)') || (u.limits || [])[0];
+    item.color = session && session.percent >= 100 ? FULL : STATUS[kind].color;
     item.text = session
       ? `${meter(session.percent)}${session.percent}%${u.stale ? ' $(history)' : ''}`
       : `${meter(0)}$(warning)`;

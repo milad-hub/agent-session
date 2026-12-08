@@ -27,11 +27,16 @@ interface UsageWindow {
   resets_at?: string | null;
 }
 
-function usageWindow(label: string, w: UsageWindow | null | undefined): Limit | undefined {
+function usageWindow(mins: number, w: UsageWindow | null | undefined): Limit | undefined {
   if (typeof w?.utilization !== 'number' || !Number.isFinite(w.utilization)) return undefined;
   const resetsAt = w.resets_at ? Date.parse(w.resets_at) : null;
   const expired = resetsAt !== null && resetsAt < Date.now();
-  return { label, percent: expired ? 0 : Math.round(w.utilization), resetsAt: expired ? null : resetsAt };
+  return {
+    label: windowLabel(mins),
+    percent: expired ? 0 : Math.round(w.utilization),
+    resetsAt: expired ? null : resetsAt,
+    windowMs: mins * 60 * 1000,
+  };
 }
 
 function openInClaude(sessionId: string | undefined) {
@@ -343,16 +348,16 @@ export const claude: SessionSource = {
       return unavailable;
     }
     const data: Record<string, UsageWindow | null | undefined> = cached.utilization;
-    const limits = [
-      usageWindow(windowLabel(300), data.five_hour),
-      usageWindow(windowLabel(10080), data.seven_day),
-    ].filter((l): l is Limit => Boolean(l));
+    const limits = [usageWindow(300, data.five_hour), usageWindow(10080, data.seven_day)].filter((l): l is Limit =>
+      Boolean(l),
+    );
     if (!limits.length) return unavailable;
     const extra = Object.entries(data)
       .filter(([key]) => /^seven_day_./.test(key))
-      .map(([key, w]) => usageWindow(`Weekly ${key.slice(10).replace(/_/g, ' ')}`, w))
-      .filter((l): l is Limit => Boolean(l))
-      .map((l) => `${l.label}: ${l.percent}%`);
+      .flatMap(([key, w]) => {
+        const l = usageWindow(10080, w);
+        return l ? [`Weekly ${key.slice(10).replace(/_/g, ' ')}: ${l.percent}%`] : [];
+      });
     const credits = usageCredits((cached.utilization as Record<string, unknown>).extra_usage);
     const minutes = Math.floor(age / 60000);
     const stale = age > MAX_CACHE_AGE;

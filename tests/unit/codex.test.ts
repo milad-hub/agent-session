@@ -135,8 +135,8 @@ describe('codex source', () => {
       plan: 'pro',
       extra: ['Free limit resets available: 2', 'Credits: 12.50', 'Limit reached: Primary'],
       limits: [
-        { label: 'Session (5hr)', percent: 33, resetsAt: 1_800_000_000_000 },
-        { label: 'Weekly (7 day)', percent: 80, resetsAt: null },
+        { label: 'Session (5hr)', percent: 33, resetsAt: 1_800_000_000_000, windowMs: 18_000_000 },
+        { label: 'Weekly (7 day)', percent: 80, resetsAt: null, windowMs: 604_800_000 },
       ],
     });
     expect(m.codexClient.call).toHaveBeenCalledWith('account/rateLimits/read');

@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { sources } from '../sources';
-import type { Kind, Usage } from '../sources/types';
+import type { Kind, Limit, Usage } from '../sources/types';
 import { clock, locale, relativeTime } from '../util/time';
 import type { SessionsView } from '../view/sessionsView';
 
@@ -9,6 +9,13 @@ const STALE = 15 * 60 * 1000;
 
 export function meter(percent: number): string {
   return `$(agent-bar-${Math.round(Math.max(0, Math.min(100, percent)) / 2)})`;
+}
+
+export function pace(l: Limit): string {
+  if (!l.windowMs || !l.resetsAt || l.resetsAt <= Date.now()) return '';
+  const gone = Math.max(0, Math.min(100, Math.round(100 - ((l.resetsAt - Date.now()) / l.windowMs) * 100)));
+  const verdict = l.percent > gone + 5 ? 'ahead of pace' : l.percent < gone - 5 ? 'under pace' : 'on pace';
+  return `, ${gone}% of the window gone: ${verdict}`;
 }
 
 export function usageTooltip(kind: Kind, u: Usage): vscode.MarkdownString {
@@ -22,7 +29,7 @@ export function usageTooltip(kind: Kind, u: Usage): vscode.MarkdownString {
     const when = l.resetsAt
       ? ` · resets in **${clock(l.resetsAt - Date.now())}** (${new Date(l.resetsAt).toLocaleString(locale(), { weekday: 'short', hour: 'numeric', minute: '2-digit' })})`
       : '';
-    md.appendMarkdown(`${l.label}: **${l.percent}%** used${when}\n\n`);
+    md.appendMarkdown(`${l.label}: **${l.percent}%** used${when}${pace(l)}\n\n`);
   }
   for (const line of u.extra || []) md.appendMarkdown(`${line}\n\n`);
   if (u.stale && u.note) md.appendMarkdown(`$(history) ${u.note}\n\n`);

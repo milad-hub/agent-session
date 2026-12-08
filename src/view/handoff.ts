@@ -5,7 +5,7 @@ import * as vscode from 'vscode';
 import { sources } from '../sources';
 import { codexClient } from '../sources/codex/client';
 import type { Item, Kind } from '../sources/types';
-import { runInTerminal, safeId } from '../util/ui';
+import { safeId } from '../util/ui';
 
 export interface Brief {
   prompts: string[];
@@ -16,9 +16,9 @@ export interface Brief {
 const CAP = 30 * 1024;
 const REPLIES = 5;
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
-const CLI: Record<Kind, { command: string; vendor: string }> = {
-  claude: { command: 'claude', vendor: 'Anthropic' },
-  codex: { command: 'codex', vendor: 'OpenAI' },
+const TARGET: Record<Kind, { extension: string; vendor: string }> = {
+  claude: { extension: 'anthropic.claude-code', vendor: 'Anthropic' },
+  codex: { extension: 'openai.chatgpt', vendor: 'OpenAI' },
 };
 
 function texts(content: unknown): string[] {
@@ -132,12 +132,13 @@ export function renderBrief(item: Item, brief: Brief, gitBranch?: string): strin
 export async function continueIn(item: Item, storage: string): Promise<void> {
   const target: Kind = item.kind === 'claude' ? 'codex' : 'claude';
   const to = sources[target];
-  if (!to.installed()) throw new Error(`${to.name} is not installed.`);
+  if (!vscode.extensions.getExtension(TARGET[target].extension))
+    throw new Error(`The ${to.name} extension is not installed.`);
   const ok = await vscode.window.showWarningMessage(
     `Continue "${item.label}" in ${to.name}?`,
     {
       modal: true,
-      detail: `A brief with this session's prompts, last replies and edited files is written to disk and given to ${to.name}, so it is sent to ${CLI[target].vendor}. Prompts may contain secrets.`,
+      detail: `A brief with this session's prompts, last replies and edited files is written to disk and given to ${to.name}, so it is sent to ${TARGET[target].vendor}. Prompts may contain secrets.`,
     },
     'Continue',
   );
@@ -147,10 +148,24 @@ export async function continueIn(item: Item, storage: string): Promise<void> {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${item.kind}-${safeId(item.id)}.md`);
   fs.writeFileSync(file, renderBrief(item, brief, branch(item.folder)));
-  runInTerminal(
-    to.name,
-    CLI[target].command,
-    [`"Continue the work described in ${file}. Read it first."`],
-    item.folder,
+  const prompt = `Continue the work described in ${file}. Read it first.`;
+  if (target === 'claude') {
+    await vscode.commands.executeCommand(
+      'claude-vscode.editor.open',
+      undefined,
+      prompt,
+      undefined,
+      undefined,
+      undefined,
+      {
+        programmatic: 'honor-preferred-location',
+      },
+    );
+    return;
+  }
+  await vscode.env.clipboard.writeText(prompt);
+  await vscode.commands.executeCommand('chatgpt.newCodexPanel');
+  vscode.window.showInformationMessage(
+    'Agent Session: the prompt is on the clipboard. Paste it into the new Codex chat.',
   );
 }

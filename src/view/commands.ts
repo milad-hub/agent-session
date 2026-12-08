@@ -5,6 +5,7 @@ import { sources } from '../sources';
 import { unverifiedFolder } from '../sources/claude';
 import type { Item, Kind } from '../sources/types';
 import { workspacePaths } from '../util/paths';
+import { relativeTime } from '../util/time';
 import { confirmOverwrite, report } from '../util/ui';
 import type { SessionArg, SessionsView } from './sessionsView';
 
@@ -27,6 +28,24 @@ export async function openSession(session: Item, listed: Item[] = [], inTerminal
   } catch (e) {
     report(e);
   }
+}
+
+export async function openRecent(provider: SessionsView): Promise<void> {
+  const lists = await Promise.all(provider.kinds.map((kind) => provider.items(kind).catch(() => [] as Item[])));
+  const items = lists.flat().sort((a, b) => b.mtimeMs - a.mtimeMs);
+  if (!items.length) {
+    vscode.window.showInformationMessage('No sessions to open.');
+    return;
+  }
+  const pick = await vscode.window.showQuickPick(
+    items.map((s) => ({
+      label: s.label,
+      description: [sources[s.kind].name, relativeTime(s.mtimeMs), provider.place(s)].filter(Boolean).join(' · '),
+      session: s,
+    })),
+    { placeHolder: 'Open a recent session', matchOnDescription: true },
+  );
+  if (pick) await openSession(pick.session, provider.cache[pick.session.kind]);
 }
 
 function describe(sessions: Item[]): string {

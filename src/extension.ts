@@ -16,6 +16,7 @@ import {
   deleteSessions,
   exportSessions,
   importSessions,
+  openRecent,
   openSession,
   renameSession,
 } from './view/commands';
@@ -141,6 +142,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand('agentSession.export', (arg?: SessionArg) => exportSessions(provider, arg)),
     vscode.commands.registerCommand('agentSession.import', () => importSessions(provider)),
+    vscode.commands.registerCommand('agentSession.openRecent', () => openRecent(provider)),
     vscode.commands.registerCommand('agentSession.resumeInTerminal', async (arg?: SessionArg) => {
       const item = await provider.target(arg);
       if (item) await openSession(item, provider.cache[item.kind], true);

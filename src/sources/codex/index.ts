@@ -58,13 +58,15 @@ export const codex: SessionSource = {
   kind: 'codex',
   name: 'Codex',
   async list(archived) {
-    const current = workspacePaths().map(normalizePath);
+    const folders = workspacePaths();
+    if (!folders.length) return [];
+    const current = folders.map(normalizePath);
     const threads: Thread[] = [];
     let cursor = null;
     do {
       const page = await codexClient.call(
         'thread/list',
-        archived ? { limit: 200, cursor, archived } : { limit: 200, cursor },
+        archived ? { limit: 200, cursor, cwd: folders, archived } : { limit: 200, cursor, cwd: folders },
       );
       threads.push(...page.data);
       cursor = page.nextCursor;

@@ -90,10 +90,26 @@ describe('codex source', () => {
         size: undefined,
       },
     ]);
-    expect(m.codexClient.call).toHaveBeenNthCalledWith(1, 'thread/list', { limit: 200, cursor: null });
-    expect(m.codexClient.call).toHaveBeenNthCalledWith(2, 'thread/list', { limit: 200, cursor: 'c2' });
+    expect(m.codexClient.call).toHaveBeenNthCalledWith(1, 'thread/list', {
+      limit: 200,
+      cursor: null,
+      cwd: [workspace],
+    });
+    expect(m.codexClient.call).toHaveBeenNthCalledWith(2, 'thread/list', {
+      limit: 200,
+      cursor: 'c2',
+      cwd: [workspace],
+    });
     await m.codex.list(true);
-    expect(m.codexClient.call).toHaveBeenNthCalledWith(3, 'thread/list', { limit: 200, cursor: null, archived: true });
+    expect(m.codexClient.call).toHaveBeenNthCalledWith(3, 'thread/list', {
+      limit: 200,
+      cursor: null,
+      cwd: [workspace],
+      archived: true,
+    });
+    mock.setWorkspaceFolders([]);
+    expect(await m.codex.list()).toEqual([]);
+    expect(m.codexClient.call).toHaveBeenCalledTimes(4);
   });
 
   it('maps rate limits, credits and the account', async () => {

@@ -119,7 +119,7 @@ describe('refresh', () => {
           place: '',
           when: NOW - 2 * 3600 * 1000,
           date: '15 Jun, 10:00',
-          tooltip: `Title a\nLast used: ${new Date(NOW - 2 * 3600 * 1000).toLocaleString()}\n2 KB\na`,
+          tooltip: `Title a\nLast used: ${new Date(NOW - 2 * 3600 * 1000).toLocaleString('en-GB')}\n2 KB\na`,
         },
         {
           key: 'claude:/x/b.jsonl',
@@ -129,7 +129,7 @@ describe('refresh', () => {
           place: '',
           when: NOW - 30 * 1000,
           date: '15 Jun, 11:59',
-          tooltip: `Title b\nLast used: ${new Date(NOW - 30 * 1000).toLocaleString()}\nb`,
+          tooltip: `Title b\nLast used: ${new Date(NOW - 30 * 1000).toLocaleString('en-GB')}\nb`,
         },
       ],
     });

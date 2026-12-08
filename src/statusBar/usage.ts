@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import type { Kind, Usage } from '../sources/types';
-import { clock, relativeTime } from '../util/time';
+import { clock, locale, relativeTime } from '../util/time';
 import type { SessionsView } from '../view/sessionsView';
 
 const HOUR = 60 * 60 * 1000;
@@ -23,7 +23,7 @@ export function usageTooltip(kind: Kind, u: Usage): vscode.MarkdownString {
       continue;
     }
     const when = l.resetsAt
-      ? ` · resets in **${clock(l.resetsAt - Date.now())}** (${new Date(l.resetsAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })})`
+      ? ` · resets in **${clock(l.resetsAt - Date.now())}** (${new Date(l.resetsAt).toLocaleString(locale(), { weekday: 'short', hour: 'numeric', minute: '2-digit' })})`
       : '';
     md.appendMarkdown(`${l.label}: **${l.percent}%** used${when}\n\n`);
   }

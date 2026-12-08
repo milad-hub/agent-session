@@ -53,7 +53,7 @@ const disposable = (): Disposable => ({ dispose: jest.fn() });
 
 export const settings: Record<string, unknown> = {};
 
-export const env = { openExternal: jest.fn(), clipboard: { writeText: jest.fn() } };
+export const env = { language: 'en-GB', openExternal: jest.fn(), clipboard: { writeText: jest.fn() } };
 
 export const workspace = {
   workspaceFolders: undefined as { uri: Uri; name: string; index: number }[] | undefined,

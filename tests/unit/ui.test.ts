@@ -70,7 +70,7 @@ describe('webview html', () => {
 
 describe('status bar', () => {
   const resetLabel = (ms: number) =>
-    new Date(ms).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    new Date(ms).toLocaleString('en-GB', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
   it('builds the tooltip', () => {
     const resetsAt = NOW + 3 * 3600 * 1000;

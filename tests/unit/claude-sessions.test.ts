@@ -184,6 +184,27 @@ describe('changes', () => {
     expect(Math.abs(fs.statSync(file).mtimeMs - before.mtimeMs)).toBeLessThan(1);
   });
 
+  it('shows the new title at once and keeps a newer write by someone else', async () => {
+    mock.setWorkspaceFolders([workspace]);
+    const file = session('busy', { type: 'user' });
+    const old = new Date(Date.now() - 3600 * 1000);
+    fs.utimesSync(file, old, old);
+    expect((await m.claude.list()).find((s: any) => s.id === uuid('busy')).label).not.toBe('Fresh');
+    const real = realFs.appendFileSync;
+    const append = jest.spyOn(realFs, 'appendFileSync').mockImplementation((f, data) => {
+      real(f, data);
+      real(f, JSON.stringify({ type: 'assistant' }) + '\n');
+    });
+    try {
+      await m.claude.rename({ id: uuid('busy'), file }, 'Fresh');
+    } finally {
+      append.mockRestore();
+    }
+    expect(fs.statSync(file).mtimeMs).toBeGreaterThan(old.getTime() + 1000);
+    await m.claude.rename({ id: uuid('busy'), file }, 'Fresh');
+    expect((await m.claude.list()).find((s: any) => s.id === uuid('busy')).label).toBe('Fresh');
+  });
+
   it('adds a newline first when the file does not end with one', async () => {
     const id = uuid('nonl');
     const file = path.join(projectDir, `${id}.jsonl`);

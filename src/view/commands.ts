@@ -258,6 +258,11 @@ export async function renameSession(provider: SessionsView, arg?: SessionArg): P
   if (!name || !name.trim() || name.trim() === target.label) return;
   try {
     await sources[target.kind].rename(target, name.trim());
+    if (target.kind === 'claude' && recent(target)) {
+      vscode.window.showWarningMessage(
+        'Renamed. If this session is open in Claude Code, Claude Code may write its old title back; rename it there with /rename instead.',
+      );
+    }
   } catch (e) {
     report(e);
   }

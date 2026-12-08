@@ -349,6 +349,12 @@ describe('activate', () => {
 
     await command('agentSession.rename')({ key: 'claude:/x/a.jsonl' });
     expect(mock.window.showInputBox).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'New session name' }));
+    const rename = jest.spyOn(m.claude, 'rename').mockResolvedValue(undefined);
+    mock.window.showInputBox.mockResolvedValueOnce('Renamed');
+    await command('agentSession.rename')({ key: 'claude:/x/a.jsonl' });
+    expect(rename).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), 'Renamed');
+    expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(expect.stringMatching(/^Renamed\. .*\/rename/));
+    rename.mockRestore();
     mock.window.showWarningMessage.mockResolvedValue(undefined);
     await command('agentSession.delete')({ key: 'claude:/x/a.jsonl' });
     expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(

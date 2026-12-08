@@ -4,7 +4,7 @@ import * as vscode from 'vscode';
 import { sources } from '../sources';
 import { unverifiedFolder } from '../sources/claude';
 import type { Item } from '../sources/types';
-import { report } from '../util/ui';
+import { confirmOverwrite, report } from '../util/ui';
 import type { SessionArg, SessionsView } from './sessionsView';
 
 export async function openSession(session: Item, listed: Item[] = []): Promise<void> {
@@ -288,6 +288,7 @@ export async function exportSessions(provider: SessionsView, arg?: SessionArg): 
   let count = 0;
   for (const s of sessions) {
     try {
+      if (s.file && !(await confirmOverwrite(path.join(dest, path.basename(s.file))))) continue;
       sources[s.kind].exportTo(s, dest);
       count++;
     } catch (e) {
@@ -307,7 +308,10 @@ export async function importSessions(provider: SessionsView): Promise<void> {
   });
   if (!files) return;
   try {
-    const count = await source.importFiles(files.map((f) => f.fsPath));
+    const count = await source.importFiles(
+      files.map((f) => f.fsPath),
+      provider.flagged('locked'),
+    );
     vscode.window.showInformationMessage(`Imported ${count} ${source.name} session(s)`);
   } catch (e) {
     report(e);

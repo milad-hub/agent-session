@@ -179,10 +179,11 @@ describe('codex source', () => {
   it('imports into the day folder from the file name, or today', async () => {
     jest.useFakeTimers({ now: new Date(2026, 4, 6, 12) });
     const dir = fs.mkdtempSync(path.join(home.root, 'import-'));
-    const dated = path.join(dir, 'rollout-2025-11-09T08-00-00-abc.jsonl');
+    const dated = path.join(dir, `rollout-2025-11-09T08-00-00-${uuid('abc')}.jsonl`);
     const undated = path.join(dir, 'thread.jsonl');
-    fs.writeFileSync(dated, 'a');
-    fs.writeFileSync(undated, 'b');
+    const meta = (id: string, cwd = workspace) => JSON.stringify({ type: 'session_meta', payload: { id, cwd } }) + '\n';
+    fs.writeFileSync(dated, meta(uuid('abc')));
+    fs.writeFileSync(undated, meta(uuid('und')));
     expect(m.codexDayDir(dated)).toBe(path.join(m.codexSessionsDir, '2025', '11', '09'));
     expect(m.codexDayDir(undated)).toBe(path.join(m.codexSessionsDir, '2026', '05', '06'));
     expect(await m.codex.importFiles([dated, undated])).toBe(2);
@@ -190,6 +191,37 @@ describe('codex source', () => {
     mock.window.showWarningMessage.mockResolvedValueOnce(undefined);
     expect(await m.codex.importFiles([dated])).toBe(0);
     jest.useRealTimers();
+  });
+
+  it('checks the first record, skips locked threads, reuses an existing rollout and names other folders', async () => {
+    mock.setWorkspaceFolders([workspace]);
+    const dir = fs.mkdtempSync(path.join(home.root, 'import-'));
+    const write = (name: string, text: string) => (fs.writeFileSync(path.join(dir, name), text), path.join(dir, name));
+    const meta = (id: string, cwd?: string) =>
+      JSON.stringify({ type: 'session_meta', payload: { id, ...(cwd && { cwd }) } }) + '\n';
+    const old = path.join(m.codexSessionsDir, '2024', '01', '01', `rollout-2024-01-01T00-00-00-${uuid('same')}.jsonl`);
+    fs.mkdirSync(path.dirname(old), { recursive: true });
+    fs.writeFileSync(old, 'old');
+    const files = [
+      write('junk.jsonl', 'nope'),
+      write('other.jsonl', JSON.stringify({ type: 'event' }) + '\n'),
+      write(`rollout-2026-01-01T00-00-00-${uuid('lck')}.jsonl`, meta(uuid('lck'), workspace)),
+      write(`rollout-2026-02-02T00-00-00-${uuid('same')}.jsonl`, meta(uuid('same'), '/elsewhere')),
+      write(`rollout-2026-03-03T00-00-00-${uuid('bare')}.jsonl`, meta(uuid('bare'))),
+    ];
+    mock.window.showWarningMessage.mockResolvedValueOnce('Overwrite');
+    expect(await m.codex.importFiles(files, new Set([uuid('lck')]))).toBe(2);
+    expect(fs.readFileSync(old, 'utf8')).toContain('/elsewhere');
+    expect(fs.existsSync(path.join(m.codexSessionsDir, '2026', '02', '02'))).toBe(false);
+    expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(
+      `Skipped: junk.jsonl (not a Codex session), other.jsonl (not a Codex session), rollout-2026-01-01T00-00-00-${uuid('lck')}.jsonl (locked).`,
+    );
+    expect(mock.window.showInformationMessage).toHaveBeenLastCalledWith(
+      'Imported session(s) of another folder, listed only when that folder is open: /elsewhere.',
+    );
+    fs.mkdirSync(path.join(dir, 'folder.jsonl'));
+    expect(await m.codex.importFiles([path.join(dir, 'folder.jsonl')])).toBe(0);
+    expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith('Skipped: folder.jsonl (not a Codex session).');
   });
 
   it('opens in the Codex editor when the extension is installed, else in a terminal', async () => {

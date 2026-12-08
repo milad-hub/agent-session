@@ -590,6 +590,45 @@ describe('import', () => {
     expect(await m.claude.importFiles([exported('dup', false)])).toBe(1);
   });
 
+  it('skips locked sessions and files that are not sessions, and replaces the sidecar folder', async () => {
+    const side = path.join(projectDir, uuid('rep'));
+    session('rep', { type: 'user' });
+    fs.mkdirSync(side, { recursive: true });
+    fs.writeFileSync(path.join(side, 'old.txt'), 'o');
+    const junk = exported('junk', false);
+    fs.writeFileSync(junk, 'not json\n');
+    mock.window.showWarningMessage.mockResolvedValueOnce('Overwrite');
+    const count = await m.claude.importFiles(
+      [exported('lck', false), junk, exported('rep', true)],
+      new Set([uuid('lck')]),
+    );
+    expect(count).toBe(1);
+    expect(fs.readdirSync(side)).toEqual(['side.txt']);
+    expect(fs.existsSync(path.join(projectDir, `${uuid('lck')}.jsonl`))).toBe(false);
+    expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(
+      `Skipped: ${uuid('lck')}.jsonl (locked), ${uuid('junk')}.jsonl (not a Claude Code session).`,
+    );
+    mock.window.showWarningMessage.mockResolvedValueOnce('Overwrite');
+    expect(await m.claude.importFiles([exported('rep', false)])).toBe(1);
+    expect(fs.existsSync(side)).toBe(false);
+  });
+
+  it('leaves the existing session alone when a copy fails', async () => {
+    session('half', { type: 'ai-title', aiTitle: 'keep' });
+    const src = exported('half', true);
+    const cp = jest.spyOn(realFs, 'cpSync').mockImplementation(() => {
+      throw new Error('disk full');
+    });
+    mock.window.showWarningMessage.mockResolvedValueOnce('Overwrite');
+    try {
+      await expect(m.claude.importFiles([src])).rejects.toThrow('disk full');
+    } finally {
+      cp.mockRestore();
+    }
+    expect(fs.readFileSync(path.join(projectDir, `${uuid('half')}.jsonl`), 'utf8')).toContain('keep');
+    expect(fs.readdirSync(projectDir).filter((n) => n.endsWith('.importing'))).toEqual([]);
+  });
+
   it('asks which folder when several are open', async () => {
     const second = path.join(home.root, 'Other');
     mock.setWorkspaceFolders([workspace, second]);

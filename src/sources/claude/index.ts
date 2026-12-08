@@ -44,6 +44,33 @@ function openInClaude(sessionId: string | undefined) {
   );
 }
 
+function firstRecord(file: string): boolean {
+  try {
+    const record = JSON.parse(readChunk(file, 0, 64 * 1024).split('\n')[0]);
+    return typeof record === 'object' && record !== null && !Array.isArray(record);
+  } catch {
+    return false;
+  }
+}
+
+function swapIn(source: string, dest: string, dir: string | undefined): void {
+  const destDir = sidecarDir(dest);
+  const tempFile = `${dest}.importing`;
+  const tempDir = `${destDir}.importing`;
+  fs.rmSync(tempDir, { recursive: true, force: true });
+  try {
+    fs.copyFileSync(source, tempFile);
+    if (dir) fs.cpSync(dir, tempDir, { recursive: true });
+  } catch (e) {
+    fs.rmSync(tempFile, { force: true });
+    fs.rmSync(tempDir, { recursive: true, force: true });
+    throw e;
+  }
+  fs.rmSync(destDir, { recursive: true, force: true });
+  if (dir) fs.renameSync(tempDir, destDir);
+  fs.renameSync(tempFile, dest);
+}
+
 interface ExtraUsage {
   monthly_limit?: number | null;
   used_credits?: number | null;
@@ -371,10 +398,13 @@ export const claude: SessionSource = {
     plainDir(target);
     const hasDir = plainDir(dir);
     fs.copyFileSync(file, copy);
-    if (hasDir) fs.cpSync(dir, target, { recursive: true });
+    if (hasDir) {
+      fs.rmSync(target, { recursive: true, force: true });
+      fs.cpSync(dir, target, { recursive: true });
+    }
   },
 
-  async importFiles(files) {
+  async importFiles(files, locked = new Set()) {
     const folders = vscode.workspace.workspaceFolders || [];
     if (!folders.length) {
       vscode.window.showErrorMessage('Open a folder first: sessions are imported into the current repo.');
@@ -413,13 +443,22 @@ export const claude: SessionSource = {
     });
     if (!plan.length) return 0;
     fs.mkdirSync(target, { recursive: true });
+    const skipped: string[] = [];
     let count = 0;
     for (const { f, dest, dir } of plan) {
+      if (locked.has(path.basename(f, '.jsonl'))) {
+        skipped.push(`${path.basename(f)} (locked)`);
+        continue;
+      }
+      if (!firstRecord(f)) {
+        skipped.push(`${path.basename(f)} (not a Claude Code session)`);
+        continue;
+      }
       if (!(await confirmOverwrite(dest))) continue;
-      fs.copyFileSync(f, dest);
-      if (dir) fs.cpSync(dir, sidecarDir(dest), { recursive: true });
+      swapIn(f, dest, dir);
       count++;
     }
+    if (skipped.length) vscode.window.showWarningMessage(`Skipped: ${skipped.join(', ')}.`);
     return count;
   },
 };

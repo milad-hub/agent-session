@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { fileSize } from '../../util/files';
+import { fileSize, readChunk, SESSION_ID } from '../../util/files';
 import { codexSessionsDir, normalizePath, workspacePaths } from '../../util/paths';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
@@ -32,6 +32,26 @@ export function codexDayDir(file: string): string {
     ? m.slice(1)
     : [String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')];
   return path.join(codexSessionsDir, y, mo, da);
+}
+
+function rolloutMeta(file: string): { id: string; cwd?: string } | undefined {
+  try {
+    if (!fs.lstatSync(file).isFile()) return undefined;
+    const record = JSON.parse(readChunk(file, 0, 64 * 1024).split('\n')[0]);
+    const id = record?.type === 'session_meta' ? record.payload?.id : undefined;
+    if (typeof id !== 'string' || !SESSION_ID.test(id)) return undefined;
+    return { id, cwd: typeof record.payload.cwd === 'string' ? record.payload.cwd : undefined };
+  } catch {
+    return undefined;
+  }
+}
+
+function findRollout(id: string): string | undefined {
+  if (!fs.existsSync(codexSessionsDir)) return undefined;
+  const name = (fs.readdirSync(codexSessionsDir, { recursive: true }) as string[]).find((n) =>
+    n.endsWith(`-${id}.jsonl`),
+  );
+  return name && path.join(codexSessionsDir, name);
 }
 
 export const codex: SessionSource = {
@@ -129,15 +149,35 @@ export const codex: SessionSource = {
     fs.copyFileSync(item.file, path.join(dest, path.basename(item.file)));
   },
 
-  async importFiles(files) {
+  async importFiles(files, locked = new Set()) {
+    const current = workspacePaths().map(normalizePath);
+    const skipped: string[] = [];
+    const elsewhere = new Set<string>();
     let count = 0;
     for (const f of files) {
-      const dir = codexDayDir(f);
-      fs.mkdirSync(dir, { recursive: true });
-      const dest = path.join(dir, path.basename(f));
+      const meta = rolloutMeta(f);
+      if (!meta) {
+        skipped.push(`${path.basename(f)} (not a Codex session)`);
+        continue;
+      }
+      if (locked.has(meta.id)) {
+        skipped.push(`${path.basename(f)} (locked)`);
+        continue;
+      }
+      const dest = findRollout(meta.id) ?? path.join(codexDayDir(f), path.basename(f));
       if (!(await confirmOverwrite(dest))) continue;
-      fs.copyFileSync(f, dest);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      const temp = `${dest}.importing`;
+      fs.copyFileSync(f, temp);
+      fs.renameSync(temp, dest);
       count++;
+      if (meta.cwd && !current.includes(normalizePath(meta.cwd))) elsewhere.add(meta.cwd);
+    }
+    if (skipped.length) vscode.window.showWarningMessage(`Skipped: ${skipped.join(', ')}.`);
+    if (elsewhere.size) {
+      vscode.window.showInformationMessage(
+        `Imported session(s) of another folder, listed only when that folder is open: ${[...elsewhere].join(', ')}.`,
+      );
     }
     return count;
   },

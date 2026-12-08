@@ -63,6 +63,7 @@ export function load(): any {
       installedKinds: src('sources').installedKinds,
       SessionsView: src('view/sessionsView').SessionsView,
       openSession: commands.openSession,
+      openRecent: commands.openRecent,
       removeSessions: commands.removeSessions,
       archiveSessions: commands.archiveSessions,
       unarchiveSessions: commands.unarchiveSessions,

@@ -135,6 +135,11 @@
         "icon": "$(history)"
       },
       {
+        "command": "agentSession.openRecent",
+        "title": "Open Recent Session…",
+        "category": "Agent Session"
+      },
+      {
         "command": "agentSession.open",
         "title": "Open"
       },
@@ -786,6 +791,13 @@
           "fontCharacter": "\\E032"
         }
       }
-    }
+    },
+    "keybindings": [
+      {
+        "command": "agentSession.openRecent",
+        "key": "ctrl+alt+shift+o",
+        "mac": "cmd+alt+shift+o"
+      }
+    ]
   }
 }

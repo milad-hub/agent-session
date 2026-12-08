@@ -688,3 +688,32 @@ describe('open in', () => {
     );
   });
 });
+
+describe('open recent', () => {
+  it('lists the sessions of every tool, newest first, and opens the pick', async () => {
+    const view = provider();
+    m.codex.list = jest.fn(async () => [session('c', NOW - 1000)]);
+    m.claude.open = jest.fn();
+    mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
+      expect(items.map((i) => [i.label, i.description])).toEqual([
+        ['Title c', 'Codex · now'],
+        ['Title fresh', 'Claude Code · 12h'],
+        ['Title week', 'Claude Code · 8d'],
+        ['Title month', 'Claude Code · 40d'],
+        ['Title lockedOld', 'Claude Code · 40d'],
+      ]);
+      return items[1];
+    });
+    await m.openRecent(view);
+    expect(m.claude.open).toHaveBeenCalledWith(expect.objectContaining({ id: 'fresh' }), false);
+    mock.window.showQuickPick.mockResolvedValueOnce(undefined);
+    await m.openRecent(view);
+    expect(m.claude.open).toHaveBeenCalledTimes(1);
+    m.claude.list = jest.fn(async () => {
+      throw new Error('x');
+    });
+    m.codex.list = jest.fn(async () => []);
+    await m.openRecent(view);
+    expect(mock.window.showInformationMessage).toHaveBeenLastCalledWith('No sessions to open.');
+  });
+});

@@ -221,6 +221,7 @@ describe('activate', () => {
       'agentSession.hideHidden',
       'agentSession.export',
       'agentSession.import',
+      'agentSession.openRecent',
       'agentSession.resumeInTerminal',
       'agentSession.copyResumeCommand',
       'agentSession.revealFile',
@@ -232,7 +233,7 @@ describe('activate', () => {
       [m.codexSessionsDir, '**/*.jsonl'],
       [path.dirname(m.claudeAccountFile), path.basename(m.claudeAccountFile)],
     ]);
-    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 1 + 25);
+    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 1 + 26);
   });
 
   it('detects a tool installed after activation without a reload', () => {
@@ -435,6 +436,8 @@ describe('activate', () => {
     expect(provider.archived).toBe(true);
     command('agentSession.showActive')();
     expect(provider.archived).toBe(false);
+    mock.window.showQuickPick.mockResolvedValueOnce(undefined);
+    await command('agentSession.openRecent')();
     command('agentSession.showHidden')();
     expect(provider.showHidden).toBe(true);
     command('agentSession.hideHidden')();

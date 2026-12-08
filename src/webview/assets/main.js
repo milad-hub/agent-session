@@ -19,13 +19,10 @@ let loading = true;
 let archived = false;
 let selected = new Set();
 let anchor = null;
-const usageBox = document.getElementById('usage');
 const usageBody = document.getElementById('usage-body');
 const saved = vscode.getState() || {};
 const remember = change => vscode.setState({ ...(vscode.getState() || {}), ...change });
 search.value = saved.q || '';
-usageBox.open = saved.usageOpen !== false;
-usageBox.addEventListener('toggle', () => remember({ usageOpen: usageBox.open }));
 const usage = {};
 document.getElementById('new').addEventListener('click', () => vscode.postMessage({ type: 'new' }));
 

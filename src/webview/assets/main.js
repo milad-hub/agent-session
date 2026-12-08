@@ -215,6 +215,8 @@ function button(cmd, icon, title, key) {
 function row(s) {
   const el = document.createElement('div');
   el.className = 'row' + (selected.has(s.key) ? ' selected' : '');
+  if (selected.has(s.key)) el.setAttribute('aria-current', 'true');
+  el.dataset.key = s.key;
   el.title = s.tooltip;
   el.dataset.vscodeContext = JSON.stringify({ webviewSection: 'session', key: s.key, agentSessionPinned: s.pinned, agentSessionLocked: s.locked, agentSessionKind: tab, agentSessionArchived: archived, preventDefaultContextMenuItems: true });
   const icon = document.createElement('span');
@@ -290,6 +292,8 @@ function render() {
     return message(sessions.length ? 'No matching sessions.' : archived ? 'No archived sessions for this repo.' : 'No sessions for this repo.');
   }
   list.replaceChildren(...items.map(row));
+  const current = anchor && [...list.children].find(el => el.dataset.key === anchor);
+  if (current && current.scrollIntoView) current.scrollIntoView({ block: 'nearest' });
 }
 
 list.addEventListener('keydown', e => {
@@ -310,6 +314,16 @@ list.addEventListener('keydown', e => {
     vscode.postMessage({ type: 'cmd', cmd: 'delete', key: target });
   } else if (e.key === 'F2' && target && !archived) {
     vscode.postMessage({ type: 'cmd', cmd: 'rename', key: target, single: true });
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && e.target !== search) {
+    e.preventDefault();
+    search.focus();
+  } else if (e.key === 'Escape' && e.target === search && search.value) {
+    search.value = '';
+    search.dispatchEvent(new Event('input'));
   }
 });
 

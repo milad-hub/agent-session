@@ -29,7 +29,7 @@ Tests run against a mock of the VS Code API (`tests/fixtures/mocks/vscode.ts`) a
 ## Rules that are easy to break
 
 - **Extension ID and command IDs.** `name` and `publisher` form the extension ID, and VS Code keys the pins and locks users have saved by it, so changing either drops that state: never rename them without a migration. The `agentSession.*` command IDs only affect keybindings, but renaming them breaks those too.
-- **README.md is the specification.** Every change updates its feature table, the data-format sections it touches, and the version history.
+- **README.md is the specification.** Every change updates its feature table and the data-format sections it touches, and CHANGELOG.md gets a line under Unreleased.
 - **No comments in code.** Names carry the meaning.
 - **No runtime dependencies.** Development tools only.
 

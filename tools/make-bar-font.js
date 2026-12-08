@@ -26,10 +26,12 @@ function pill(x, y, w, h, clockwise) {
 }
 
 function glyph(i) {
-  const track = pill(40, 110, W - 80, 780, false) + ' ' + pill(115, 185, W - 230, 630, true);
-  const inner = W - 370;
-  const fillW = i === 0 ? 0 : Math.max(490, (inner * i) / steps);
-  return track + (fillW ? ' ' + pill(185, 255, fillW, 490, false) : '');
+  const inner = W - 80;
+  const fillW = i === 0 ? 0 : Math.max(420, (inner * i) / steps);
+  const fill = fillW ? pill(40, 290, fillW, 420, false) : '';
+  const rest = inner - fillW;
+  const track = rest > 140 ? pill(40 + fillW + (fillW ? 60 : 0), 430, rest - (fillW ? 60 : 0), 140, false) : '';
+  return [fill, track].filter(Boolean).join(' ');
 }
 
 const glyphs = [];

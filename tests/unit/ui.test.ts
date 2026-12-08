@@ -56,7 +56,7 @@ describe('webview html', () => {
   it('keeps the panel structure', () => {
     const html = m.html('claude', ['claude']);
     for (const part of [
-      '<details id="usage"><summary>Account &amp; Usage</summary><div id="usage-body"></div></details>',
+      '<details id="usage"><summary>Account and usage</summary><div id="usage-body"></div></details>',
       'New session</button>',
       '<input id="search" type="text" placeholder="Search sessions" spellcheck="false">',
       '<div id="list" tabindex="0"></div>',

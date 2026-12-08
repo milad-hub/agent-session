@@ -97,8 +97,8 @@ describe('items and selection', () => {
 describe('refresh', () => {
   it('posts loading, then the rows with time and tooltip', async () => {
     m.claude.list = jest.fn(async () => [
-      session('a', NOW - 2 * 3600 * 1000),
-      session('b', NOW - 30 * 1000, { size: undefined }),
+      session('a', NOW - 2 * 3600 * 1000, { prompt: 'do  it\nnow' }),
+      session('b', NOW - 30 * 1000, { size: undefined, prompt: ` ${'x'.repeat(250)}` }),
     ]);
     const view = new m.SessionsView(context(home.root, { pinned: ['a'] }));
     const web = fakeView();
@@ -122,7 +122,7 @@ describe('refresh', () => {
           missing: false,
           when: NOW - 2 * 3600 * 1000,
           date: '15 Jun, 10:00',
-          tooltip: `Title a\nLast used: ${new Date(NOW - 2 * 3600 * 1000).toLocaleString('en-GB')}\n2 KB\na`,
+          tooltip: `Title a\nPrompt: do it now\nLast used: ${new Date(NOW - 2 * 3600 * 1000).toLocaleString('en-GB')}\n2 KB\na`,
         },
         {
           key: 'claude:/x/b.jsonl',
@@ -134,7 +134,7 @@ describe('refresh', () => {
           missing: false,
           when: NOW - 30 * 1000,
           date: '15 Jun, 11:59',
-          tooltip: `Title b\nLast used: ${new Date(NOW - 30 * 1000).toLocaleString('en-GB')}\nb`,
+          tooltip: `Title b\nPrompt: ${'x'.repeat(199)}…\nLast used: ${new Date(NOW - 30 * 1000).toLocaleString('en-GB')}\nb`,
         },
       ],
     });

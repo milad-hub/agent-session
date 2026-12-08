@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-type Entry = { mtimeMs: number; size: number; title: string; cwd?: string; empty?: boolean };
+type Entry = { mtimeMs: number; size: number; title: string; cwd?: string; empty?: boolean; prompt?: string };
 
 const titleCache = new Map<string, Entry>();
 let store: string | undefined;
@@ -80,13 +80,14 @@ export async function claudeMeta(file: string, stat: fs.Stats): Promise<Entry> {
   } finally {
     await handle.close();
   }
+  const prompt: string | undefined = lastRecord(all, 'last-prompt')?.lastPrompt;
   const title =
     lastRecord(all, 'custom-title')?.customTitle ||
     lastRecord(all, 'ai-title')?.aiTitle ||
-    lastRecord(all, 'last-prompt')?.lastPrompt ||
+    prompt ||
     path.basename(file, '.jsonl');
   const empty = !headTailCovers(stat) ? false : !all.some((line) => line.includes('"type":"user"'));
-  const entry: Entry = { mtimeMs: stat.mtimeMs, size: stat.size, title, cwd: firstCwd(all), empty };
+  const entry: Entry = { mtimeMs: stat.mtimeMs, size: stat.size, title, cwd: firstCwd(all), empty, prompt };
   titleCache.set(file, entry);
   dirty = true;
   return entry;

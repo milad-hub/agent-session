@@ -67,15 +67,41 @@ describe('titles', () => {
     expect(big2.label).toBe('from tail');
   });
 
-  it('caches a title by file and modification time', () => {
+  it('caches a title by file and modification time', async () => {
     const file = session('cached', { type: 'ai-title', aiTitle: 'one' });
     fs.utimesSync(file, 1_700_000_000, 1_700_000_000);
-    expect(m.claudeTitle(file, fs.statSync(file))).toBe('one');
+    expect(await m.claudeTitle(file, fs.statSync(file))).toBe('one');
     fs.writeFileSync(file, jsonl({ type: 'ai-title', aiTitle: 'two' }));
     fs.utimesSync(file, 1_700_000_000, 1_700_000_000);
-    expect(m.claudeTitle(file, fs.statSync(file))).toBe('one');
+    expect(await m.claudeTitle(file, fs.statSync(file))).toBe('one');
     fs.utimesSync(file, 1_700_000_001, 1_700_000_001);
-    expect(m.claudeTitle(file, fs.statSync(file))).toBe('two');
+    expect(await m.claudeTitle(file, fs.statSync(file))).toBe('two');
+  });
+
+  it('keeps titles across reloads in the storage file', async () => {
+    const store = path.join(home.root, 'store', 'claude-titles.json');
+    const file = session('stored', { type: 'ai-title', aiTitle: 'saved' });
+    const stat = fs.statSync(file);
+    m.saveTitles();
+    m.useTitleStore(store);
+    await m.claudeTitle(file, stat);
+    m.saveTitles();
+    m.saveTitles();
+    const saved = JSON.parse(fs.readFileSync(store, 'utf8'));
+    expect(saved[file]).toEqual({ mtimeMs: stat.mtimeMs, size: stat.size, title: 'saved' });
+    m.forgetTitle(file);
+    fs.writeFileSync(store, JSON.stringify({ ...saved, bad: null }));
+    m.useTitleStore(store);
+    fs.writeFileSync(file, jsonl({ type: 'ai-title', aiTitle: 'changed on disk' }));
+    fs.utimesSync(file, stat.atime, stat.mtime);
+    expect(await m.claudeTitle(file, { ...stat, size: stat.size } as fs.Stats)).toBe('saved');
+    m.useTitleStore(path.join(home.root, 'missing.json'));
+    m.forgetTitle(file);
+    m.useTitleStore(path.join(file, 'not-a-dir', 'x.json'));
+    await m.claudeTitle(file, fs.statSync(file));
+    m.saveTitles();
+    m.useTitleStore(store);
+    fs.rmSync(file);
   });
 
   it('reads a byte range', () => {

@@ -2,6 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { installedKinds, sources } from '../sources';
 import { lockNote } from '../sources/claude';
+import { useTitleStore } from '../sources/claude/titles';
 import { MINUTE, refreshClaudeUsage } from '../sources/claude/usageRefresh';
 import { codexClient } from '../sources/codex/client';
 import type { Item, Kind, SessionSource, Usage } from '../sources/types';
@@ -50,6 +51,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
   constructor(context: vscode.ExtensionContext) {
     this.state = context.globalState;
     this.storageDir = context.globalStorageUri.fsPath;
+    useTitleStore(path.join(this.storageDir, 'claude-titles.json'));
     this.selection = new Set();
     this.kinds = installedKinds();
     const saved = this.state.get<Kind>('tab', 'claude');

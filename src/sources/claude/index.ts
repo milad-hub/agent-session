@@ -16,8 +16,8 @@ import {
 import { relativeTime } from '../../util/time';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
-import type { Credits, Limit, SessionSource, Usage } from '../types';
-import { claudeTitle, forgetTitle } from './titles';
+import type { Credits, Limit, Session, SessionSource, Usage } from '../types';
+import { claudeTitle, forgetTitle, saveTitles } from './titles';
 
 const MAX_CACHE_AGE = 60 * 60 * 1000;
 
@@ -246,27 +246,32 @@ export const claude: SessionSource = {
   installed: () => !!vscode.extensions.getExtension('anthropic.claude-code') || onPath('claude'),
   async list(archived) {
     if (archived) plainDir(claudeArchiveDir);
-    return claudeProjectDirs(archived ? claudeArchiveDir : projectsDir).flatMap(({ dir, folder }) =>
+    const found = claudeProjectDirs(archived ? claudeArchiveDir : projectsDir).flatMap(({ dir, folder }) =>
       skipFailing(() => fs.readdirSync(dir))
         .filter(isSessionFile)
         .flatMap((n) =>
           skipFailing(() => {
             const file = path.join(dir, n);
             const stat = fs.lstatSync(file);
-            if (!stat.isFile()) return [];
-            return [
-              {
-                id: path.basename(n, '.jsonl'),
-                file,
-                folder,
-                label: claudeTitle(file, stat),
-                mtimeMs: stat.mtimeMs,
-                size: stat.size,
-              },
-            ];
+            return stat.isFile() ? [{ n, file, folder, stat }] : [];
           }),
         ),
     );
+    const sessions: (Session | undefined)[] = new Array(found.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < found.length) {
+        const i = next++;
+        const { n, file, folder, stat } = found[i];
+        try {
+          const label = await claudeTitle(file, stat);
+          sessions[i] = { id: path.basename(n, '.jsonl'), file, folder, label, mtimeMs: stat.mtimeMs, size: stat.size };
+        } catch {}
+      }
+    };
+    await Promise.all(Array.from({ length: 8 }, worker));
+    saveTitles();
+    return sessions.filter((s): s is Session => !!s);
   },
 
   open(session, inTerminal) {

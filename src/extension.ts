@@ -149,7 +149,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const item = await provider.target(arg);
       if (item) await openSession(item, provider.cache[item.kind], true);
     }),
-    ...(['copyToCodex', 'copyToClaude'] as const).map((id) =>
+    ...(['continueInCodex', 'continueInClaude'] as const).map((id) =>
       vscode.commands.registerCommand(`agentSession.${id}`, async (arg?: SessionArg) => {
         const item = await provider.target(arg);
         if (item) await continueIn(item, context.globalStorageUri.fsPath).catch(report);

@@ -222,8 +222,8 @@ describe('activate', () => {
       'agentSession.import',
       'agentSession.openRecent',
       'agentSession.resumeInTerminal',
-      'agentSession.copyToCodex',
-      'agentSession.copyToClaude',
+      'agentSession.continueInCodex',
+      'agentSession.continueInClaude',
       'agentSession.copyResumeCommand',
       'agentSession.diagnostics',
       'agentSession.revealFile',
@@ -440,8 +440,8 @@ describe('activate', () => {
     expect(provider.archived).toBe(false);
     mock.window.showQuickPick.mockResolvedValueOnce(undefined);
     await command('agentSession.openRecent')();
-    await command('agentSession.copyToCodex')();
-    await command('agentSession.copyToClaude')({ key: 'claude:/x/a.jsonl' });
+    await command('agentSession.continueInCodex')();
+    await command('agentSession.continueInClaude')({ key: 'claude:/x/a.jsonl' });
     await command('agentSession.diagnostics')();
     expect(mock.env.clipboard.writeText).toHaveBeenLastCalledWith(expect.stringContaining('Agent Session: 9.9.9'));
     command('agentSession.showHidden')();

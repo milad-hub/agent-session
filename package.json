@@ -148,12 +148,12 @@
         "title": "Resume in terminal"
       },
       {
-        "command": "agentSession.copyToCodex",
-        "title": "Copy to Codex…"
+        "command": "agentSession.continueInCodex",
+        "title": "Continue in Codex…"
       },
       {
-        "command": "agentSession.copyToClaude",
-        "title": "Copy to Claude Code…"
+        "command": "agentSession.continueInClaude",
+        "title": "Continue in Claude Code…"
       },
       {
         "command": "agentSession.rename",
@@ -293,12 +293,12 @@
           "group": "0_open@1"
         },
         {
-          "command": "agentSession.copyToCodex",
+          "command": "agentSession.continueInCodex",
           "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived && agentSessionKind == 'claude'",
           "group": "0_open@2"
         },
         {
-          "command": "agentSession.copyToClaude",
+          "command": "agentSession.continueInClaude",
           "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived && agentSessionKind == 'codex'",
           "group": "0_open@2"
         },
@@ -447,11 +447,11 @@
           "when": "false"
         },
         {
-          "command": "agentSession.copyToCodex",
+          "command": "agentSession.continueInCodex",
           "when": "false"
         },
         {
-          "command": "agentSession.copyToClaude",
+          "command": "agentSession.continueInClaude",
           "when": "false"
         },
         {

@@ -134,14 +134,14 @@ export async function continueIn(item: Item, storage: string): Promise<void> {
   const to = sources[target];
   if (!to.installed()) throw new Error(`${to.name} is not installed.`);
   const ok = await vscode.window.showWarningMessage(
-    `Copy "${item.label}" to ${to.name}?`,
+    `Continue "${item.label}" in ${to.name}?`,
     {
       modal: true,
       detail: `A brief with this session's prompts, last replies and edited files is written to disk and given to ${to.name}, so it is sent to ${CLI[target].vendor}. Prompts may contain secrets.`,
     },
-    'Copy',
+    'Continue',
   );
-  if (ok !== 'Copy') return;
+  if (ok !== 'Continue') return;
   const brief = item.kind === 'claude' ? claudeBrief(item.file!) : await codexBrief(item.id);
   const dir = path.join(storage, 'handoff');
   fs.mkdirSync(dir, { recursive: true });

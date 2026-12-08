@@ -100,33 +100,46 @@ describe('handoff brief', () => {
 });
 
 describe('continueIn', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    mock.extensions.getExtension.mockReset();
+    jest.restoreAllMocks();
+  });
 
-  it('refuses when the other tool is missing', async () => {
-    jest.spyOn(m.codex, 'installed').mockReturnValue(false);
-    await expect(m.continueIn(item(), home.root)).rejects.toThrow('is not installed');
+  it('refuses when the other extension is missing', async () => {
+    mock.extensions.getExtension.mockReturnValue(undefined);
+    await expect(m.continueIn(item(), home.root)).rejects.toThrow('The Codex extension is not installed');
   });
 
   it('does nothing when the user cancels', async () => {
-    jest.spyOn(m.codex, 'installed').mockReturnValue(true);
+    mock.extensions.getExtension.mockReturnValue({});
     mock.window.showWarningMessage.mockResolvedValueOnce(undefined);
-    const terminals = mock.window.createTerminal.mock.calls.length;
+    const calls = mock.commands.executeCommand.mock.calls.length;
     await m.continueIn(item(), home.root);
-    expect(mock.window.createTerminal.mock.calls.length).toBe(terminals);
+    expect(mock.commands.executeCommand.mock.calls.length).toBe(calls);
   });
 
-  it('writes the brief and starts the other tool in the session folder', async () => {
+  it('writes the brief and opens the other extension with the prompt', async () => {
     const file = path.join(home.root, 'c2.jsonl');
     fs.writeFileSync(file, claudeLines.join('\n'));
-    jest.spyOn(m.codex, 'installed').mockReturnValue(true);
-    jest.spyOn(m.claude, 'installed').mockReturnValue(true);
+    mock.extensions.getExtension.mockReturnValue({});
     mock.window.showWarningMessage.mockResolvedValue('Continue');
-    await m.continueIn(item({ file, folder: home.root }), path.join(home.root, 'storage'));
-    const brief = path.join(home.root, 'storage', 'handoff', `claude-${ID}.md`);
+    const storage = path.join(home.root, 'storage');
+    await m.continueIn(item({ file, folder: home.root }), storage);
+    const brief = path.join(storage, 'handoff', `claude-${ID}.md`);
     expect(fs.readFileSync(brief, 'utf8')).toContain('Fix the login bug');
-    expect(mock.window.createTerminal).toHaveBeenLastCalledWith({ name: 'Codex', cwd: home.root });
+    const prompt = `Continue the work described in ${brief}. Read it first.`;
+    expect(mock.env.clipboard.writeText).toHaveBeenLastCalledWith(prompt);
+    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('chatgpt.newCodexPanel');
     m.codexClient.call = jest.fn(async () => ({ data: [], nextCursor: null }));
-    await m.continueIn(item({ kind: 'codex' }), path.join(home.root, 'storage'));
-    expect(mock.window.createTerminal).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Claude Code' }));
+    await m.continueIn(item({ kind: 'codex' }), storage);
+    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith(
+      'claude-vscode.editor.open',
+      undefined,
+      `Continue the work described in ${path.join(storage, 'handoff', `codex-${ID}.md`)}. Read it first.`,
+      undefined,
+      undefined,
+      undefined,
+      { programmatic: 'honor-preferred-location' },
+    );
   });
 });

@@ -30,10 +30,10 @@ search.value = saved.q || '';
 const usage = {};
 document.getElementById('new').addEventListener('click', () => vscode.postMessage({ type: 'new' }));
 
-function resetText(ms) {
+function resetText(ms, windowMs) {
   const d = new Date(ms);
   const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  if (d.toDateString() === new Date().toDateString()) return 'Resets at ' + time;
+  if (windowMs <= 86400000 || d.toDateString() === new Date().toDateString()) return 'Resets at ' + time;
   return 'Resets ' + d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ' at ' + time;
 }
 
@@ -92,7 +92,7 @@ function renderUsage() {
     top.firstChild.className = 'u-label';
     item.append(top);
     if (l.resetsAt) {
-      const sub = div('u-note', resetText(l.resetsAt) + ' · ');
+      const sub = div('u-note', resetText(l.resetsAt, l.windowMs) + ' · ');
       const count = document.createElement('span');
       count.className = 'u-count';
       count.dataset.at = l.resetsAt;

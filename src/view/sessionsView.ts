@@ -142,7 +142,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
   }
 
   async refresh(): Promise<void> {
-    if (!this.view || !this.tab) return;
+    if (!this.view || !this.tab || !this.view.visible) return;
     const kind = this.tab;
     const seq = (this.seq = (this.seq || 0) + 1);
     this.view.webview.postMessage({ type: 'loading', kind });

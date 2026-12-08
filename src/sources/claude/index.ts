@@ -151,6 +151,10 @@ function skipFailing<T>(read: () => T[]): T[] {
 
 const HEAD = 1024 * 1024;
 
+export function isOpenProjectDir(dir: string): boolean {
+  return claudeProjectDirs().some((p) => normalizePath(p.dir) === normalizePath(dir));
+}
+
 export function unverifiedFolder(session: { file?: string; folder?: string }): boolean {
   if (!session.file || !session.folder) return false;
   let lines: string[];

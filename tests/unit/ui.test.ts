@@ -217,7 +217,7 @@ describe('activate', () => {
   it('refreshes the list 1.5 s after the last file change', () => {
     const { provider } = start({ claude: true });
     provider.refresh = jest.fn();
-    const watcher = mock.workspace.createFileSystemWatcher.mock.results[0].value;
+    const watcher = mock.workspace.createFileSystemWatcher.mock.results[1].value;
     const later = watcher.onDidChange.mock.calls[0][0];
     expect(watcher.onDidCreate.mock.calls[0][0]).toBe(later);
     expect(watcher.onDidDelete.mock.calls[0][0]).toBe(later);
@@ -227,6 +227,25 @@ describe('activate', () => {
     jest.advanceTimersByTime(1499);
     expect(provider.refresh).not.toHaveBeenCalled();
     jest.advanceTimersByTime(1);
+    expect(provider.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes for Claude files only of the open folders', () => {
+    const workspace = path.join(home.root, 'repo');
+    mock.setWorkspaceFolders([workspace]);
+    const own = path.join(m.projectsDir, m.encodeProject(workspace));
+    const other = path.join(m.projectsDir, m.encodeProject(path.join(home.root, 'other')));
+    fs.mkdirSync(own, { recursive: true });
+    fs.mkdirSync(other, { recursive: true });
+    const { provider } = start({ claude: true });
+    provider.refresh = jest.fn();
+    const watcher = mock.workspace.createFileSystemWatcher.mock.results[0].value;
+    const changed = watcher.onDidDelete.mock.calls[0][0];
+    changed(vscode.Uri.file(path.join(other, 'a.jsonl')));
+    jest.advanceTimersByTime(1500);
+    expect(provider.refresh).not.toHaveBeenCalled();
+    changed(vscode.Uri.file(path.join(own, 'a.jsonl')));
+    jest.advanceTimersByTime(1500);
     expect(provider.refresh).toHaveBeenCalledTimes(1);
   });
 

@@ -117,6 +117,7 @@ describe('refresh', () => {
           title: 'Title a',
           pinned: true,
           locked: false,
+          hidden: false,
           place: '',
           missing: false,
           when: NOW - 2 * 3600 * 1000,
@@ -128,6 +129,7 @@ describe('refresh', () => {
           title: 'Title b',
           pinned: false,
           locked: false,
+          hidden: false,
           place: '',
           missing: false,
           when: NOW - 30 * 1000,
@@ -223,6 +225,23 @@ describe('refresh', () => {
     installTools(home.root, { claude: true, codex: true });
     view.redetect();
     expect(web.webview.html).toContain('data-scope="repo"');
+  });
+
+  it('leaves hidden sessions out until Show Hidden Sessions, then marks them', async () => {
+    m.claude.list = jest.fn(async () => [session('a', NOW), session('b', NOW - 1)]);
+    const view = new m.SessionsView(context(home.root, { hidden: ['a'] }));
+    view.view = fakeView();
+    await view.refresh();
+    let rows = view.view.webview.postMessage.mock.calls.at(-1)[0].sessions;
+    expect(rows.map((r: any) => r.key)).toEqual(['claude:/x/b.jsonl']);
+    view.setShowHidden(true);
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('setContext', 'agentSession.showingHidden', true);
+    await flush();
+    rows = view.view.webview.postMessage.mock.calls.at(-1)[0].sessions;
+    expect(rows.map((r: any) => [r.key, r.hidden])).toEqual([
+      ['claude:/x/a.jsonl', true],
+      ['claude:/x/b.jsonl', false],
+    ]);
   });
 
   it('does not refresh while the view is hidden', async () => {

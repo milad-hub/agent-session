@@ -136,6 +136,14 @@
         "title": "Unpin"
       },
       {
+        "command": "agentSession.hide",
+        "title": "Hide"
+      },
+      {
+        "command": "agentSession.unhide",
+        "title": "Unhide"
+      },
+      {
         "command": "agentSession.lock",
         "title": "Lock (protect from delete)"
       },
@@ -164,6 +172,16 @@
         "command": "agentSession.showActive",
         "title": "Show Active Sessions",
         "icon": "$(list-flat)"
+      },
+      {
+        "command": "agentSession.showHidden",
+        "title": "Show Hidden Sessions",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "agentSession.hideHidden",
+        "title": "Hide Hidden Sessions",
+        "icon": "$(eye-closed)"
       },
       {
         "command": "agentSession.delete",
@@ -206,6 +224,16 @@
           "command": "agentSession.showActive",
           "when": "view == agentSession.sessions && agentSession.archived",
           "group": "navigation@0"
+        },
+        {
+          "command": "agentSession.showHidden",
+          "when": "view == agentSession.sessions && !agentSession.showingHidden",
+          "group": "navigation@0"
+        },
+        {
+          "command": "agentSession.hideHidden",
+          "when": "view == agentSession.sessions && agentSession.showingHidden",
+          "group": "navigation@0"
         }
       ],
       "webview/context": [
@@ -223,6 +251,16 @@
           "command": "agentSession.unpin",
           "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && agentSessionPinned && !agentSessionArchived",
           "group": "1_flags@0"
+        },
+        {
+          "command": "agentSession.hide",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionHidden && !agentSessionArchived",
+          "group": "1_flags@2"
+        },
+        {
+          "command": "agentSession.unhide",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && agentSessionHidden && !agentSessionArchived",
+          "group": "1_flags@2"
         },
         {
           "command": "agentSession.lock",
@@ -316,6 +354,22 @@
         },
         {
           "command": "agentSession.copyId",
+          "when": "false"
+        },
+        {
+          "command": "agentSession.hide",
+          "when": "false"
+        },
+        {
+          "command": "agentSession.unhide",
+          "when": "false"
+        },
+        {
+          "command": "agentSession.showHidden",
+          "when": "false"
+        },
+        {
+          "command": "agentSession.hideHidden",
           "when": "false"
         }
       ]

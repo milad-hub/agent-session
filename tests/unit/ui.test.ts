@@ -208,6 +208,8 @@ describe('activate', () => {
       'agentSession.unpin',
       'agentSession.lock',
       'agentSession.unlock',
+      'agentSession.hide',
+      'agentSession.unhide',
       'agentSession.deleteAllUnlocked',
       'agentSession.deleteOlderThan',
       'agentSession.delete',
@@ -215,6 +217,8 @@ describe('activate', () => {
       'agentSession.unarchive',
       'agentSession.showArchived',
       'agentSession.showActive',
+      'agentSession.showHidden',
+      'agentSession.hideHidden',
       'agentSession.export',
       'agentSession.import',
       'agentSession.copyId',
@@ -225,7 +229,7 @@ describe('activate', () => {
       [m.codexSessionsDir, '**/*.jsonl'],
       [path.dirname(m.claudeAccountFile), path.basename(m.claudeAccountFile)],
     ]);
-    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 1 + 18);
+    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 1 + 22);
   });
 
   it('detects a tool installed after activation without a reload', () => {
@@ -428,6 +432,10 @@ describe('activate', () => {
     expect(provider.archived).toBe(true);
     command('agentSession.showActive')();
     expect(provider.archived).toBe(false);
+    command('agentSession.showHidden')();
+    expect(provider.showHidden).toBe(true);
+    command('agentSession.hideHidden')();
+    expect(provider.showHidden).toBe(false);
     await command('agentSession.unarchive')({ key: 'claude:/x/a.jsonl' });
     await command('agentSession.archive')({ key: 'claude:/x/a.jsonl' });
     expect(mock.window.showInformationMessage).not.toHaveBeenCalledWith(

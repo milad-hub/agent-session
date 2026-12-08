@@ -61,6 +61,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
   scope: Scope;
   query = '';
   missingOnly = false;
+  showHidden = false;
 
   constructor(context: vscode.ExtensionContext) {
     this.state = context.globalState;
@@ -143,13 +144,16 @@ export class SessionsView implements vscode.WebviewViewProvider {
     const list = await sources[kind].list(this.archived && !!sources[kind].archive, scope === 'all');
     const pinned = this.flagged('pinned');
     const locked = this.flagged('locked');
+    const hidden = this.flagged('hidden');
     const items = list
+      .filter((s) => this.showHidden || !hidden.has(s.id))
       .map((s) => ({
         ...s,
         kind,
         key: `${kind}:${kind === 'claude' && s.file ? s.file : s.id}`,
         pinned: pinned.has(s.id),
         locked: locked.has(s.id),
+        hidden: hidden.has(s.id),
       }))
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.mtimeMs - a.mtimeMs);
     if (seq === this.itemsSeq[kind]) this.cache[kind] = items;
@@ -168,6 +172,14 @@ export class SessionsView implements vscode.WebviewViewProvider {
 
   place(s: Item): string {
     return (this.scope === 'all' || workspacePaths().length > 1) && s.folder ? path.basename(s.folder) : '';
+  }
+
+  setShowHidden(on: boolean): void {
+    this.showHidden = on;
+    this.selection = new Set();
+    this.cache = {};
+    vscode.commands.executeCommand('setContext', 'agentSession.showingHidden', on);
+    this.refresh();
   }
 
   async setScope(scope: Scope): Promise<void> {
@@ -206,6 +218,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
         title: s.label,
         pinned: s.pinned,
         locked: s.locked,
+        hidden: s.hidden,
         place: this.place(s),
         missing: this.scope === 'all' && folderMissing(s.folder),
         when: s.mtimeMs,

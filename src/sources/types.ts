@@ -14,6 +14,7 @@ export interface Item extends Session {
   key: string;
   pinned: boolean;
   locked: boolean;
+  hidden?: boolean;
 }
 
 export interface Limit {

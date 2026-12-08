@@ -586,9 +586,25 @@ describe('open and create', () => {
   it('uses the Claude Code editor when the extension is installed', async () => {
     mock.extensions.getExtension.mockReturnValue({});
     await m.claude.open({ id });
-    expect(mock.commands.executeCommand).toHaveBeenCalledWith('claude-vscode.editor.open', id);
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith(
+      'claude-vscode.editor.open',
+      id,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { programmatic: 'honor-preferred-location' },
+    );
     await m.claude.create();
-    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('claude-vscode.editor.open');
+    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith(
+      'claude-vscode.editor.open',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { programmatic: 'honor-preferred-location' },
+    );
   });
 
   it('opens in a terminal when asked to, even with the extension installed', () => {

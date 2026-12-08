@@ -32,6 +32,18 @@ function usageWindow(label: string, w: UsageWindow | null | undefined): Limit | 
   return { label, percent: expired ? 0 : Math.round(w.utilization), resetsAt: expired ? null : resetsAt };
 }
 
+function openInClaude(sessionId: string | undefined) {
+  return vscode.commands.executeCommand(
+    'claude-vscode.editor.open',
+    sessionId,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { programmatic: 'honor-preferred-location' },
+  );
+}
+
 interface ExtraUsage {
   monthly_limit?: number | null;
   used_credits?: number | null;
@@ -226,7 +238,7 @@ export const claude: SessionSource = {
     if (session.file && inArchive(session.file)) throw new Error('Unarchive this session to open it.');
     if (inTerminal || !vscode.extensions.getExtension('anthropic.claude-code'))
       return runInTerminal('Claude Code', 'claude', ['--resume', safeId(session.id)], session.folder);
-    return vscode.commands.executeCommand('claude-vscode.editor.open', session.id);
+    return openInClaude(session.id);
   },
 
   keepPin(id) {
@@ -241,7 +253,7 @@ export const claude: SessionSource = {
 
   create() {
     if (!vscode.extensions.getExtension('anthropic.claude-code')) return runInTerminal('Claude Code', 'claude', []);
-    return vscode.commands.executeCommand('claude-vscode.editor.open');
+    return openInClaude(undefined);
   },
 
   async usage(): Promise<Usage> {

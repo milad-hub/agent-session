@@ -110,6 +110,18 @@ describe('continueIn', () => {
     await expect(m.continueIn(item(), home.root)).rejects.toThrow('The Codex extension is not installed');
   });
 
+  it('starts a Codex chat without a folder', async () => {
+    mock.extensions.getExtension.mockReturnValue({});
+    mock.window.showWarningMessage.mockResolvedValue('Continue');
+    const file = path.join(home.root, 'c3.jsonl');
+    fs.writeFileSync(file, '');
+    m.codexClient.call = jest.fn(async (method: string) =>
+      method === 'thread/start' ? { thread: { id: 'n2' } } : method === 'thread/turns/list' ? { data: [] } : {},
+    );
+    await m.continueIn(item({ file }), path.join(home.root, 'storage'));
+    expect((m.codexClient.call as jest.Mock).mock.calls[0][1]).toEqual({});
+  });
+
   it('does nothing when the user cancels', async () => {
     mock.extensions.getExtension.mockReturnValue({});
     mock.window.showWarningMessage.mockResolvedValueOnce(undefined);
@@ -123,13 +135,33 @@ describe('continueIn', () => {
     fs.writeFileSync(file, claudeLines.join('\n'));
     mock.extensions.getExtension.mockReturnValue({});
     mock.window.showWarningMessage.mockResolvedValue('Continue');
+    let polls = 0;
+    m.codexClient.call = jest.fn(async (method: string) =>
+      method === 'thread/start'
+        ? { thread: { id: 'new' } }
+        : method === 'thread/turns/list'
+          ? { data: [{ status: polls++ ? 'completed' : 'inProgress' }] }
+          : {},
+    );
     const storage = path.join(home.root, 'storage');
     await m.continueIn(item({ file, folder: home.root }), storage);
     const brief = path.join(storage, 'handoff', `claude-${ID}.md`);
     expect(fs.readFileSync(brief, 'utf8')).toContain('Fix the login bug');
-    const prompt = `Continue the work described in ${brief}. Read it first.`;
-    expect(mock.env.clipboard.writeText).toHaveBeenLastCalledWith(prompt);
-    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('chatgpt.newCodexPanel');
+    const calls = (m.codexClient.call as jest.Mock).mock.calls;
+    expect(calls.map(([method]: string[]) => method)).toEqual([
+      'thread/start',
+      'thread/name/set',
+      'turn/start',
+      'thread/turns/list',
+      'thread/turns/list',
+    ]);
+    expect(calls[0][1]).toEqual({ cwd: home.root });
+    expect(calls[1][1]).toEqual({ threadId: 'new', name: '↪ Login' });
+    expect(calls[2][1].input[0].text).toContain(brief);
+    const uri = mock.commands.executeCommand.mock.calls.at(-1);
+    expect(uri[0]).toBe('vscode.openWith');
+    expect(uri[1].path).toBe('/local/new');
+    expect(uri[2]).toBe('chatgpt.conversationEditor');
     m.codexClient.call = jest.fn(async () => ({ data: [], nextCursor: null }));
     await m.continueIn(item({ kind: 'codex' }), storage);
     expect(mock.commands.executeCommand).toHaveBeenLastCalledWith(

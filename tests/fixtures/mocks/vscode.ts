@@ -19,6 +19,8 @@ export class Uri {
   }
 }
 
+export const ProgressLocation = { Notification: 15 };
+
 export class ThemeColor {
   constructor(public id: string) {}
 }
@@ -71,6 +73,7 @@ export const workspace = {
 };
 
 export const window = {
+  withProgress: jest.fn((_options: unknown, task: () => unknown) => task()) as jest.Mock,
   showWarningMessage: jest.fn() as jest.Mock,
   showInformationMessage: jest.fn() as jest.Mock,
   showErrorMessage: jest.fn() as jest.Mock,

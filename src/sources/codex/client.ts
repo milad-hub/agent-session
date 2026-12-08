@@ -24,7 +24,7 @@ class Connection {
       } catch {
         return;
       }
-      const waiter = msg.id != null && this.pending.get(msg.id);
+      const waiter = msg.id != null && !msg.method && this.pending.get(msg.id);
       if (!waiter) return;
       this.pending.delete(msg.id);
       if (msg.error) waiter.reject(new Error(msg.error.message || JSON.stringify(msg.error)));

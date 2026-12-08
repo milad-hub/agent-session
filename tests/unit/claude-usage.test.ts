@@ -58,11 +58,41 @@ describe('claude.usage', () => {
       at: NOW - 1000,
       stale: false,
       extra: ['Weekly opus: 40%'],
+      credits: undefined,
       limits: [
         { label: 'Session (5hr)', percent: 42, resetsAt: Date.parse('2026-06-15T14:00:00Z') },
         { label: 'Weekly (7 day)', percent: 12, resetsAt: null },
       ],
     });
+  });
+
+  it('adds the organization name for team and enterprise plans only', async () => {
+    account(cache(), { accountUuid: 'acc-1', organizationType: 'claude_team', organizationName: 'Acme' });
+    expect((await m.claude.usage()).org).toBe('Acme');
+    account(cache(), { accountUuid: 'acc-1', organizationName: 'Personal org' });
+    expect((await m.claude.usage()).org).toBeUndefined();
+  });
+
+  it('reads usage credits, an out-of-credits warning, and odd currencies', async () => {
+    const credits = async (extra_usage: unknown) => {
+      account(cache({ utilization: { five_hour: { utilization: 1 }, extra_usage } }));
+      return (await m.claude.usage()).credits;
+    };
+    expect(await credits({ monthly_limit: 1500, used_credits: 7, utilization: 0.4, currency: 'GBP' })).toEqual({
+      percent: 0,
+      spent: '£0.07 / £15.00 spent',
+    });
+    expect(
+      await credits({ monthly_limit: 4000, decimal_places: 2, utilization: 0, disabled_reason: 'out_of_credits' }),
+    ).toBeUndefined();
+    expect(await credits({ monthly_limit: 500, used_credits: 250, utilization: 50, currency: '??' })).toEqual({
+      percent: 50,
+      spent: '2.50 / 5.00 spent',
+    });
+    expect((await credits({ monthly_limit: 4000, decimal_places: 2 }))?.spent).toBe('0.00 / 40.00 spent');
+    expect((await credits({ monthly_limit: 100 }))?.percent).toBe(0);
+    expect(await credits({ monthly_limit: null })).toBeUndefined();
+    expect(await credits(null)).toBeUndefined();
   });
 
   it('counts a window whose reset time has passed as 0 % and drops missing windows', async () => {

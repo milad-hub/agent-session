@@ -356,6 +356,8 @@ describe('webview messages', () => {
     web.send({ type: 'new' });
     await flush();
     expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('claude-vscode.editor.open');
+    web.send({ type: 'manage' });
+    expect(mock.env.openExternal.mock.calls.at(-1)[0].fsPath).toBe('https://claude.ai/settings/usage');
     web.send({ type: 'tab', kind: 'codex' });
     await flush();
     expect(view.tab).toBe('codex');

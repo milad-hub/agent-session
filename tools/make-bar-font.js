@@ -25,20 +25,26 @@ function pill(x, y, w, h, clockwise) {
     : `M${x + r} ${y} A${r} ${r} 0 0 0 ${x + r} ${y + h} H${x + w - r} A${r} ${r} 0 0 0 ${x + w - r} ${y} H${x + r} Z`;
 }
 
-function glyph(i) {
-  const track = pill(40, 110, W - 80, 780, false) + ' ' + pill(115, 185, W - 230, 630, true);
-  const inner = W - 370;
-  const fillW = i === 0 ? 0 : Math.max(490, (inner * i) / steps);
-  return track + (fillW ? ' ' + pill(185, 255, fillW, 490, false) : '');
+const BAR = 340;
+const Y = (H - BAR) / 2;
+
+function fillWidth(i) {
+  return i === 0 ? 0 : Math.max(BAR, Math.round((W * i) / steps));
 }
 
 const glyphs = [];
 const icons = {};
+function add(name, cp, width, d, description) {
+  glyphs.push(`<glyph glyph-name="${name}" unicode="&#x${cp.toString(16)};" horiz-adv-x="${width}" d="${d}"/>`);
+  icons[name] = { description, default: { fontPath: 'media/bar.woff', fontCharacter: `\\${cp.toString(16).toUpperCase()}` } };
+}
+const LINE = 55;
+const SPACE = 300;
 for (let i = 0; i <= steps; i++) {
-  const cp = 0xe000 + i;
-  const name = `agent-bar-${i}`;
-  glyphs.push(`<glyph glyph-name="${name}" unicode="&#x${cp.toString(16)};" horiz-adv-x="${W}" d="${glyph(i)}"/>`);
-  icons[name] = { description: `Usage bar ${i * (100 / steps)}%`, default: { fontPath: 'media/bar.woff', fontCharacter: `\\${cp.toString(16).toUpperCase()}` } };
+  const fw = fillWidth(i);
+  const outline = pill(0, Y, W, BAR, false) + ' ' + pill(LINE, Y + LINE, W - 2 * LINE, BAR - 2 * LINE, true);
+  const d = outline + (fw ? ' ' + pill(0, Y, fw, BAR, false) : '');
+  add(`agent-bar-${i}`, 0xe000 + i, W + SPACE, d, `Usage bar ${i * (100 / steps)}%`);
 }
 
 const svgFont = `<?xml version="1.0" standalone="no"?>
@@ -57,4 +63,4 @@ const pkgPath = path.join(root, 'package.json');
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 pkg.contributes.icons = icons;
 fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
-console.log(`bar font with ${steps + 1} glyphs written`);
+console.log(`bar font with ${glyphs.length} glyphs written`);

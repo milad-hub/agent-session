@@ -9,6 +9,11 @@ import { report } from '../util/ui';
 import { html } from '../webview/html';
 import { openSession } from './commands';
 
+const MANAGE_USAGE: Record<Kind, string> = {
+  claude: 'https://claude.ai/settings/usage',
+  codex: 'https://chatgpt.com/codex/settings/usage',
+};
+
 export interface SessionArg {
   key?: string;
   single?: boolean;
@@ -206,6 +211,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
       if (msg.type === 'select') this.selection = new Set(msg.keys);
       if (msg.type === 'open') this.target({ key: msg.key }).then((s) => s && openSession(s, this.cache[s.kind]));
       if (msg.type === 'new') Promise.resolve(this.source.create()).catch(report);
+      if (msg.type === 'manage' && this.tab) vscode.env.openExternal(vscode.Uri.parse(MANAGE_USAGE[this.tab]));
       if (msg.type === 'cmd')
         vscode.commands.executeCommand(`agentSession.${msg.cmd}`, { key: msg.key, single: msg.single });
     });

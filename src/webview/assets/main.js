@@ -19,13 +19,10 @@ let loading = true;
 let archived = false;
 let selected = new Set();
 let anchor = null;
-const usageBox = document.getElementById('usage');
 const usageBody = document.getElementById('usage-body');
 const saved = vscode.getState() || {};
 const remember = change => vscode.setState({ ...(vscode.getState() || {}), ...change });
 search.value = saved.q || '';
-usageBox.open = saved.usageOpen !== false;
-usageBox.addEventListener('toggle', () => remember({ usageOpen: usageBox.open }));
 const usage = {};
 document.getElementById('new').addEventListener('click', () => vscode.postMessage({ type: 'new' }));
 
@@ -55,25 +52,77 @@ function note(text) {
   return el;
 }
 
+const BRAND = { claude: 'Claude', codex: 'ChatGPT' };
+
+function limitName(label) {
+  if (/^Session/.test(label)) return '5-hour limit';
+  if (/^Weekly \(/.test(label)) return 'Weekly limit';
+  return label;
+}
+
+function div(cls, text) {
+  const el = document.createElement('div');
+  el.className = cls;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function level(percent) {
+  return percent >= 100 ? ' full' : percent >= 80 ? ' high' : '';
+}
+
 function renderUsage() {
   const u = usage[tab];
+  usageBody.parentElement.dataset.kind = tab;
   if (!u) return usageBody.replaceChildren(note('Loading…'));
   const parts = [];
-  if (u.email) parts.push(line('Email', u.email, 'u-email'));
+  if (u.email || u.plan) {
+    const head = div('u-head');
+    if (u.email) head.append(div('u-email', u.email));
+    if (u.plan) head.append(div('u-plan', BRAND[tab] + ' ' + u.plan.charAt(0).toUpperCase() + u.plan.slice(1) + (u.org ? ' · ' + u.org : '')));
+    parts.push(head);
+  }
   for (const l of u.limits || []) {
-    const bar = document.createElement('div');
-    bar.className = 'u-bar' + (l.percent >= 80 ? ' high' : '');
+    const item = div('u-limit');
+    const top = line(limitName(l.label), l.percent + '%', 'u-pct' + level(l.percent));
+    top.firstChild.className = 'u-label';
+    item.append(top);
+    if (l.resetsAt) {
+      const sub = div('u-note', resetText(l.resetsAt) + ' · ');
+      const count = document.createElement('span');
+      count.className = 'u-count';
+      count.dataset.at = l.resetsAt;
+      sub.append(count);
+      item.append(sub);
+    }
+    const bar = div('u-bar' + level(l.percent));
     const fill = document.createElement('span');
     fill.style.width = Math.max(0, Math.min(100, l.percent)) + '%';
     bar.append(fill);
-    parts.push(line(l.label, l.percent + '%'), bar);
-    if (l.resetsAt) {
-      const reset = line(resetText(l.resetsAt), '', 'u-count');
-      reset.classList.add('u-note');
-      reset.lastChild.dataset.at = l.resetsAt;
-      reset.lastChild.dataset.long = /^Weekly/.test(l.label) ? '1' : '';
-      parts.push(reset);
-    }
+    item.append(bar);
+    parts.push(item);
+  }
+  if (u.credits) {
+    const item = div('u-limit');
+    const pct = u.credits.percent;
+    const top = line('Usage credits', pct + '%', 'u-pct' + level(pct));
+    top.firstChild.className = 'u-label';
+    item.append(top, div('u-note', u.credits.spent));
+    const bar = div('u-bar' + level(pct));
+    const fill = document.createElement('span');
+    fill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    bar.append(fill);
+    item.append(bar);
+    parts.push(item);
+  }
+  for (const text of u.extra || []) parts.push(note(text));
+  if (u.credits) {
+    const manage = document.createElement('button');
+    manage.type = 'button';
+    manage.className = 'u-link';
+    manage.textContent = 'Manage usage on ' + (tab === 'codex' ? 'chatgpt.com' : 'claude.ai');
+    manage.addEventListener('click', () => vscode.postMessage({ type: 'manage' }));
+    parts.push(manage);
   }
   if (u.note) parts.push(note(u.note));
   if (u.error) parts.push(note(u.error));
@@ -81,19 +130,20 @@ function renderUsage() {
   tick();
 }
 
-function countdown(ms, long) {
-  const minutes = Math.max(0, Math.floor(ms / 60000));
+function countdown(ms) {
+  const minutes = Math.max(0, Math.ceil(ms / 60000));
   const d = Math.floor(minutes / 1440);
   const h = Math.floor((minutes % 1440) / 60);
   const m = minutes % 60;
-  if (long && d) return d + 'd ' + h + 'h ' + m + 'm';
-  const hhmm = String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(m).padStart(2, '0');
-  if (long) return hhmm;
-  return hhmm + ':' + String(Math.max(0, Math.floor(ms / 1000)) % 60).padStart(2, '0');
+  if (d) return 'in ' + d + 'd ' + h + 'h';
+  const s = Math.max(0, Math.floor(ms / 1000)) % 60;
+  if (h) return 'in ' + h + 'h ' + m + 'm ' + s + 's';
+  if (m) return 'in ' + m + 'm ' + s + 's';
+  return 'in ' + s + 's';
 }
 
 function tick() {
-  for (const el of usageBody.querySelectorAll('.u-count')) el.textContent = countdown(Number(el.dataset.at) - Date.now(), el.dataset.long);
+  for (const el of usageBody.querySelectorAll('.u-count')) el.textContent = countdown(Number(el.dataset.at) - Date.now());
 }
 
 setInterval(tick, 1000);

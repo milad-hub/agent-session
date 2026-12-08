@@ -15,7 +15,7 @@ import {
 import { relativeTime } from '../../util/time';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
-import type { Limit, SessionSource, Usage } from '../types';
+import type { Credits, Limit, SessionSource, Usage } from '../types';
 import { claudeTitle } from './titles';
 
 const MAX_CACHE_AGE = 60 * 60 * 1000;
@@ -30,6 +30,37 @@ function usageWindow(label: string, w: UsageWindow | null | undefined): Limit | 
   const resetsAt = w.resets_at ? Date.parse(w.resets_at) : null;
   const expired = resetsAt !== null && resetsAt < Date.now();
   return { label, percent: expired ? 0 : Math.round(w.utilization), resetsAt: expired ? null : resetsAt };
+}
+
+interface ExtraUsage {
+  monthly_limit?: number | null;
+  used_credits?: number | null;
+  utilization?: number | null;
+  currency?: string | null;
+  decimal_places?: number | null;
+  disabled_reason?: string | null;
+}
+
+function usageCredits(raw: unknown): Credits | undefined {
+  const e = raw as ExtraUsage | null | undefined;
+  if (!e || typeof e.monthly_limit !== 'number' || !Number.isFinite(e.monthly_limit)) return undefined;
+  if (e.disabled_reason === 'out_of_credits') return undefined;
+  const places = typeof e.decimal_places === 'number' ? e.decimal_places : 2;
+  const money = (minor: number) => {
+    const value = minor / 10 ** places;
+    try {
+      if (!e.currency) return value.toFixed(places);
+      return value.toLocaleString('en-US', { style: 'currency', currency: e.currency });
+    } catch {
+      return value.toFixed(places);
+    }
+  };
+  const used = typeof e.used_credits === 'number' && Number.isFinite(e.used_credits) ? e.used_credits : 0;
+  const percent = typeof e.utilization === 'number' && Number.isFinite(e.utilization) ? Math.round(e.utilization) : 0;
+  return {
+    percent,
+    spent: `${money(used)} / ${money(e.monthly_limit)} spent`,
+  };
 }
 
 const MAX_NAME = 200;
@@ -219,7 +250,11 @@ export const claude: SessionSource = {
     const email = oauth.emailAddress;
     const plan =
       typeof oauth.organizationType === 'string' ? oauth.organizationType.replace(/^claude_/, '') : undefined;
-    const unavailable = { email, plan, error: 'Run /usage in Claude Code to load usage.' };
+    const org =
+      /^(team|enterprise)$/.test(plan || '') && typeof oauth.organizationName === 'string'
+        ? oauth.organizationName
+        : undefined;
+    const unavailable = { email, plan, ...(org && { org }), error: 'Run /usage in Claude Code to load usage.' };
     const cached = account.cachedUsageUtilization;
     const age = Date.now() - cached?.fetchedAtMs;
     if (
@@ -241,12 +276,15 @@ export const claude: SessionSource = {
       .map(([key, w]) => usageWindow(`Weekly ${key.slice(10).replace(/_/g, ' ')}`, w))
       .filter((l): l is Limit => Boolean(l))
       .map((l) => `${l.label}: ${l.percent}%`);
+    const credits = usageCredits((cached.utilization as Record<string, unknown>).extra_usage);
     const minutes = Math.floor(age / 60000);
     const stale = age > MAX_CACHE_AGE;
     return {
       email,
       plan,
+      ...(org && { org }),
       extra,
+      credits,
       at: cached.fetchedAtMs,
       stale,
       note: stale

@@ -56,7 +56,7 @@ describe('webview html', () => {
   it('keeps the panel structure', () => {
     const html = m.html('claude', ['claude']);
     for (const part of [
-      '<details id="usage"><summary>Account &amp; Usage</summary><div id="usage-body"></div></details>',
+      '<div id="usage"><div class="u-title">Account and usage</div><div id="usage-body"></div></div>',
       'New session</button>',
       '<input id="search" type="text" placeholder="Search sessions" spellcheck="false">',
       '<div id="list" tabindex="0"></div>',
@@ -119,7 +119,7 @@ describe('status bar', () => {
     const [claudeItem, codexItem] = mock.window.createStatusBarItem.mock.results.map((r) => r.value);
     expect(claudeItem).toMatchObject({
       name: 'Claude Code usage',
-      color: '#FF8A3D',
+      color: '#FF8A00',
       command: { command: 'agentSession.showUsage', title: 'Show usage', arguments: ['claude'] },
     });
     expect(codexItem.color).toBe('#33B5FF');
@@ -135,21 +135,25 @@ describe('status bar', () => {
       ],
     };
     provider.onUsage('claude');
-    expect(claudeItem.text).toBe('$(agent-bar-26) 51%');
+    expect(claudeItem.text).toBe('$(agent-bar-26)51%');
     provider.usage.claude.stale = true;
     provider.onUsage('claude');
-    expect(claudeItem.text).toBe('$(agent-bar-26) 51% $(history)');
+    expect(claudeItem.text).toBe('$(agent-bar-26)51% $(history)');
     expect(claudeItem.show).toHaveBeenCalled();
     provider.usage.codex = { limits: [{ label: '2h window', percent: 7 }] };
     provider.onUsage('codex');
-    expect(codexItem.text).toBe('$(agent-bar-4) 7%');
+    expect(codexItem.text).toBe('$(agent-bar-4)7%');
+    expect(codexItem.color).toBe('#33B5FF');
+    provider.usage.codex = { limits: [{ label: '2h window', percent: 100 }] };
+    provider.onUsage('codex');
+    expect(codexItem.color).toBe('#33B5FF');
     provider.usage.codex = { error: 'x' };
     provider.onUsage('codex');
-    expect(codexItem.text).toBe('$(agent-bar-0) $(warning)');
+    expect(codexItem.text).toBe('$(agent-bar-0)$(warning)');
     provider.onUsage('other');
 
     const retry = provider.retryUsage('claude');
-    expect(claudeItem.text).toBe('$(agent-bar-0) $(sync~spin)');
+    expect(claudeItem.text).toBe('$(agent-bar-0)$(sync~spin)');
     await retry;
     expect(provider.recheckUsage).toHaveBeenLastCalledWith('claude');
     await provider.retryUsage('other');

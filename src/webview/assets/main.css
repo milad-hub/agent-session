@@ -27,6 +27,7 @@ body { margin: 0; padding: 0; font-family: var(--vscode-font-family); font-size:
 #new:hover { background: var(--vscode-list-hoverBackground); }
 #new:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 #usage { margin: 8px 8px 4px; padding: 12px; border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, .35)); border-radius: 8px; background: var(--vscode-editorWidget-background, transparent); }
+.u-title { margin-bottom: 12px; font-size: 1.15em; font-weight: 600; }
 .u-head { padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, .35)); }
 .u-email { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .u-plan { margin-top: 2px; }
@@ -34,9 +35,9 @@ body { margin: 0; padding: 0; font-family: var(--vscode-font-family); font-size:
 .u-line { display: flex; justify-content: space-between; gap: 8px; }
 .u-label { font-weight: 600; }
 .u-pct { font-variant-numeric: tabular-nums; color: var(--vscode-descriptionForeground); }
-.u-pct.high { color: #FF9F1A; }
+.u-pct.high { color: #FF8A00; }
 .u-bar { height: 6px; margin-top: 8px; border-radius: 3px; background: rgba(128, 128, 128, .3); overflow: hidden; }
-.u-bar span { display: block; height: 100%; border-radius: 3px; background: #FF9F1A; }
+.u-bar span { display: block; height: 100%; border-radius: 3px; background: #FF8A00; }
 .u-warn { margin-top: 6px; font-weight: 600; }
 .u-count { font-variant-numeric: tabular-nums; }
 .u-note { margin-top: 4px; font-size: .85em; color: var(--vscode-descriptionForeground); }

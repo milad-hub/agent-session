@@ -48,7 +48,8 @@ function usageCredits(raw: unknown): Credits | undefined {
   const money = (minor: number) => {
     const value = minor / 10 ** places;
     try {
-      return value.toLocaleString('en-US', { style: 'currency', currency: e.currency || 'USD' });
+      if (!e.currency) return value.toFixed(places);
+      return value.toLocaleString('en-US', { style: 'currency', currency: e.currency });
     } catch {
       return value.toFixed(places);
     }

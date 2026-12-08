@@ -78,7 +78,7 @@ describe('claude.usage', () => {
     });
     expect(
       await credits({ monthly_limit: 4000, decimal_places: 2, utilization: 0, disabled_reason: 'out_of_credits' }),
-    ).toEqual({ percent: 0, spent: '$0.00 / $40.00 spent', warning: "You're out of usage credits" });
+    ).toEqual({ percent: 0, spent: '0.00 / 40.00 spent', warning: "You're out of usage credits" });
     expect(await credits({ monthly_limit: 500, used_credits: 250, utilization: 50, currency: '??' })).toEqual({
       percent: 50,
       spent: '2.50 / 5.00 spent',

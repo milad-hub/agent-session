@@ -84,6 +84,7 @@ export const codex: SessionSource = {
         file: t.path,
         folder: t.cwd,
         label: t.name || t.preview || t.id,
+        empty: !t.name && !t.preview,
         mtimeMs: (t.updatedAt || t.recencyAt || t.createdAt || 0) * 1000,
         size: t.path ? fileSize(t.path) : undefined,
       }));

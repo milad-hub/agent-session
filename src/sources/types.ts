@@ -4,6 +4,7 @@ export interface Session {
   id: string;
   file?: string;
   folder?: string;
+  empty?: boolean;
   label: string;
   mtimeMs: number;
   size?: number;

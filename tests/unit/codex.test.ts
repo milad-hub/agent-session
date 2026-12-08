@@ -79,13 +79,16 @@ describe('codex source', () => {
     expect(await m.codex.list()).toEqual([
       ...(process.platform === 'linux'
         ? []
-        : [{ id: 't1', file, folder: workspace.toUpperCase(), label: 'Named', mtimeMs: 100000, size: 4 }]),
-      { id: 't3', file: undefined, folder: workspace, label: 'Preview', mtimeMs: 50000, size: undefined },
+        : [
+            { id: 't1', file, folder: workspace.toUpperCase(), label: 'Named', empty: false, mtimeMs: 100000, size: 4 },
+          ]),
+      { id: 't3', file: undefined, folder: workspace, label: 'Preview', empty: false, mtimeMs: 50000, size: undefined },
       {
         id: 't4',
         file: path.join(home.root, 'missing.jsonl'),
         folder: workspace,
         label: 't4',
+        empty: true,
         mtimeMs: 7000,
         size: undefined,
       },

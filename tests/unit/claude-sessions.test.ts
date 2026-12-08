@@ -78,6 +78,12 @@ describe('titles', () => {
     expect(await m.claudeTitle(file, fs.statSync(file))).toBe('two');
   });
 
+  it('never calls a session too large to read whole empty', async () => {
+    session('big', { type: 'ai-title', aiTitle: 'x'.repeat(600 * 1024) });
+    const all = await m.claude.list();
+    expect(all.find((s: any) => s.id === uuid('big')).empty).toBe(false);
+  });
+
   it('keeps titles across reloads in the storage file', async () => {
     const store = path.join(home.root, 'store', 'claude-titles.json');
     const file = session('stored', { type: 'ai-title', aiTitle: 'saved' });
@@ -88,7 +94,7 @@ describe('titles', () => {
     m.saveTitles();
     m.saveTitles();
     const saved = JSON.parse(fs.readFileSync(store, 'utf8'));
-    expect(saved[file]).toEqual({ mtimeMs: stat.mtimeMs, size: stat.size, title: 'saved' });
+    expect(saved[file]).toEqual({ mtimeMs: stat.mtimeMs, size: stat.size, title: 'saved', empty: true });
     m.forgetTitle(file);
     fs.writeFileSync(store, JSON.stringify({ ...saved, bad: null }));
     m.useTitleStore(store);
@@ -136,6 +142,7 @@ describe('listing', () => {
       file: mine.file,
       folder: workspace,
       label: 't',
+      empty: true,
       mtimeMs: stat.mtimeMs,
       size: stat.size,
     });

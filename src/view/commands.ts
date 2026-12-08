@@ -183,7 +183,8 @@ async function pickTarget(
   count: (items: Item[]) => number,
 ): Promise<{ items: Item[]; where: string } | undefined> {
   const listed = await provider.items(kind);
-  if (!provider.query && provider.scope === 'repo')
+  const empty = listed.filter((s) => s.empty);
+  if (!provider.query && provider.scope === 'repo' && !empty.length)
     return { items: listed, where: 'in every folder of this workspace' };
   const shown = provider.shown(listed);
   const choices: { label: string; items: Item[]; where: string }[] = [
@@ -207,6 +208,7 @@ async function pickTarget(
   }
   const everything = provider.scope === 'all' ? listed : await provider.items(kind, 'all');
   choices.push({ label: `All repositories (${count(everything)})`, items: everything, where: 'in every repository' });
+  if (empty.length) choices.push({ label: `Empty (${count(empty)})`, items: empty, where: 'with no prompt' });
   const pick = await vscode.window.showQuickPick(choices, { placeHolder: 'Which sessions?' });
   return pick && { items: pick.items, where: pick.where };
 }

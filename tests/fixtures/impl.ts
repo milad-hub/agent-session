@@ -56,6 +56,7 @@ export function load(): any {
       codexDayDir: src('sources/codex').codexDayDir,
       onPath: executable.onPath,
       bundledCodex: executable.bundledCodex,
+      codexExecutable: executable.codexExecutable,
       installedKinds: src('sources').installedKinds,
       SessionsView: src('view/sessionsView').SessionsView,
       openSession: commands.openSession,

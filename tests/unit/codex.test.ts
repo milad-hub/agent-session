@@ -229,11 +229,47 @@ describe('executables', () => {
     expect(m.bundledCodex()).toBeUndefined();
     mock.extensions.getExtension.mockReturnValue({ extensionPath: ext });
     expect(m.bundledCodex()).toBeUndefined();
-    fs.mkdirSync(path.join(ext, 'bin', 'empty'), { recursive: true });
-    fs.mkdirSync(path.join(ext, 'bin', 'platform'), { recursive: true });
-    const exe = path.join(ext, 'bin', 'platform', win ? 'codex.exe' : 'codex');
-    fs.writeFileSync(exe, '');
+    const folder = `${{ win32: 'windows', darwin: 'macos' }[process.platform as string] ?? 'linux'}-${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}`;
+    const other = path.join(ext, 'bin', 'other-x86_64', win ? 'codex.exe' : 'codex');
+    fs.mkdirSync(path.dirname(other), { recursive: true });
+    fs.writeFileSync(other, '', { mode: 0o755 });
+    expect(m.bundledCodex()).toBeUndefined();
+    const exe = path.join(ext, 'bin', folder, win ? 'codex.exe' : 'codex');
+    fs.mkdirSync(path.dirname(exe), { recursive: true });
+    fs.writeFileSync(exe, '', { mode: 0o755 });
     expect(m.bundledCodex()).toBe(exe);
+    const dir = shimDir();
+    setPath(dir);
+    expect(m.codexExecutable()).toBe(exe);
+    mock.extensions.getExtension.mockReturnValue(undefined);
+    expect(m.codexExecutable()).toBe(path.join(dir, win ? 'codex.cmd' : 'codex'));
+  });
+
+  it('checks the execute bit outside Windows and knows no binary for other platforms', () => {
+    const real = process.platform;
+    const dir = shimDir();
+    const file = path.join(dir, win ? 'codex.cmd' : 'codex');
+    mock.extensions.getExtension.mockReturnValue({ extensionPath: home.root });
+    try {
+      for (const platform of ['linux', 'win32']) {
+        Object.defineProperty(process, 'platform', { value: platform });
+        setPath(dir);
+        fs.copyFileSync(file, path.join(dir, platform === 'win32' ? 'codex.exe' : 'codex'));
+        expect(m.onPath('codex')).toBe(true);
+      }
+      Object.defineProperty(process, 'platform', { value: 'aix' });
+      expect(m.bundledCodex()).toBeUndefined();
+    } finally {
+      Object.defineProperty(process, 'platform', { value: real });
+    }
+  });
+
+  it('skips a codex on PATH that is a folder or, outside Windows, not executable', () => {
+    const dir = fs.mkdtempSync(path.join(home.root, 'bad-'));
+    if (win) fs.mkdirSync(path.join(dir, 'codex.exe'));
+    else fs.writeFileSync(path.join(dir, 'codex'), '', { mode: 0o644 });
+    setPath(['', dir].join(path.delimiter));
+    expect(m.onPath('codex')).toBe(false);
   });
 
   it('lists installed tools in Claude, Codex order', () => {
@@ -268,11 +304,14 @@ describe('CodexClient', () => {
       expect(a).toEqual({ n: 1 });
       expect(b).toEqual({ n: 2 });
       expect(calls()).toEqual(['start app-server', 'initialize', 'initialized', 'echo', 'echo']);
-      expect(spawnSpy).toHaveBeenLastCalledWith('codex app-server', {
-        stdio: ['pipe', 'pipe', 'ignore'],
-        windowsHide: true,
-        shell: true,
-      });
+      const options = { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true };
+      const shim = spawnSpy.mock.calls.at(-1)![0] as string;
+      if (win) {
+        expect(shim).toMatch(/^".*codex\.cmd" app-server$/);
+        expect(spawnSpy).toHaveBeenLastCalledWith(shim, { ...options, shell: true });
+      } else {
+        expect(spawnSpy).toHaveBeenLastCalledWith(expect.stringMatching(/codex$/), ['app-server'], options);
+      }
     } finally {
       client.dispose();
     }
@@ -292,9 +331,7 @@ describe('CodexClient', () => {
   it('fails pending calls when the process exits, and restarts on the next call', async () => {
     const client = new m.CodexClient();
     try {
-      await expect(client.call('exit')).rejects.toThrow(
-        'Codex app-server exited. Is the Codex CLI installed and on PATH?',
-      );
+      await expect(client.call('exit')).rejects.toThrow(/^Codex app-server exited \(.*codex(\.cmd)?\)\. Check/);
       expect(client.proc).toBeUndefined();
       expect(await client.call('echo', 'again')).toBe('again');
       expect(calls().filter((c) => c.startsWith('start'))).toHaveLength(2);

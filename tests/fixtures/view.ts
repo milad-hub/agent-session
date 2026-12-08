@@ -7,8 +7,10 @@ const mock = vscode as unknown as typeof import('./mocks/vscode');
 
 export function installTools(root: string, tools: { claude?: boolean; codex?: boolean }): void {
   const ext = fs.mkdtempSync(path.join(root, 'codex-ext-'));
-  fs.mkdirSync(path.join(ext, 'bin', 'any'), { recursive: true });
-  fs.writeFileSync(path.join(ext, 'bin', 'any', process.platform === 'win32' ? 'codex.exe' : 'codex'), '');
+  const os = ({ win32: 'windows', darwin: 'macos' } as Record<string, string>)[process.platform] ?? 'linux';
+  const bin = path.join(ext, 'bin', `${os}-${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}`);
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, process.platform === 'win32' ? 'codex.exe' : 'codex'), '', { mode: 0o755 });
   for (const key of Object.keys(process.env)) if (key.toUpperCase() === 'PATH') delete process.env[key];
   process.env.PATH = '';
   mock.extensions.getExtension.mockImplementation((id: string) => {

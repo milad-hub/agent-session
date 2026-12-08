@@ -433,7 +433,7 @@ describe('webview messages', () => {
     view.refresh = jest.fn();
     view.usage.claude = { limits: [] };
     view.resolveWebviewView(web);
-    expect(web.webview.options).toEqual({ enableScripts: true });
+    expect(web.webview.options).toEqual({ enableScripts: true, localResourceRoots: [] });
     expect(web.webview.html).toContain('<!DOCTYPE html>');
     web.send({ type: 'ready' });
     expect(web.webview.postMessage).toHaveBeenCalledWith({ type: 'usage', kind: 'claude', usage: { limits: [] } });
@@ -445,6 +445,9 @@ describe('webview messages', () => {
       key: 'claude:/x/a.jsonl',
       single: true,
     });
+    const before = mock.commands.executeCommand.mock.calls.length;
+    web.send({ type: 'cmd', cmd: 'deleteAllUnlocked', key: 'claude:/x/a.jsonl' });
+    expect(mock.commands.executeCommand.mock.calls.length).toBe(before);
     mock.extensions.getExtension.mockReturnValue({});
     m.claude.list = jest.fn(async () => [session('a', 1)]);
     web.send({ type: 'open', key: 'claude:/x/a.jsonl' });

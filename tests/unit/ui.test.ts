@@ -329,7 +329,15 @@ describe('activate', () => {
 
     await command('agentSession.open')({ key: 'claude:/x/b.jsonl' });
     await flush();
-    expect(mock.commands.executeCommand).toHaveBeenCalledWith('claude-vscode.editor.open', 'b');
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith(
+      'claude-vscode.editor.open',
+      'b',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { programmatic: 'honor-preferred-location' },
+    );
     mock.commands.executeCommand.mockClear();
     await command('agentSession.open')({ key: 'claude:/x/none.jsonl' });
     expect(mock.commands.executeCommand).not.toHaveBeenCalled();

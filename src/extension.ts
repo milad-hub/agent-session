@@ -21,6 +21,7 @@ import {
   renameSession,
 } from './view/commands';
 import { diagnostics } from './view/diagnostics';
+import { continueIn } from './view/handoff';
 import { SessionsView, type SessionArg } from './view/sessionsView';
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -147,6 +148,10 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('agentSession.resumeInTerminal', async (arg?: SessionArg) => {
       const item = await provider.target(arg);
       if (item) await openSession(item, provider.cache[item.kind], true);
+    }),
+    vscode.commands.registerCommand('agentSession.continueInOther', async (arg?: SessionArg) => {
+      const item = await provider.target(arg);
+      if (item) await continueIn(item, context.globalStorageUri.fsPath).catch(report);
     }),
     vscode.commands.registerCommand('agentSession.copyResumeCommand', async (arg?: SessionArg) => {
       const item = await provider.target(arg);

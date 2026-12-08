@@ -26,6 +26,7 @@ export function load(): any {
     const executable = src('sources/codex/executable');
     const commands = src('view/commands');
     const diag = src('view/diagnostics');
+    const handoff = src('view/handoff');
     const statusBar = src('statusBar/usage');
     const usageRefresh = src('sources/claude/usageRefresh');
     const extension = src('extension');
@@ -80,6 +81,10 @@ export function load(): any {
       usageTooltip: statusBar.usageTooltip,
       pace: statusBar.pace,
       diagnostics: diag.diagnostics,
+      claudeBrief: handoff.claudeBrief,
+      codexBrief: handoff.codexBrief,
+      renderBrief: handoff.renderBrief,
+      continueIn: handoff.continueIn,
       usageStatusBar: statusBar.usageStatusBar,
       activate: extension.activate,
       deactivate: extension.deactivate,

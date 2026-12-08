@@ -1,0 +1,156 @@
+import { execFileSync } from 'child_process';
+import * as fs from 'fs';
+import * as path from 'path';
+import * as vscode from 'vscode';
+import { sources } from '../sources';
+import { codexClient } from '../sources/codex/client';
+import type { Item, Kind } from '../sources/types';
+import { runInTerminal, safeId } from '../util/ui';
+
+export interface Brief {
+  prompts: string[];
+  replies: string[];
+  files: string[];
+}
+
+const CAP = 30 * 1024;
+const REPLIES = 5;
+const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+const CLI: Record<Kind, { command: string; vendor: string }> = {
+  claude: { command: 'claude', vendor: 'Anthropic' },
+  codex: { command: 'codex', vendor: 'OpenAI' },
+};
+
+function texts(content: unknown): string[] {
+  if (typeof content === 'string') return [content];
+  if (!Array.isArray(content)) return [];
+  return content.filter((c) => c?.type === 'text' && typeof c.text === 'string').map((c) => c.text);
+}
+
+function wanted(text: string): boolean {
+  const t = text.trim();
+  return !!t && !t.startsWith('<');
+}
+
+export function claudeBrief(file: string): Brief {
+  const brief: Brief = { prompts: [], replies: [], files: [] };
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    let r;
+    try {
+      r = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (r.isSidechain || r.isMeta) continue;
+    if (r.type === 'user') brief.prompts.push(...texts(r.message?.content).filter(wanted));
+    if (r.type !== 'assistant' || !Array.isArray(r.message?.content)) continue;
+    const reply = texts(r.message.content).filter(wanted).join('\n\n');
+    if (reply) brief.replies.push(reply);
+    for (const c of r.message.content) {
+      if (c?.type === 'tool_use' && EDIT_TOOLS.has(c.name)) {
+        const f = c.input?.file_path ?? c.input?.notebook_path;
+        if (typeof f === 'string' && !brief.files.includes(f)) brief.files.push(f);
+      }
+    }
+  }
+  return brief;
+}
+
+export async function codexBrief(threadId: string): Promise<Brief> {
+  const brief: Brief = { prompts: [], replies: [], files: [] };
+  let cursor = null;
+  do {
+    const page = await codexClient.call('thread/turns/list', {
+      threadId,
+      cursor,
+      itemsView: 'full',
+      sortDirection: 'asc',
+      limit: 100,
+    });
+    for (const turn of page.data) {
+      for (const it of turn.items || []) {
+        if (it.type === 'userMessage') brief.prompts.push(...texts(it.content).filter(wanted));
+        if (it.type === 'agentMessage' && typeof it.text === 'string' && wanted(it.text)) brief.replies.push(it.text);
+        if (it.type === 'fileChange')
+          for (const c of it.changes || []) if (!brief.files.includes(c.path)) brief.files.push(c.path);
+      }
+    }
+    cursor = page.nextCursor;
+  } while (cursor);
+  return brief;
+}
+
+function branch(folder: string | undefined): string | undefined {
+  if (!folder) return undefined;
+  try {
+    return execFileSync('git', ['-C', folder, 'rev-parse', '--abbrev-ref', 'HEAD'], {
+      encoding: 'utf8',
+      timeout: 3000,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return undefined;
+  }
+}
+
+export function renderBrief(item: Item, brief: Brief, gitBranch?: string): string {
+  const prompts = [...brief.prompts];
+  let replies = brief.replies.slice(-REPLIES);
+  const render = () =>
+    [
+      `# Handoff: ${item.label}`,
+      '',
+      `From a ${sources[item.kind].name} session (${item.id}).`,
+      item.folder ? `Folder: ${item.folder}` : '',
+      gitBranch ? `Git branch: ${gitBranch}` : '',
+      '',
+      'The code is already on disk. Read this, check the current state of the files, then continue the task.',
+      '',
+      '## User prompts, oldest first',
+      '',
+      ...prompts.map((p, i) => `### ${i + 1}\n\n${p.trim()}\n`),
+      '## Last replies of the previous agent',
+      '',
+      ...replies.map((r) => `${r.trim()}\n\n---\n`),
+      '## Files edited',
+      '',
+      ...(brief.files.length ? brief.files.map((f) => `- ${f}`) : ['None recorded.']),
+      '',
+    ]
+      .filter((l, i, a) => l !== '' || a[i - 1] !== '')
+      .join('\n');
+  let text = render();
+  while (Buffer.byteLength(text) > CAP && (replies.length || prompts.length > 1)) {
+    if (replies.length) replies = replies.slice(1);
+    else prompts.splice(1, 1);
+    text = render();
+  }
+  return text;
+}
+
+export async function continueIn(item: Item, storage: string): Promise<void> {
+  const target: Kind = item.kind === 'claude' ? 'codex' : 'claude';
+  const to = sources[target];
+  if (!to.installed()) throw new Error(`${to.name} is not installed.`);
+  const ok = await vscode.window.showWarningMessage(
+    `Continue "${item.label}" in ${to.name}?`,
+    {
+      modal: true,
+      detail: `A brief with this session's prompts, last replies and edited files is written to disk and given to ${to.name}, so it is sent to ${CLI[target].vendor}. Prompts may contain secrets.`,
+    },
+    'Continue',
+  );
+  if (ok !== 'Continue') return;
+  const brief = item.kind === 'claude' ? claudeBrief(item.file!) : await codexBrief(item.id);
+  const dir = path.join(storage, 'handoff');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${item.kind}-${safeId(item.id)}.md`);
+  fs.writeFileSync(file, renderBrief(item, brief, branch(item.folder)));
+  runInTerminal(
+    to.name,
+    CLI[target].command,
+    [`"Continue the work described in ${file}. Read it first."`],
+    item.folder,
+  );
+}

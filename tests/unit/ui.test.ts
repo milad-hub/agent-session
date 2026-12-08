@@ -223,6 +223,7 @@ describe('activate', () => {
       'agentSession.import',
       'agentSession.openRecent',
       'agentSession.resumeInTerminal',
+      'agentSession.continueInOther',
       'agentSession.copyResumeCommand',
       'agentSession.diagnostics',
       'agentSession.revealFile',
@@ -234,7 +235,7 @@ describe('activate', () => {
       [m.codexSessionsDir, '**/*.jsonl'],
       [path.dirname(m.claudeAccountFile), path.basename(m.claudeAccountFile)],
     ]);
-    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 1 + 27);
+    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 1 + 28);
   });
 
   it('detects a tool installed after activation without a reload', () => {
@@ -439,6 +440,8 @@ describe('activate', () => {
     expect(provider.archived).toBe(false);
     mock.window.showQuickPick.mockResolvedValueOnce(undefined);
     await command('agentSession.openRecent')();
+    await command('agentSession.continueInOther')();
+    await command('agentSession.continueInOther')({ key: 'claude:/x/a.jsonl' });
     await command('agentSession.diagnostics')();
     expect(mock.env.clipboard.writeText).toHaveBeenLastCalledWith(expect.stringContaining('Agent Session: 9.9.9'));
     command('agentSession.showHidden')();

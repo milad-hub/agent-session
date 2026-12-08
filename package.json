@@ -125,7 +125,7 @@
       },
       {
         "command": "agentSession.rename",
-        "title": "Rename"
+        "title": "Rename..."
       },
       {
         "command": "agentSession.pin",
@@ -145,7 +145,7 @@
       },
       {
         "command": "agentSession.export",
-        "title": "Export"
+        "title": "Export..."
       },
       {
         "command": "agentSession.archive",
@@ -167,7 +167,12 @@
       },
       {
         "command": "agentSession.delete",
-        "title": "Delete"
+        "title": "Delete..."
+      },
+      {
+        "command": "agentSession.copyId",
+        "title": "Copy Session ID",
+        "category": "Agent Session"
       }
     ],
     "menus": {
@@ -232,27 +237,32 @@
         {
           "command": "agentSession.rename",
           "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived",
-          "group": "2_actions@0"
+          "group": "2_edit@0"
+        },
+        {
+          "command": "agentSession.copyId",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session'",
+          "group": "2_edit@1"
         },
         {
           "command": "agentSession.export",
           "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived",
-          "group": "2_actions@1"
+          "group": "3_move@0"
         },
         {
           "command": "agentSession.archive",
           "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionLocked && !agentSessionArchived",
-          "group": "2_actions@2"
+          "group": "4_remove@0"
         },
         {
           "command": "agentSession.unarchive",
           "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && agentSessionArchived",
-          "group": "2_actions@2"
+          "group": "4_remove@0"
         },
         {
           "command": "agentSession.delete",
           "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionLocked",
-          "group": "2_actions@3"
+          "group": "4_remove@1"
         }
       ],
       "commandPalette": [
@@ -302,6 +312,10 @@
         },
         {
           "command": "agentSession.showActive",
+          "when": "false"
+        },
+        {
+          "command": "agentSession.copyId",
           "when": "false"
         }
       ]

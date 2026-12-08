@@ -148,6 +148,10 @@
         "title": "Resume in Terminal"
       },
       {
+        "command": "agentSession.continueInOther",
+        "title": "Continue in the Other Tool…"
+      },
+      {
         "command": "agentSession.rename",
         "title": "Rename..."
       },
@@ -283,6 +287,11 @@
           "command": "agentSession.resumeInTerminal",
           "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived",
           "group": "0_open@1"
+        },
+        {
+          "command": "agentSession.continueInOther",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived",
+          "group": "0_open@2"
         },
         {
           "command": "agentSession.pin",
@@ -426,6 +435,10 @@
         },
         {
           "command": "agentSession.resumeInTerminal",
+          "when": "false"
+        },
+        {
+          "command": "agentSession.continueInOther",
           "when": "false"
         },
         {

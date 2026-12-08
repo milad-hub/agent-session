@@ -41,6 +41,11 @@ interface Message {
   on?: boolean;
 }
 
+function clip(text: string): string {
+  const one = text.replace(/\s+/g, ' ').trim();
+  return one.length > 200 ? `${one.slice(0, 199)}…` : one;
+}
+
 export class SessionsView implements vscode.WebviewViewProvider {
   state: vscode.Memento;
   selection: Set<string>;
@@ -225,6 +230,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
         date: formatDate(s.mtimeMs),
         tooltip: [
           s.label,
+          s.prompt && s.prompt !== s.label ? `Prompt: ${clip(s.prompt)}` : '',
           `Last used: ${new Date(s.mtimeMs).toLocaleString(locale())}`,
           s.size != null ? `${(s.size / 1024).toFixed(0)} KB` : '',
           s.id,

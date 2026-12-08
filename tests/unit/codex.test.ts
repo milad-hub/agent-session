@@ -82,7 +82,16 @@ describe('codex source', () => {
         : [
             { id: 't1', file, folder: workspace.toUpperCase(), label: 'Named', empty: false, mtimeMs: 100000, size: 4 },
           ]),
-      { id: 't3', file: undefined, folder: workspace, label: 'Preview', empty: false, mtimeMs: 50000, size: undefined },
+      {
+        id: 't3',
+        file: undefined,
+        folder: workspace,
+        label: 'Preview',
+        prompt: 'Preview',
+        empty: false,
+        mtimeMs: 50000,
+        size: undefined,
+      },
       {
         id: 't4',
         file: path.join(home.root, 'missing.jsonl'),

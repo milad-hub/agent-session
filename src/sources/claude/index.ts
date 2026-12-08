@@ -287,6 +287,7 @@ export const claude: SessionSource = {
             folder: folder ?? meta.cwd,
             label: meta.title,
             empty: meta.empty === true,
+            prompt: meta.prompt,
             mtimeMs: stat.mtimeMs,
             size: stat.size,
           };

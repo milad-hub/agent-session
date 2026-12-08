@@ -15,6 +15,8 @@ export interface Brief {
 
 const CAP = 30 * 1024;
 const REPLIES = 5;
+const WAIT_STEPS = 120;
+const WAIT_MS = 1000;
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const TARGET: Record<Kind, { extension: string; vendor: string }> = {
   claude: { extension: 'anthropic.claude-code', vendor: 'Anthropic' },
@@ -163,9 +165,23 @@ export async function continueIn(item: Item, storage: string): Promise<void> {
     );
     return;
   }
-  await vscode.env.clipboard.writeText(prompt);
-  await vscode.commands.executeCommand('chatgpt.newCodexPanel');
-  vscode.window.showInformationMessage(
-    'Agent Session: the prompt is on the clipboard. Paste it into the new Codex chat.',
+  const threadId = await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: 'Starting the Codex chat…' },
+    () => startCodex(item, file),
   );
+  const uri = vscode.Uri.from({ scheme: 'openai-codex', authority: 'route', path: `/local/${threadId}` });
+  await vscode.commands.executeCommand('vscode.openWith', uri, 'chatgpt.conversationEditor');
+}
+
+async function startCodex(item: Item, file: string): Promise<string> {
+  const { thread } = await codexClient.call('thread/start', item.folder ? { cwd: item.folder } : {});
+  await codexClient.call('thread/name/set', { threadId: thread.id, name: `↪ ${item.label}` });
+  const text = `Read ${file}: a handoff from a Claude Code session. Summarise where the work stands and what you will do next, then wait for my go-ahead before changing anything.`;
+  await codexClient.call('turn/start', { threadId: thread.id, input: [{ type: 'text', text }] });
+  for (let i = 0; i < WAIT_STEPS; i++) {
+    const turns = await codexClient.call('thread/turns/list', { threadId: thread.id, limit: 1 });
+    if (turns.data[0]?.status !== 'inProgress') break;
+    await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
+  }
+  return thread.id;
 }

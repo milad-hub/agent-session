@@ -15,9 +15,10 @@ function git(cwd: string, ...args: string[]) {
 
 describe('repoPaths', () => {
   it('adds the git worktrees of each open folder once, and caches them', () => {
-    const repo = path.join(home.root, 'repo');
-    const tree = path.join(home.root, 'repo-wt');
-    const plain = path.join(home.root, 'plain');
+    const root = fs.realpathSync.native(home.root);
+    const repo = path.join(root, 'repo');
+    const tree = path.join(root, 'repo-wt');
+    const plain = path.join(root, 'plain');
     fs.mkdirSync(repo);
     fs.mkdirSync(plain);
     git(repo, 'init', '-q');

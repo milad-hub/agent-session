@@ -1,5 +1,6 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { isOpenProjectDir } from './sources/claude';
 import { claudeWait, MINUTE, stopClaudeUsage } from './sources/claude/usageRefresh';
 import { codexClient } from './sources/codex/client';
 import type { Kind } from './sources/types';
@@ -51,10 +52,12 @@ export function activate(context: vscode.ExtensionContext): void {
       }, 3000),
     );
   };
+  const claudeLater = (uri: vscode.Uri) => isOpenProjectDir(path.dirname(uri.fsPath)) && later();
   watchers.forEach((w, i) => {
-    w.onDidCreate(later);
-    w.onDidDelete(later);
-    w.onDidChange(later);
+    const changed = i ? later : claudeLater;
+    w.onDidCreate(changed);
+    w.onDidDelete(changed);
+    w.onDidChange(changed);
     w.onDidCreate(i ? codexActive : claudeActive);
     w.onDidChange(i ? codexActive : claudeActive);
   });

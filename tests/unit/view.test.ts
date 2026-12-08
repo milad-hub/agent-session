@@ -175,6 +175,16 @@ describe('refresh', () => {
     });
   });
 
+  it('does not refresh while the view is hidden', async () => {
+    m.claude.list = jest.fn(async () => [session('a', NOW)]);
+    const view = new m.SessionsView(context(home.root));
+    view.view = fakeView();
+    view.view.visible = false;
+    await view.refresh();
+    expect(m.claude.list).not.toHaveBeenCalled();
+    expect(view.view.webview.postMessage).not.toHaveBeenCalled();
+  });
+
   it('names the folder of each row when several folders are open', async () => {
     const one = path.join(home.root, 'one');
     const two = path.join(home.root, 'two');

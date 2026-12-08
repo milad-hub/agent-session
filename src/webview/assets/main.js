@@ -14,7 +14,9 @@ const search = document.getElementById('search');
 const tabs = [...document.querySelectorAll('.tabs button')];
 let tab = document.body.dataset.tab;
 let scope = document.body.dataset.scope;
-const scopes = [...document.querySelectorAll('.scope button')];
+const scopes = [...document.querySelectorAll('.scope button[data-scope]')];
+const missingButton = document.getElementById('missing');
+let missingOnly = false;
 let sessions = [];
 let error = null;
 let loading = true;
@@ -185,7 +187,7 @@ tabs.forEach(b => b.addEventListener('click', () => {
 
 function visible() {
   const q = search.value.toLowerCase();
-  return sessions.filter(s => s.title.toLowerCase().includes(q) || (s.place || '').toLowerCase().includes(q));
+  return sessions.filter(s => (!missingOnly || scope !== 'all' || s.missing) && (s.title.toLowerCase().includes(q) || (s.place || '').toLowerCase().includes(q)));
 }
 
 function setSelection(keys) {
@@ -331,7 +333,17 @@ document.addEventListener('keydown', e => {
 
 function paintScope() {
   for (const b of scopes) b.setAttribute('aria-pressed', String(b.dataset.scope === scope));
+  missingButton.hidden = scope !== 'all';
+  missingButton.setAttribute('aria-pressed', String(missingOnly));
 }
+
+missingButton.addEventListener('click', () => {
+  missingOnly = !missingOnly;
+  paintScope();
+  reconcile();
+  render();
+  vscode.postMessage({ type: 'missing', on: missingOnly });
+});
 
 for (const b of scopes) {
   b.addEventListener('click', () => {

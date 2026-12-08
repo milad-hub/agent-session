@@ -1,9 +1,11 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { installedKinds, sources } from '../sources';
 import { lockNote } from '../sources/claude';
 import { MINUTE, refreshClaudeUsage } from '../sources/claude/usageRefresh';
 import { codexClient } from '../sources/codex/client';
 import type { Item, Kind, SessionSource, Usage } from '../sources/types';
+import { workspacePaths } from '../util/paths';
 import { formatDate, relativeTime } from '../util/time';
 import { report } from '../util/ui';
 import { html } from '../webview/html';
@@ -149,17 +151,19 @@ export class SessionsView implements vscode.WebviewViewProvider {
     let error: string | undefined;
     try {
       const note = kind === 'claude' && !this.archived ? lockNote() : '';
+      const several = workspacePaths().length > 1;
       sessions = (await this.items(kind)).map((s) => ({
         key: s.key,
         title: s.label,
         pinned: s.pinned,
         locked: s.locked,
-        time: `${relativeTime(s.mtimeMs)} · ${formatDate(s.mtimeMs)}`,
+        time: `${several && s.folder ? path.basename(s.folder) + ' · ' : ''}${relativeTime(s.mtimeMs)} · ${formatDate(s.mtimeMs)}`,
         tooltip: [
           s.label,
           `Last used: ${new Date(s.mtimeMs).toLocaleString()}`,
           s.size != null ? `${(s.size / 1024).toFixed(0)} KB` : '',
           s.id,
+          s.folder ? `Folder: ${s.folder}` : '',
           s.locked ? note : '',
         ]
           .filter(Boolean)

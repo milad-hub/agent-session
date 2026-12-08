@@ -175,6 +175,24 @@ describe('refresh', () => {
     });
   });
 
+  it('names the folder of each row when several folders are open', async () => {
+    const one = path.join(home.root, 'one');
+    const two = path.join(home.root, 'two');
+    m.claude.list = jest.fn(async () => [session('a', NOW, { folder: one }), session('b', NOW)]);
+    const view = new m.SessionsView(context(home.root));
+    view.view = fakeView();
+    mock.setWorkspaceFolders([one, two]);
+    await view.refresh();
+    let rows = view.view.webview.postMessage.mock.calls.at(-1)[0].sessions;
+    expect(rows[0].time.startsWith('one · ')).toBe(true);
+    expect(rows[0].tooltip).toContain(`Folder: ${one}`);
+    expect(rows[1].time.startsWith('one')).toBe(false);
+    mock.setWorkspaceFolders([one]);
+    await view.refresh();
+    rows = view.view.webview.postMessage.mock.calls.at(-1)[0].sessions;
+    expect(rows[0].time.startsWith('one')).toBe(false);
+  });
+
   it('drops a result that arrives after a newer refresh started', async () => {
     let release: (v: unknown) => void = () => {};
     m.claude.list = jest

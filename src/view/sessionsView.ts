@@ -46,6 +46,8 @@ function clip(text: string): string {
   return one.length > 200 ? `${one.slice(0, 199)}…` : one;
 }
 
+const WEBVIEW_CMDS = new Set(['pin', 'unpin', 'lock', 'unlock', 'rename', 'export', 'delete']);
+
 export class SessionsView implements vscode.WebviewViewProvider {
   state: vscode.Memento;
   selection: Set<string>;
@@ -276,7 +278,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
-    view.webview.options = { enableScripts: true };
+    view.webview.options = { enableScripts: true, localResourceRoots: [] };
     view.webview.html = html(this.tab, this.kinds, this.scope);
     view.webview.onDidReceiveMessage((msg: Message) => {
       if (msg.type === 'ready') {
@@ -291,7 +293,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
       if (msg.type === 'open') this.target({ key: msg.key }).then((s) => s && openSession(s, this.cache[s.kind]));
       if (msg.type === 'new') Promise.resolve(this.source.create()).catch(report);
       if (msg.type === 'manage' && this.tab) vscode.env.openExternal(vscode.Uri.parse(MANAGE_USAGE[this.tab]));
-      if (msg.type === 'cmd')
+      if (msg.type === 'cmd' && WEBVIEW_CMDS.has(String(msg.cmd)))
         vscode.commands.executeCommand(`agentSession.${msg.cmd}`, { key: msg.key, single: msg.single });
     });
     view.onDidChangeVisibility(() => view.visible && this.refresh());

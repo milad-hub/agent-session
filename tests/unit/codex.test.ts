@@ -513,3 +513,21 @@ describe('CodexClient', () => {
     expect(() => client.dispose()).not.toThrow();
   });
 });
+
+describe('all repositories', () => {
+  it('lists threads of every folder without a cwd filter, and resumes one of a closed folder in a terminal', async () => {
+    mock.setWorkspaceFolders([]);
+    m.codexClient.call = jest.fn(async () => ({
+      data: [{ id: 't1', cwd: path.join(home.root, 'gone'), preview: 'p' }, { id: 't2' }],
+      nextCursor: null,
+    }));
+    expect((await m.codex.list(false, true)).map((t: any) => t.id)).toEqual(['t1', 't2']);
+    expect(m.codexClient.call).toHaveBeenCalledWith('thread/list', { limit: 200, cursor: null });
+    await m.codex.list(true, true);
+    expect(m.codexClient.call).toHaveBeenLastCalledWith('thread/list', { limit: 200, cursor: null, archived: true });
+    mock.extensions.getExtension.mockReturnValue({ extensionPath: home.root });
+    m.codex.open({ id: uuid('t-1'), folder: path.join(home.root, 'gone') });
+    expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Codex', cwd: path.join(home.root, 'gone') });
+    mock.setWorkspaceFolders([workspace]);
+  });
+});

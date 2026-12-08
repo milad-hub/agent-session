@@ -64,6 +64,35 @@ function panel() {
 afterEach(() => open.splice(0).forEach((dom) => dom.window.close()));
 
 describe('panel script', () => {
+  it('switches scope, says so to the host, and searches folder names too', () => {
+    const p = panel();
+    const doc = open[0].window.document;
+    const [repo, all] = [...doc.querySelectorAll<HTMLButtonElement>('.scope button')];
+    expect(repo.getAttribute('aria-pressed')).toBe('true');
+    repo.click();
+    expect(p.posted.filter((m) => m.type === 'scope')).toEqual([]);
+    all.click();
+    expect(p.last()).toEqual({ type: 'scope', scope: 'all' });
+    expect(all.getAttribute('aria-pressed')).toBe('true');
+    expect(p.text()).toContain('Loading');
+    p.send({ type: 'data', kind: 'claude', scope: 'repo', sessions: [] });
+    expect(repo.getAttribute('aria-pressed')).toBe('true');
+    expect(p.text()).toBe('No sessions for this repo.');
+    p.send({
+      type: 'data',
+      kind: 'claude',
+      scope: 'all',
+      sessions: [{ ...row('k1', 'Alpha'), place: 'api' }, row('k2', 'Beta')],
+    });
+    p.type('API');
+    expect(p.text()).toContain('Alpha');
+    expect(p.text()).not.toContain('Beta');
+    expect(p.last()).toEqual({ type: 'query', q: 'API' });
+    p.type('zzz');
+    p.send({ type: 'data', kind: 'claude', scope: 'all', sessions: [] });
+    expect(p.text()).toBe('No sessions.');
+  });
+
   it('moves with the arrow keys, scrolls the row into view and marks it for screen readers', () => {
     const p = panel();
     const { window } = open[0];

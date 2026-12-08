@@ -10,6 +10,7 @@ import {
   claudeArchiveDir,
   claudeSettingsFile,
   encodeProject,
+  isOpenFolder,
   projectsDir,
   workspacePaths,
 } from '../../util/paths';
@@ -17,7 +18,7 @@ import { relativeTime } from '../../util/time';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
 import type { Credits, Limit, Session, SessionSource, Usage } from '../types';
-import { claudeTitle, forgetTitle, saveTitles } from './titles';
+import { claudeMeta, forgetTitle, saveTitles } from './titles';
 
 const MAX_CACHE_AGE = 60 * 60 * 1000;
 
@@ -142,6 +143,14 @@ function claudeProjectDirs(root = projectsDir): { dir: string; folder: string }[
   return scanProjects(root).found;
 }
 
+function allProjectDirs(root: string): { dir: string; folder?: string }[] {
+  if (!fs.existsSync(root)) return [];
+  return fs
+    .readdirSync(root, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => ({ dir: path.join(root, d.name) }));
+}
+
 function skipFailing<T>(read: () => T[]): T[] {
   try {
     return read();
@@ -244,9 +253,11 @@ export const claude: SessionSource = {
   color: '#FF8A00',
   priority: 102,
   installed: () => !!vscode.extensions.getExtension('anthropic.claude-code') || onPath('claude'),
-  async list(archived) {
+  async list(archived, all) {
     if (archived) plainDir(claudeArchiveDir);
-    const found = claudeProjectDirs(archived ? claudeArchiveDir : projectsDir).flatMap(({ dir, folder }) =>
+    const root = archived ? claudeArchiveDir : projectsDir;
+    const dirs: { dir: string; folder?: string }[] = all ? allProjectDirs(root) : claudeProjectDirs(root);
+    const found = dirs.flatMap(({ dir, folder }) =>
       skipFailing(() => fs.readdirSync(dir))
         .filter(isSessionFile)
         .flatMap((n) =>
@@ -264,8 +275,15 @@ export const claude: SessionSource = {
         const i = next++;
         const { n, file, folder, stat } = found[i];
         try {
-          const label = await claudeTitle(file, stat);
-          sessions[i] = { id: path.basename(n, '.jsonl'), file, folder, label, mtimeMs: stat.mtimeMs, size: stat.size };
+          const meta = await claudeMeta(file, stat);
+          sessions[i] = {
+            id: path.basename(n, '.jsonl'),
+            file,
+            folder: folder ?? meta.cwd,
+            label: meta.title,
+            mtimeMs: stat.mtimeMs,
+            size: stat.size,
+          };
         } catch {}
       }
     };
@@ -276,7 +294,11 @@ export const claude: SessionSource = {
 
   open(session, inTerminal) {
     if (session.file && inArchive(session.file)) throw new Error('Unarchive this session to open it.');
-    if (inTerminal || !vscode.extensions.getExtension('anthropic.claude-code'))
+    if (
+      inTerminal ||
+      !vscode.extensions.getExtension('anthropic.claude-code') ||
+      (session.folder && !isOpenFolder(session.folder))
+    )
       return runInTerminal('Claude Code', 'claude', ['--resume', safeId(session.id)], session.folder);
     return openInClaude(session.id);
   },

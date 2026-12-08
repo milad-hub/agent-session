@@ -50,6 +50,7 @@ export function fakeView() {
 export function context(root: string, state: Record<string, unknown> = {}) {
   return {
     globalState: memento(state),
+    workspaceState: memento({ scope: 'repo' }),
     globalStorageUri: mock.Uri.file(path.join(root, 'storage')),
     subscriptions: [] as { dispose(): void }[],
   };

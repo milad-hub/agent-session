@@ -607,3 +607,44 @@ describe('export and import', () => {
     expect(mock.window.showOpenDialog).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('bulk target', () => {
+  it('asks which sessions when the list is searched or shows every repository', async () => {
+    mock.setWorkspaceFolders([path.join(home.root, 'repo')]);
+    const view = provider();
+    const every = [...listed, session('elsewhere', NOW - 40 * DAY, { folder: path.join(home.root, 'other') })];
+    m.claude.list = jest.fn(async (_archived: boolean, all: boolean) => (all ? [...every] : [...listed]));
+    view.query = 'week';
+    mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
+      expect(items.map((i) => i.label)).toEqual(['Shown (1)', 'All in this repository (4)', 'All repositories (5)']);
+      return items[0];
+    });
+    await m.deleteAllUnlocked(view);
+    expect(mock.window.showWarningMessage.mock.calls[0][0]).toBe(
+      'Delete 1 unlocked Claude Code session(s) shown for "week"? This cannot be undone.',
+    );
+    expect(removed()).toEqual(['week']);
+
+    view.query = '';
+    view.scope = 'all';
+    mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => items.find((i) => i.days === 30));
+    mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
+      expect(items.map((i) => i.label)).toEqual(['Shown (3)', 'All in this repository (2)', 'All repositories (3)']);
+      return items[2];
+    });
+    await m.deleteOlderThan(view);
+    expect(mock.window.showWarningMessage.mock.calls[1][0]).toMatch(/session\(s\) in every repository not used/);
+
+    mock.setWorkspaceFolders([]);
+    mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
+      expect(items.map((i) => i.label)).toEqual(['Shown (5)', 'All repositories (5)']);
+      return items[0];
+    });
+    await m.deleteAllUnlocked(view);
+    expect(mock.window.showWarningMessage.mock.calls.at(-1)[0]).toMatch(/session\(s\) in every folder\?/);
+    mock.window.showQuickPick.mockResolvedValueOnce(undefined);
+    const calls = mock.window.showWarningMessage.mock.calls.length;
+    await m.deleteAllUnlocked(view);
+    expect(mock.window.showWarningMessage.mock.calls).toHaveLength(calls);
+  });
+});

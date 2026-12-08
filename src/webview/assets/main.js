@@ -13,6 +13,8 @@ const list = document.getElementById('list');
 const search = document.getElementById('search');
 const tabs = [...document.querySelectorAll('.tabs button')];
 let tab = document.body.dataset.tab;
+let scope = document.body.dataset.scope;
+const scopes = [...document.querySelectorAll('.scope button')];
 let sessions = [];
 let error = null;
 let loading = true;
@@ -183,7 +185,7 @@ tabs.forEach(b => b.addEventListener('click', () => {
 
 function visible() {
   const q = search.value.toLowerCase();
-  return sessions.filter(s => s.title.toLowerCase().includes(q));
+  return sessions.filter(s => s.title.toLowerCase().includes(q) || (s.place || '').toLowerCase().includes(q));
 }
 
 function setSelection(keys) {
@@ -289,7 +291,7 @@ function render() {
   const items = visible();
   if (!items.length) {
     if (loading) return message('Loading…');
-    return message(sessions.length ? 'No matching sessions.' : archived ? 'No archived sessions for this repo.' : 'No sessions for this repo.');
+    return message(sessions.length ? 'No matching sessions.' : (archived ? 'No archived sessions' : 'No sessions') + (scope === 'all' ? '.' : ' for this repo.'));
   }
   list.replaceChildren(...items.map(row));
   const current = anchor && [...list.children].find(el => el.dataset.key === anchor);
@@ -327,8 +329,28 @@ document.addEventListener('keydown', e => {
   }
 });
 
+function paintScope() {
+  for (const b of scopes) b.setAttribute('aria-pressed', String(b.dataset.scope === scope));
+}
+
+for (const b of scopes) {
+  b.addEventListener('click', () => {
+    if (b.dataset.scope === scope) return;
+    scope = b.dataset.scope;
+    paintScope();
+    selected = new Set();
+    anchor = null;
+    loading = true;
+    sessions = [];
+    render();
+    vscode.postMessage({ type: 'scope', scope });
+  });
+}
+paintScope();
+
 search.addEventListener('input', () => {
   remember({ q: search.value });
+  vscode.postMessage({ type: 'query', q: search.value });
   reconcile();
   render();
 });
@@ -369,6 +391,10 @@ window.addEventListener('message', e => {
     return;
   }
   if (msg.type !== 'data') return;
+  if (msg.scope && msg.scope !== scope) {
+    scope = msg.scope;
+    paintScope();
+  }
   loading = false;
   error = msg.error || null;
   archived = !!msg.archived;
@@ -381,4 +407,5 @@ window.addEventListener('message', e => {
 paintTabs();
 render();
 renderUsage();
+vscode.postMessage({ type: 'query', q: search.value });
 vscode.postMessage({ type: 'ready' });

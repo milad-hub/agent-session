@@ -700,6 +700,34 @@ describe('open and create', () => {
     expect(mock.commands.executeCommand).not.toHaveBeenCalled();
   });
 
+  it('resumes a session of a folder that is not open in a terminal there', () => {
+    mock.extensions.getExtension.mockReturnValue({});
+    m.claude.open({ id, folder: path.join(home.root, 'closed') });
+    expect(mock.window.createTerminal).toHaveBeenCalledWith({
+      name: 'Claude Code',
+      cwd: path.join(home.root, 'closed'),
+    });
+    m.claude.open({ id, folder: workspace });
+    expect(mock.window.createTerminal).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists every project folder in all mode, with the folder recorded in each session', async () => {
+    session('here', { type: 'user', cwd: workspace });
+    const other = path.join(m.projectsDir, 'C--elsewhere');
+    fs.mkdirSync(other, { recursive: true });
+    fs.writeFileSync(
+      path.join(other, `${uuid('there')}.jsonl`),
+      jsonl('not json "cwd"', { type: 'user', cwd: 'C:\\elsewhere' }),
+    );
+    fs.writeFileSync(path.join(other, `${uuid('nocwd')}.jsonl`), jsonl({ type: 'user' }));
+    fs.writeFileSync(path.join(m.projectsDir, 'stray.txt'), 'x');
+    const all = await m.claude.list(false, true);
+    const byId = Object.fromEntries(all.map((s: any) => [s.id, s.folder]));
+    expect(byId).toEqual({ [uuid('here')]: workspace, [uuid('there')]: 'C:\\elsewhere', [uuid('nocwd')]: undefined });
+    fs.rmSync(m.projectsDir, { recursive: true, force: true });
+    expect(await m.claude.list(false, true)).toEqual([]);
+  });
+
   it('knows whether a session id still has a file in any project folder', () => {
     session('here', { type: 'user' });
     expect(m.claude.keepPin(uuid('here'))).toBe(true);

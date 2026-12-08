@@ -46,7 +46,7 @@ export interface SessionSource {
   color: string;
   priority: number;
   installed(): boolean;
-  list(archived?: boolean): Promise<Session[]>;
+  list(archived?: boolean, all?: boolean): Promise<Session[]>;
   open(session: Session, inTerminal?: boolean): unknown;
   keepPin(id: string): boolean;
   archive?(item: Session): Promise<unknown>;

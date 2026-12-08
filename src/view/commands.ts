@@ -3,7 +3,8 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { sources } from '../sources';
 import { unverifiedFolder } from '../sources/claude';
-import type { Item } from '../sources/types';
+import type { Item, Kind } from '../sources/types';
+import { workspacePaths } from '../util/paths';
 import { confirmOverwrite, report } from '../util/ui';
 import type { SessionArg, SessionsView } from './sessionsView';
 
@@ -176,6 +177,40 @@ export async function unarchiveSessions(provider: SessionsView, arg?: SessionArg
   if (count) vscode.window.showInformationMessage(`Unarchived ${count} session(s).`);
 }
 
+async function pickTarget(
+  provider: SessionsView,
+  kind: Kind | undefined,
+  count: (items: Item[]) => number,
+): Promise<{ items: Item[]; where: string } | undefined> {
+  const listed = await provider.items(kind);
+  if (!provider.query && provider.scope === 'repo')
+    return { items: listed, where: 'in every folder of this workspace' };
+  const shown = provider.shown(listed);
+  const choices: { label: string; items: Item[]; where: string }[] = [
+    {
+      label: `Shown (${count(shown)})`,
+      items: shown,
+      where: provider.query
+        ? `shown for "${provider.query}"`
+        : provider.scope === 'all'
+          ? 'in every folder'
+          : 'in every folder of this workspace',
+    },
+  ];
+  if (workspacePaths().length && (provider.query || provider.scope === 'all')) {
+    const repo = provider.scope === 'repo' ? listed : await provider.items(kind, 'repo');
+    choices.push({
+      label: `All in this repository (${count(repo)})`,
+      items: repo,
+      where: 'in every folder of this workspace',
+    });
+  }
+  const everything = provider.scope === 'all' ? listed : await provider.items(kind, 'all');
+  choices.push({ label: `All repositories (${count(everything)})`, items: everything, where: 'in every repository' });
+  const pick = await vscode.window.showQuickPick(choices, { placeHolder: 'Which sessions?' });
+  return pick && { items: pick.items, where: pick.where };
+}
+
 function kept(locked: number, recent: number): string {
   const parts = [locked ? `${locked} locked kept` : '', recent ? `${recent} recently modified skipped` : ''].filter(
     Boolean,
@@ -186,8 +221,9 @@ function kept(locked: number, recent: number): string {
 export async function deleteAllUnlocked(provider: SessionsView): Promise<void> {
   if (inArchive(provider)) return;
   const kind = provider.tab;
-  const all = await provider.items(kind);
-  if (inArchive(provider)) return;
+  const target = await pickTarget(provider, kind, (items) => items.filter((s) => !s.locked).length);
+  if (!target || inArchive(provider)) return;
+  const all = target.items;
   const unlocked = all.filter((s) => !s.locked);
   const sessions = unlocked.filter((s) => !recent(s));
   if (!sessions.length) {
@@ -201,7 +237,7 @@ export async function deleteAllUnlocked(provider: SessionsView): Promise<void> {
   await removeSessions(
     provider,
     sessions,
-    `${sessions.length} unlocked ${sources[kind!].name} session(s) in every folder of this workspace${kept(all.length - unlocked.length, unlocked.length - sessions.length)}`,
+    `${sessions.length} unlocked ${sources[kind!].name} session(s) ${target.where}${kept(all.length - unlocked.length, unlocked.length - sessions.length)}`,
     true,
   );
 }
@@ -226,8 +262,13 @@ export async function deleteOlderThan(provider: SessionsView): Promise<void> {
     days = Number(input);
   }
   const cutoff = Date.now() - days * 86400 * 1000;
-  const all = await provider.items(kind);
-  if (inArchive(provider)) return;
+  const target = await pickTarget(
+    provider,
+    kind,
+    (items) => items.filter((s) => !s.locked && lastModified(s) < cutoff).length,
+  );
+  if (!target || inArchive(provider)) return;
+  const all = target.items;
   const old = all.filter((s) => lastModified(s) < cutoff);
   const unlocked = old.filter((s) => !s.locked);
   const sessions = unlocked.filter((s) => !recent(s));
@@ -242,7 +283,7 @@ export async function deleteOlderThan(provider: SessionsView): Promise<void> {
   await removeSessions(
     provider,
     sessions,
-    `${sessions.length} unlocked ${name} session(s) in every folder of this workspace not used for more than ${days} day(s)${kept(old.length - unlocked.length, unlocked.length - sessions.length)}`,
+    `${sessions.length} unlocked ${name} session(s) ${target.where} not used for more than ${days} day(s)${kept(old.length - unlocked.length, unlocked.length - sessions.length)}`,
     true,
   );
 }

@@ -52,7 +52,8 @@ export function activate(context: vscode.ExtensionContext): void {
       }, 3000),
     );
   };
-  const claudeLater = (uri: vscode.Uri) => isOpenProjectDir(path.dirname(uri.fsPath)) && later();
+  const claudeLater = (uri: vscode.Uri) =>
+    (provider.scope === 'all' || isOpenProjectDir(path.dirname(uri.fsPath))) && later();
   watchers.forEach((w, i) => {
     const changed = i ? later : claudeLater;
     w.onDidCreate(changed);

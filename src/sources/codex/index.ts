@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { bundledCodex, onPath } from './executable';
 import { fileSize, readChunk, SESSION_ID } from '../../util/files';
-import { codexSessionsDir, normalizePath, workspacePaths } from '../../util/paths';
+import { codexSessionsDir, isOpenFolder, normalizePath, workspacePaths } from '../../util/paths';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
 import type { Limit, SessionSource } from '../types';
@@ -61,22 +61,24 @@ export const codex: SessionSource = {
   color: '#33B5FF',
   priority: 101,
   installed: () => onPath('codex') || !!bundledCodex(),
-  async list(archived) {
+  async list(archived, all) {
     const folders = workspacePaths();
-    if (!folders.length) return [];
+    if (!folders.length && !all) return [];
     const current = folders.map(normalizePath);
     const threads: Thread[] = [];
     let cursor = null;
     do {
-      const page = await codexClient.call(
-        'thread/list',
-        archived ? { limit: 200, cursor, cwd: folders, archived } : { limit: 200, cursor, cwd: folders },
-      );
+      const page = await codexClient.call('thread/list', {
+        limit: 200,
+        cursor,
+        ...(all ? {} : { cwd: folders }),
+        ...(archived ? { archived } : {}),
+      });
       threads.push(...page.data);
       cursor = page.nextCursor;
     } while (cursor);
     return threads
-      .filter((t) => t.cwd && current.includes(normalizePath(t.cwd)))
+      .filter((t) => all || (t.cwd && current.includes(normalizePath(t.cwd))))
       .map((t) => ({
         id: t.id,
         file: t.path,
@@ -88,7 +90,7 @@ export const codex: SessionSource = {
   },
 
   open(session) {
-    if (!vscode.extensions.getExtension('openai.chatgpt'))
+    if (!vscode.extensions.getExtension('openai.chatgpt') || (session.folder && !isOpenFolder(session.folder)))
       return runInTerminal('Codex', 'codex', ['resume', safeId(session.id)], session.folder);
     const uri = vscode.Uri.from({ scheme: 'openai-codex', authority: 'route', path: `/local/${session.id}` });
     return vscode.commands.executeCommand('vscode.openWith', uri, 'chatgpt.conversationEditor');

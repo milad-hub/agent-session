@@ -266,9 +266,10 @@ describe('executables', () => {
 
   it('skips a codex on PATH that is a folder or, outside Windows, not executable', () => {
     const dir = fs.mkdtempSync(path.join(home.root, 'bad-'));
-    if (win) fs.mkdirSync(path.join(dir, 'codex.exe'));
-    else fs.writeFileSync(path.join(dir, 'codex'), '', { mode: 0o644 });
-    setPath(['', dir].join(path.delimiter));
+    const plain = fs.mkdtempSync(path.join(home.root, 'plain-'));
+    fs.mkdirSync(path.join(dir, win ? 'codex.exe' : 'codex'));
+    if (!win) fs.writeFileSync(path.join(plain, 'codex'), '', { mode: 0o644 });
+    setPath(['', dir, plain].join(path.delimiter));
     expect(m.onPath('codex')).toBe(false);
   });
 

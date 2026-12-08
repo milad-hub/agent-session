@@ -115,6 +115,12 @@ function renderUsage() {
     parts.push(item);
   }
   for (const text of u.extra || []) parts.push(note(text));
+  const manage = document.createElement('button');
+  manage.type = 'button';
+  manage.className = 'u-link';
+  manage.textContent = 'Manage usage on ' + (tab === 'codex' ? 'chatgpt.com' : 'claude.ai');
+  manage.addEventListener('click', () => vscode.postMessage({ type: 'manage' }));
+  parts.push(manage);
   if (u.note) parts.push(note(u.note));
   if (u.error) parts.push(note(u.error));
   usageBody.replaceChildren(...parts);

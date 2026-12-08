@@ -119,7 +119,7 @@ describe('status bar', () => {
     const [claudeItem, codexItem] = mock.window.createStatusBarItem.mock.results.map((r) => r.value);
     expect(claudeItem).toMatchObject({
       name: 'Claude Code usage',
-      color: '#FF8A3D',
+      color: '#FF8A00',
       command: { command: 'agentSession.showUsage', title: 'Show usage', arguments: ['claude'] },
     });
     expect(codexItem.color).toBe('#33B5FF');
@@ -135,21 +135,21 @@ describe('status bar', () => {
       ],
     };
     provider.onUsage('claude');
-    expect(claudeItem.text).toBe('$(agent-bar-26) 51%');
+    expect(claudeItem.text).toBe('$(agent-bar-26)51%');
     provider.usage.claude.stale = true;
     provider.onUsage('claude');
-    expect(claudeItem.text).toBe('$(agent-bar-26) 51% $(history)');
+    expect(claudeItem.text).toBe('$(agent-bar-26)51% $(history)');
     expect(claudeItem.show).toHaveBeenCalled();
     provider.usage.codex = { limits: [{ label: '2h window', percent: 7 }] };
     provider.onUsage('codex');
-    expect(codexItem.text).toBe('$(agent-bar-4) 7%');
+    expect(codexItem.text).toBe('$(agent-bar-4)7%');
     provider.usage.codex = { error: 'x' };
     provider.onUsage('codex');
-    expect(codexItem.text).toBe('$(agent-bar-0) $(warning)');
+    expect(codexItem.text).toBe('$(agent-bar-0)$(warning)');
     provider.onUsage('other');
 
     const retry = provider.retryUsage('claude');
-    expect(claudeItem.text).toBe('$(agent-bar-0) $(sync~spin)');
+    expect(claudeItem.text).toBe('$(agent-bar-0)$(sync~spin)');
     await retry;
     expect(provider.recheckUsage).toHaveBeenLastCalledWith('claude');
     await provider.retryUsage('other');

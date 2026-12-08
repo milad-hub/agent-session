@@ -10,6 +10,10 @@ export class Uri {
     return new Uri('file', fsPath);
   }
 
+  static parse(value: string): Uri {
+    return new Uri(value.split(':')[0], value, '', value);
+  }
+
   static from(parts: { scheme: string; authority?: string; path?: string }): Uri {
     return new Uri(parts.scheme, parts.path ?? '', parts.authority ?? '', parts.path ?? '');
   }
@@ -44,6 +48,8 @@ export interface Disposable {
 const disposable = (): Disposable => ({ dispose: jest.fn() });
 
 export const settings: Record<string, unknown> = {};
+
+export const env = { openExternal: jest.fn() };
 
 export const workspace = {
   workspaceFolders: undefined as { uri: Uri; name: string; index: number }[] | undefined,

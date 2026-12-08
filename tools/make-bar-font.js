@@ -25,22 +25,26 @@ function pill(x, y, w, h, clockwise) {
     : `M${x + r} ${y} A${r} ${r} 0 0 0 ${x + r} ${y + h} H${x + w - r} A${r} ${r} 0 0 0 ${x + w - r} ${y} H${x + r} Z`;
 }
 
-function glyph(i) {
-  const inner = W - 80;
-  const fillW = i === 0 ? 0 : Math.max(420, (inner * i) / steps);
-  const fill = fillW ? pill(40, 290, fillW, 420, false) : '';
-  const rest = inner - fillW;
-  const track = rest > 140 ? pill(40 + fillW + (fillW ? 60 : 0), 430, rest - (fillW ? 60 : 0), 140, false) : '';
-  return [fill, track].filter(Boolean).join(' ');
+const BAR = 260;
+const Y = (H - BAR) / 2;
+
+function fillWidth(i) {
+  return i === 0 ? 0 : Math.max(BAR, Math.round((W * i) / steps));
 }
 
 const glyphs = [];
 const icons = {};
+function add(name, cp, width, d, description) {
+  glyphs.push(`<glyph glyph-name="${name}" unicode="&#x${cp.toString(16)};" horiz-adv-x="${width}" d="${d}"/>`);
+  icons[name] = { description, default: { fontPath: 'media/bar.woff', fontCharacter: `\\${cp.toString(16).toUpperCase()}` } };
+}
+const LINE = 55;
+const SPACE = 300;
 for (let i = 0; i <= steps; i++) {
-  const cp = 0xe000 + i;
-  const name = `agent-bar-${i}`;
-  glyphs.push(`<glyph glyph-name="${name}" unicode="&#x${cp.toString(16)};" horiz-adv-x="${W}" d="${glyph(i)}"/>`);
-  icons[name] = { description: `Usage bar ${i * (100 / steps)}%`, default: { fontPath: 'media/bar.woff', fontCharacter: `\\${cp.toString(16).toUpperCase()}` } };
+  const fw = fillWidth(i);
+  const outline = pill(0, Y, W, BAR, false) + ' ' + pill(LINE, Y + LINE, W - 2 * LINE, BAR - 2 * LINE, true);
+  const d = outline + (fw ? ' ' + pill(0, Y, fw, BAR, false) : '');
+  add(`agent-bar-${i}`, 0xe000 + i, W + SPACE, d, `Usage bar ${i * (100 / steps)}%`);
 }
 
 const svgFont = `<?xml version="1.0" standalone="no"?>
@@ -59,4 +63,4 @@ const pkgPath = path.join(root, 'package.json');
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 pkg.contributes.icons = icons;
 fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
-console.log(`bar font with ${steps + 1} glyphs written`);
+console.log(`bar font with ${glyphs.length} glyphs written`);

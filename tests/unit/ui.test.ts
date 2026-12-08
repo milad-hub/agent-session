@@ -139,7 +139,21 @@ describe('status bar', () => {
     provider.usage.claude.stale = true;
     provider.onUsage('claude');
     expect(claudeItem.text).toBe('$(agent-bar-26)51% $(history)');
+    expect(claudeItem.color).toEqual(new mock.ThemeColor('disabledForeground'));
     expect(claudeItem.show).toHaveBeenCalled();
+    provider.usage.claude = { at: Date.now() - 16 * 60 * 1000, limits: [{ label: 'Session (5hr)', percent: 95 }] };
+    provider.onUsage('claude');
+    expect(claudeItem.text).toBe('$(agent-bar-48)95% $(history)');
+    expect(claudeItem.backgroundColor).toEqual(new mock.ThemeColor('statusBarItem.warningBackground'));
+    provider.usage.claude = {
+      at: Date.now(),
+      limits: [{ label: 'Session (5hr)', percent: 95, resetsAt: Date.now() - 1 }],
+    };
+    provider.onUsage('claude');
+    expect(claudeItem.text).toBe('$(agent-bar-0)reset');
+    expect(claudeItem.color).toBe('#FF8A00');
+    expect(claudeItem.backgroundColor).toBeUndefined();
+    expect(claudeItem.tooltip.value).toContain('Session (5hr): reset, not measured since');
     provider.usage.codex = { limits: [{ label: '2h window', percent: 7 }] };
     provider.onUsage('codex');
     expect(codexItem.text).toBe('$(agent-bar-4)7%');

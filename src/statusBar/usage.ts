@@ -4,6 +4,7 @@ import { clock, relativeTime } from '../util/time';
 import type { SessionsView } from '../view/sessionsView';
 
 const HOUR = 60 * 60 * 1000;
+const STALE = 15 * 60 * 1000;
 const STATUS: Record<Kind, { name: string; color: string; priority: number }> = {
   claude: { name: 'Claude Code', color: '#FF8A00', priority: 102 },
   codex: { name: 'Codex', color: '#33B5FF', priority: 101 },
@@ -17,6 +18,10 @@ export function usageTooltip(kind: Kind, u: Usage): vscode.MarkdownString {
   const md = new vscode.MarkdownString();
   md.appendMarkdown(`**${STATUS[kind].name}**${u.plan ? ` · ${u.plan}` : ''}\n\n`);
   for (const l of u.limits || []) {
+    if (l.resetsAt && l.resetsAt <= Date.now()) {
+      md.appendMarkdown(`${l.label}: reset, not measured since\n\n`);
+      continue;
+    }
     const when = l.resetsAt
       ? ` · resets in **${clock(l.resetsAt - Date.now())}** (${new Date(l.resetsAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })})`
       : '';
@@ -53,9 +58,16 @@ export function usageStatusBar(provider: SessionsView): vscode.Disposable[] {
     if (!item) return;
     if (!u || !provider.kinds.includes(kind)) return item.hide();
     const session = (u.limits || []).find((l) => l.label === 'Session (5hr)') || (u.limits || [])[0];
-    item.text = session
-      ? `${meter(session.percent)}${session.percent}%${u.stale ? ' $(history)' : ''}`
-      : `${meter(0)}$(warning)`;
+    const reset = !!session?.resetsAt && session.resetsAt <= Date.now();
+    const old = u.stale || (!!u.at && Date.now() - u.at > STALE);
+    item.text = !session
+      ? `${meter(0)}$(warning)`
+      : reset
+        ? `${meter(0)}reset`
+        : `${meter(session.percent)}${session.percent}%${old ? ' $(history)' : ''}`;
+    item.color = old && !reset ? new vscode.ThemeColor('disabledForeground') : STATUS[kind].color;
+    item.backgroundColor =
+      session && !reset && session.percent > 90 ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
     item.tooltip = usageTooltip(kind, u);
     item.show();
   };

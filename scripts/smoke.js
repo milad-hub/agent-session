@@ -23,6 +23,7 @@ const vscode = {
       Object.assign(this, { base, pattern });
     }
   },
+  ThemeColor: class {},
   MarkdownString: class {
     appendMarkdown() {
       return this;

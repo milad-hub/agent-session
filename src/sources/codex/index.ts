@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { bundledCodex, onPath } from './executable';
 import { fileSize, readChunk, SESSION_ID } from '../../util/files';
 import { codexSessionsDir, normalizePath, workspacePaths } from '../../util/paths';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
@@ -57,6 +58,9 @@ function findRollout(id: string): string | undefined {
 export const codex: SessionSource = {
   kind: 'codex',
   name: 'Codex',
+  color: '#33B5FF',
+  priority: 101,
+  installed: () => onPath('codex') || !!bundledCodex(),
   async list(archived) {
     const folders = workspacePaths();
     if (!folders.length) return [];

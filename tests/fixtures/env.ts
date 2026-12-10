@@ -34,3 +34,17 @@ export function memento(initial: Record<string, unknown> = {}) {
 export function jsonl(...records: unknown[]): string {
   return records.map((r) => (typeof r === 'string' ? r : JSON.stringify(r))).join('\n') + '\n';
 }
+
+export function onlyOnPath(root: string, ...names: string[]): () => void {
+  const dir = fs.mkdtempSync(path.join(root, 'bin-'));
+  for (const name of names) {
+    const file = path.join(dir, process.platform === 'win32' ? `${name}.cmd` : name);
+    fs.writeFileSync(file, '');
+    fs.chmodSync(file, 0o755);
+  }
+  const saved = process.env.PATH;
+  process.env.PATH = dir;
+  return () => {
+    process.env.PATH = saved;
+  };
+}

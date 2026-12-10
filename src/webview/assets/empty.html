@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-{{nonce}}'; script-src 'nonce-{{nonce}}';">
+<style nonce="{{nonce}}">
+body { margin: 0; padding: 16px 12px; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); }
+.intro { padding: 0 4px; margin-bottom: 12px; }
+h1 { margin: 0 0 6px; font-size: 1.15em; font-weight: 600; }
+p { margin: 0; line-height: 1.5; color: var(--vscode-descriptionForeground); }
+.card { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; padding: 14px; border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, .35)); border-radius: 8px; background: var(--vscode-editorWidget-background, transparent); }
+.head { display: flex; align-items: center; gap: 10px; }
+.mark { display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border-radius: 8px; }
+.mark span { width: 10px; height: 10px; border-radius: 50%; }
+.claude .mark { background: rgba(255, 138, 0, .14); }
+.claude .mark span { background: #FF8A00; }
+.codex .mark { background: rgba(51, 181, 255, .14); }
+.codex .mark span { background: #33B5FF; }
+.name { display: flex; flex-direction: column; }
+.name strong { font-weight: 600; }
+.name small { font-size: .92em; color: var(--vscode-descriptionForeground); }
+button { min-height: 28px; padding: 4px 12px; border: none; border-radius: 4px; background: var(--vscode-button-background); color: var(--vscode-button-foreground); font: inherit; cursor: pointer; }
+button:hover { background: var(--vscode-button-hoverBackground); }
+button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+.foot { padding: 0 4px; font-size: .92em; }
+</style>
+</head>
+<body>
+<div class="intro"><h1>Pick a coding agent</h1><p>Install the VS Code extension of Claude Code, Codex or both. Their sessions show up here.</p></div>
+<section class="card claude" aria-label="Claude Code">
+<div class="head"><div class="mark" aria-hidden="true"><span></span></div><div class="name"><strong>Claude Code</strong><small>by Anthropic</small></div></div>
+<p>Sessions, 5-hour and weekly limits, rename, archive.</p>
+<button type="button" data-kind="claude">Install Claude Code</button>
+</section>
+<section class="card codex" aria-label="Codex">
+<div class="head"><div class="mark" aria-hidden="true"><span></span></div><div class="name"><strong>Codex</strong><small>by OpenAI</small></div></div>
+<p>Threads, rate limits and credits, rename, archive.</p>
+<button type="button" data-kind="codex">Install Codex</button>
+</section>
+<p class="foot">No reload needed after installing.</p>
+<script nonce="{{nonce}}">
+const vscode = acquireVsCodeApi();
+for (const b of document.querySelectorAll('button[data-kind]')) b.addEventListener('click', () => vscode.postMessage({ type: 'install', kind: b.dataset.kind }));
+</script>
+</body>
+</html>

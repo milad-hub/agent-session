@@ -99,7 +99,7 @@ Tested with: VS Code 1.149, Claude Code extension 2.1.337, Codex CLI 0.174.0, Co
 
 | Symptom | What to do |
 |---|---|
-| A tab is missing | The tool is not detected. Claude Code: install the Claude Code extension, or put `claude` on PATH. Codex: install the Codex extension, or put `codex` on PATH. Reload the window. |
+| A tab is missing | The tool is not detected. Claude Code: install the Claude Code extension, or put `claude` on PATH. Codex: install the Codex extension, or put `codex` on PATH. An extension is picked up at once; a CLI added to PATH needs a window reload. |
 | A session of this repository is not listed | Only sessions started in one of the open workspace folders are shown. Use **Refresh** in the title bar. For a repository path longer than 200 encoded characters, a warning says when two shortened Claude Code folders could match; its sessions are then not listed. |
 | Claude usage says "Run /usage in Claude Code to load usage." | No usable numbers yet: sign in to Claude Code with a Claude account. With `agentSession.refreshClaudeUsage` on, click the status bar item to fetch them now; otherwise type `/usage` in Claude Code once. API-key, Bedrock and Vertex logins have no usage numbers. |
 | Claude usage shows a clock icon ("As of 2h ago") | The background `/usage` failed or is off; after a failure it waits up to an hour. Click the status bar item to try at once. |
@@ -216,7 +216,9 @@ Checked once at startup, so a newly installed tool needs Reload Window.
 - Claude Code: the `anthropic.claude-code` extension, or `claude` on PATH.
 - Codex: `codex` on PATH, or the `openai.chatgpt` extension with its bundled `codex` executable.
 
-A tool that is not detected has no tab and no status bar item. With neither, the panel shows a short message.
+A tool that is not detected has no tab and no status bar item. With neither, the panel shows a page with one card per tool and an Install button that opens its page in the Extensions view; the panel switches over by itself once one is installed. A tool found only as a CLI on PATH keeps its tab. Continue in Codex… and Continue in Claude Code… show only when the target tool's VS Code extension is installed.
+
+Terminal fallback: `claude` or `codex` on PATH runs in the terminal's shell. Without it, the binary bundled with the tool's VS Code extension runs as the terminal's process (Claude Code: `<extension>/resources/native-binary/claude(.exe)`; Codex: the bundled executable above), so the CLI is not needed once the extension is installed. With neither, the action says to install the CLI or the extension.
 
 ### State kept by the extension
 

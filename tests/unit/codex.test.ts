@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { tempHome, uuid } from '../fixtures/env';
+import { onlyOnPath, tempHome, uuid } from '../fixtures/env';
 import { load } from '../fixtures/impl';
 
 const mock = vscode as unknown as typeof import('../fixtures/mocks/vscode');
@@ -272,6 +272,7 @@ describe('codex source', () => {
     await m.codex.create();
     expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('chatgpt.newCodexPanel');
     mock.extensions.getExtension.mockReturnValue(undefined);
+    const restore = onlyOnPath(home.root, 'codex');
     m.codex.open({ id: uuid('t-1'), folder: '/repo' });
     expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Codex', cwd: '/repo' });
     expect(mock.window.createTerminal.mock.results[0].value.sendText).toHaveBeenCalledWith(
@@ -279,6 +280,7 @@ describe('codex source', () => {
     );
     m.codex.create();
     expect(mock.window.createTerminal.mock.results[1].value.sendText).toHaveBeenCalledWith('codex');
+    restore();
   });
 });
 
@@ -547,7 +549,9 @@ describe('all repositories', () => {
     await m.codex.list(true, true);
     expect(m.codexClient.call).toHaveBeenLastCalledWith('thread/list', { limit: 200, cursor: null, archived: true });
     mock.extensions.getExtension.mockReturnValue({ extensionPath: home.root });
+    const restore = onlyOnPath(home.root, 'codex');
     m.codex.open({ id: uuid('t-1'), folder: path.join(home.root, 'gone') });
+    restore();
     expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Codex', cwd: path.join(home.root, 'gone') });
     mock.setWorkspaceFolders([workspace]);
   });

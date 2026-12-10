@@ -25,17 +25,23 @@ const ARGS = [
 let running: Promise<boolean> | undefined;
 let active: ChildProcess | undefined;
 
-function claudeBinary(): string | undefined {
-  const exe = process.platform === 'win32' ? 'claude.exe' : 'claude';
+const CLAUDE_EXE = process.platform === 'win32' ? 'claude.exe' : 'claude';
+
+export function bundledClaude(): string | undefined {
   const ext = vscode.extensions.getExtension('anthropic.claude-code');
-  const dirs = [
-    ext?.extensionPath && path.join(ext.extensionPath, 'resources', 'native-binary'),
-    ...(process.env.PATH || '').split(path.delimiter),
-  ];
-  return dirs
-    .filter((d): d is string => !!d && path.isAbsolute(d))
-    .map((d) => path.join(d, exe))
-    .find((f) => fs.existsSync(f));
+  const file = ext?.extensionPath && path.join(ext.extensionPath, 'resources', 'native-binary', CLAUDE_EXE);
+  return file && fs.existsSync(file) ? file : undefined;
+}
+
+function claudeBinary(): string | undefined {
+  return (
+    bundledClaude() ??
+    (process.env.PATH || '')
+      .split(path.delimiter)
+      .filter((d) => !!d && path.isAbsolute(d))
+      .map((d) => path.join(d, CLAUDE_EXE))
+      .find((f) => fs.existsSync(f))
+  );
 }
 
 function fetchedAt(): number | undefined {

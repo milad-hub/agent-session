@@ -99,13 +99,14 @@ export const codex: SessionSource = {
       !vscode.extensions.getExtension('openai.chatgpt') ||
       (session.folder && !isOpenFolder(session.folder))
     )
-      return runInTerminal('Codex', 'codex', ['resume', safeId(session.id)], session.folder);
+      return runInTerminal('Codex', 'codex', ['resume', safeId(session.id)], session.folder, bundledCodex());
     const uri = vscode.Uri.from({ scheme: 'openai-codex', authority: 'route', path: `/local/${session.id}` });
     return vscode.commands.executeCommand('vscode.openWith', uri, 'chatgpt.conversationEditor');
   },
 
   create() {
-    if (!vscode.extensions.getExtension('openai.chatgpt')) return runInTerminal('Codex', 'codex', []);
+    if (!vscode.extensions.getExtension('openai.chatgpt'))
+      return runInTerminal('Codex', 'codex', [], undefined, bundledCodex());
     return vscode.commands.executeCommand('chatgpt.newCodexPanel');
   },
 

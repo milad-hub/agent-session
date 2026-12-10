@@ -25,12 +25,14 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe('webview html', () => {
-  it('shows a script-free page when no tool is installed', () => {
+  it('shows the install page when no tool is installed', () => {
     const html = m.html(undefined, []);
-    expect(html).toContain('Neither Claude Code nor Codex is installed.');
-    expect(html).not.toContain('<script');
+    expect(html).toContain('Pick a coding agent');
+    expect(html).toContain('<button type="button" data-kind="claude">Install Claude Code</button>');
+    expect(html).toContain('<button type="button" data-kind="codex">Install Codex</button>');
     expect(html).toContain("default-src 'none'; style-src 'nonce-");
     expect(new Set(nonces(html)).size).toBe(1);
+    expect(html).not.toContain('{{');
   });
 
   it('uses one fresh nonce per render for the CSP, style and script', () => {

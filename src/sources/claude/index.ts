@@ -19,6 +19,7 @@ import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
 import type { Credits, Limit, Session, SessionSource, Usage } from '../types';
 import { claudeMeta, forgetTitle, saveTitles } from './titles';
+import { bundledClaude } from './usageRefresh';
 
 const MAX_CACHE_AGE = 60 * 60 * 1000;
 
@@ -308,7 +309,7 @@ export const claude: SessionSource = {
       !vscode.extensions.getExtension('anthropic.claude-code') ||
       (session.folder && !isOpenFolder(session.folder))
     )
-      return runInTerminal('Claude Code', 'claude', ['--resume', safeId(session.id)], session.folder);
+      return runInTerminal('Claude Code', 'claude', ['--resume', safeId(session.id)], session.folder, bundledClaude());
     return openInClaude(session.id);
   },
 
@@ -323,7 +324,8 @@ export const claude: SessionSource = {
   },
 
   create() {
-    if (!vscode.extensions.getExtension('anthropic.claude-code')) return runInTerminal('Claude Code', 'claude', []);
+    if (!vscode.extensions.getExtension('anthropic.claude-code'))
+      return runInTerminal('Claude Code', 'claude', [], undefined, bundledClaude());
     return openInClaude(undefined);
   },
 

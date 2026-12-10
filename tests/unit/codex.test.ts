@@ -152,6 +152,15 @@ describe('codex source', () => {
     expect(m.codexClient.call).toHaveBeenCalledWith('account/read', {});
   });
 
+  it('leaves out a credits line with no balance', async () => {
+    m.codexClient.call = jest.fn(async (method: string) =>
+      method === 'account/read'
+        ? { account: {} }
+        : { rateLimits: { credits: { hasCredits: true, unlimited: false, balance: null } } },
+    );
+    expect((await m.codex.usage()).extra).toEqual([]);
+  });
+
   it('shows nothing for depleted workspace credits', async () => {
     m.codexClient.call = jest.fn(async (method: string) =>
       method === 'account/read'

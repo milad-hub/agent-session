@@ -2,6 +2,10 @@
 
 All notable changes to Agent Session. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+Codex usage no longer shows "Credits: null" when the account has no credit balance (for example a ChatGPT Team plan).
+
 ## [0.24.2]
 
 Version history moved from the README to this file. The panel can run only its own row actions (pin, unpin, lock, unlock, rename, export, delete); any other command name from the webview is ignored, and the webview may load no local files.

@@ -122,11 +122,11 @@ export const codex: SessionSource = {
         windowMs: w.windowDurationMins * 60 * 1000,
       };
     const resets = rateLimitResetCredits?.availableCount;
+    const credits = rateLimits.credits;
+    const balance = credits?.unlimited ? 'unlimited' : credits?.balance;
     const extra = [
       resets ? `Free limit resets available: ${resets}` : '',
-      rateLimits.credits?.hasCredits
-        ? `Credits: ${rateLimits.credits.unlimited ? 'unlimited' : rateLimits.credits.balance}`
-        : '',
+      credits?.hasCredits && balance != null && balance !== '' ? `Credits: ${balance}` : '',
     ];
     const reached: string | undefined = rateLimits.rateLimitReachedType;
     if (reached && !/credits_depleted/.test(reached)) {

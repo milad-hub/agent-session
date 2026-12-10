@@ -2,7 +2,7 @@
   "name": "agent-session",
   "displayName": "Agent Session",
   "description": "Open, rename, pin, lock, delete, export and import Claude Code and Codex sessions",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "publisher": "milad445",
   "author": "Milad Jokar (https://github.com/milad-hub)",
   "license": "MIT",

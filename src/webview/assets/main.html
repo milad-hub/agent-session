@@ -8,7 +8,7 @@
 </head>
 <body data-tab="{{tab}}" data-scope="{{scope}}">
 <div class="tabs"{{tabsHidden}}>{{tabs}}</div>
-<div id="usage"><div class="u-title">Account and usage</div><div id="usage-body"></div></div>
+<div id="usage"><button type="button" class="u-title" id="usage-toggle" aria-expanded="true" aria-controls="usage-body" title="Collapse"><svg class="u-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>Account and usage</button><div id="usage-body"></div></div>
 <button id="new" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>New session</button>
 <div class="scope" role="group" aria-label="Sessions to show"><button type="button" data-scope="repo">This repo</button><button type="button" data-scope="all">All</button><button type="button" id="missing" aria-pressed="false" title="Only sessions whose folder no longer exists">Missing folder</button></div>
 <div class="search"><input id="search" type="text" placeholder="Search sessions" spellcheck="false"></div>

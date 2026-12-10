@@ -28,6 +28,19 @@ const saved = vscode.getState() || {};
 const remember = change => vscode.setState({ ...(vscode.getState() || {}), ...change });
 search.value = saved.q || '';
 const usage = {};
+const usageBox = document.getElementById('usage');
+const usageToggle = document.getElementById('usage-toggle');
+function setCollapsed(on) {
+  usageBox.classList.toggle('collapsed', on);
+  usageToggle.setAttribute('aria-expanded', String(!on));
+  usageToggle.title = on ? 'Expand' : 'Collapse';
+}
+setCollapsed(!!saved.usageCollapsed);
+usageToggle.addEventListener('click', () => {
+  const on = !usageBox.classList.contains('collapsed');
+  setCollapsed(on);
+  remember({ usageCollapsed: on });
+});
 document.getElementById('new').addEventListener('click', () => vscode.postMessage({ type: 'new' }));
 
 function resetText(ms, windowMs) {
@@ -75,11 +88,22 @@ function level(percent) {
   return percent >= 100 ? ' full' : percent >= 80 ? ' high' : '';
 }
 
+function fold(el) {
+  const outer = div('u-fold');
+  const inner = div('u-fold-in');
+  inner.append(el);
+  outer.append(inner);
+  return outer;
+}
+
 function renderUsage() {
   const u = usage[tab];
   usageBody.parentElement.dataset.kind = tab;
   if (!u) return usageBody.replaceChildren(note('Loading…'));
   const parts = [];
+  const keep = new Set();
+  const limits = u.limits || [];
+  const primary = limits.find((l) => /^Session/.test(l.label) || (l.windowMs && l.windowMs <= 86400000)) || limits[0];
   if (u.email || u.plan) {
     const head = div('u-head');
     if (u.email) head.append(div('u-email', u.email));
@@ -105,6 +129,7 @@ function renderUsage() {
     bar.append(fill);
     item.append(bar);
     parts.push(item);
+    if (l === primary || l.percent >= 80) keep.add(item);
   }
   if (u.credits) {
     const item = div('u-limit');
@@ -118,6 +143,7 @@ function renderUsage() {
     bar.append(fill);
     item.append(bar);
     parts.push(item);
+    if (primary && primary.percent >= 80) keep.add(item);
   }
   for (const text of u.extra || []) parts.push(note(text));
   if (u.credits) {
@@ -129,8 +155,12 @@ function renderUsage() {
     parts.push(manage);
   }
   if (u.note) parts.push(note(u.note));
-  if (u.error) parts.push(note(u.error));
-  usageBody.replaceChildren(...parts);
+  if (u.error) {
+    const err = note(u.error);
+    parts.push(err);
+    keep.add(err);
+  }
+  usageBody.replaceChildren(...parts.map((p) => (keep.has(p) ? p : fold(p))));
   tick();
 }
 

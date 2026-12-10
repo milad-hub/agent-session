@@ -710,6 +710,7 @@ describe('open and create', () => {
   });
 
   it('resumes a session of a folder that is not open in a terminal there', () => {
+    const restore = onlyOnPath(home.root, 'claude');
     mock.extensions.getExtension.mockReturnValue({});
     m.claude.open({ id, folder: path.join(home.root, 'closed') });
     expect(mock.window.createTerminal).toHaveBeenCalledWith({
@@ -718,6 +719,7 @@ describe('open and create', () => {
     });
     m.claude.open({ id, folder: workspace });
     expect(mock.window.createTerminal).toHaveBeenCalledTimes(1);
+    restore();
   });
 
   it('lists every project folder in all mode, with the folder recorded in each session', async () => {

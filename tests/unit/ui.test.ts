@@ -28,6 +28,7 @@ describe('webview html', () => {
   it('shows the install page when no tool is installed', () => {
     const html = m.html(undefined, []);
     expect(html).toContain('Pick a coding agent');
+    expect(html.match(/<svg viewBox="0 0 24 24"/g)).toHaveLength(2);
     expect(html).toContain('<button type="button" data-kind="claude">Install Claude Code</button>');
     expect(html).toContain('<button type="button" data-kind="codex">Install Codex</button>');
     expect(html).toContain("default-src 'none'; style-src 'nonce-");

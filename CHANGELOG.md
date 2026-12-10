@@ -4,7 +4,7 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
-With neither Claude Code nor Codex installed, the panel shows an install page: one card per tool with an Install button that opens it in the Extensions view. Continue in Codex… and Continue in Claude Code… show only when the target tool's extension is installed. The terminal fallback runs the binary bundled with the tool's extension when the CLI is not on PATH, and says to install the CLI when there is neither; a failed New session is now reported.
+With neither Claude Code nor Codex installed, the panel shows an install page: one card per tool, with its logo, what it adds and an Install button that opens it in the Extensions view. Continue in Codex… and Continue in Claude Code… show only when the target tool's extension is installed. The terminal fallback runs the binary bundled with the tool's extension when the CLI is not on PATH, and says to install the CLI when there is neither; a failed New session is now reported.
 
 ## [0.25.0]
 

@@ -56,7 +56,8 @@ describe('webview html', () => {
   it('keeps the panel structure', () => {
     const html = m.html('claude', ['claude']);
     for (const part of [
-      '<div id="usage"><div class="u-title">Account and usage</div><div id="usage-body"></div></div>',
+      'aria-controls="usage-body" title="Collapse">',
+      'Account and usage</button><div id="usage-body"></div></div>',
       'New session</button>',
       '<input id="search" type="text" placeholder="Search sessions" spellcheck="false">',
       '<div id="list" tabindex="0"></div>',

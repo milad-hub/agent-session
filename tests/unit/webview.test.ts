@@ -64,6 +64,49 @@ function panel() {
 afterEach(() => open.splice(0).forEach((dom) => dom.window.close()));
 
 describe('panel script', () => {
+  it('collapses the usage card to the 5-hour limit, high limits and credits, and remembers it', () => {
+    const p = panel();
+    const doc = open[0].window.document;
+    const box = doc.getElementById('usage')!;
+    const toggle = doc.getElementById('usage-toggle')!;
+    const kept = () =>
+      [...doc.querySelectorAll('#usage-body > :not(.u-fold)')].map(
+        (el) => el.querySelector('.u-label')?.textContent ?? el.textContent,
+      );
+    const limits = (session: number) => ({
+      type: 'usage',
+      kind: 'claude',
+      usage: {
+        email: 'a@b',
+        limits: [
+          { label: 'Session (5hr)', percent: session },
+          { label: 'Opus', percent: 37 },
+          { label: 'Weekly (Opus)', percent: 80 },
+        ],
+        credits: { percent: 10, spent: '$1' },
+        extra: ['x'],
+        error: 'boom',
+      },
+    });
+    p.send(limits(10));
+    expect(kept()).toEqual(['5-hour limit', 'Weekly limit', 'boom']);
+    p.send(limits(85));
+    expect(kept()).toEqual(['5-hour limit', 'Weekly limit', 'Usage credits', 'boom']);
+    p.send({
+      type: 'usage',
+      kind: 'claude',
+      usage: { limits: [{ label: '2h window', percent: 1, windowMs: 7200000 }] },
+    });
+    expect(kept()).toEqual(['2h window']);
+    toggle.click();
+    expect(box.classList.contains('collapsed')).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.title).toBe('Expand');
+    toggle.click();
+    expect(box.classList.contains('collapsed')).toBe(false);
+    expect(toggle.title).toBe('Collapse');
+  });
+
   it('switches scope, says so to the host, and searches folder names too', () => {
     const p = panel();
     const doc = open[0].window.document;

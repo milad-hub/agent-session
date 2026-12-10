@@ -4,7 +4,7 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
-Codex usage no longer shows "Credits: null" when the account has no credit balance (for example a ChatGPT Team plan).
+The Account and usage card can be collapsed with the chevron before its title (animated, remembered, shared by both tools): collapsed, it keeps the 5-hour limit, any limit at 80 % or more, and the usage credits once the 5-hour limit reaches 80 %. Codex usage no longer shows "Credits: null" when the account has no credit balance (for example a ChatGPT Team plan).
 
 ## [0.24.2]
 

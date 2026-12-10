@@ -34,11 +34,20 @@ body { margin: 0; padding: 0; font-family: var(--vscode-font-family); font-size:
 #new:hover { background: var(--vscode-list-hoverBackground); }
 #new:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 #usage { margin: 8px 8px 4px; padding: 12px; border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, .35)); border-radius: 8px; background: var(--vscode-editorWidget-background, transparent); }
-.u-title { margin-bottom: 12px; font-size: 1.15em; font-weight: 600; }
+.u-title { display: flex; align-items: center; gap: 6px; width: 100%; margin: 0 0 12px; padding: 0; border: none; background: none; color: inherit; font: inherit; font-size: 1.15em; font-weight: 600; text-align: left; cursor: pointer; transition: margin-bottom .25s ease; }
+.u-title:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; border-radius: 2px; }
+.u-chev { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s ease; }
+.u-fold { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .25s ease, opacity .2s ease; }
+.u-fold-in { min-height: 0; overflow: hidden; }
+#usage.collapsed .u-fold { grid-template-rows: 0fr; opacity: 0; }
+#usage.collapsed .u-chev { transform: rotate(-90deg); }
+#usage.collapsed .u-title { margin-bottom: 0; }
+#usage.collapsed #usage-body > .u-limit:first-child, #usage.collapsed .u-fold + .u-limit { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .u-title, .u-chev, .u-fold { transition: none; } }
 .u-head { padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, .35)); }
 .u-email { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .u-plan { margin-top: 2px; }
-.u-limit { margin-top: 12px; }
+.u-limit { margin-top: 12px; transition: margin-top .25s ease; }
 .u-line { display: flex; justify-content: space-between; gap: 8px; }
 .u-label { font-weight: 600; }
 .u-pct { font-variant-numeric: tabular-nums; color: var(--vscode-descriptionForeground); }

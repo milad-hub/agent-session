@@ -18,10 +18,8 @@ const REPLIES = 5;
 const WAIT_STEPS = 120;
 const WAIT_MS = 1000;
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
-const TARGET: Record<Kind, { extension: string; vendor: string }> = {
-  claude: { extension: 'anthropic.claude-code', vendor: 'Anthropic' },
-  codex: { extension: 'openai.chatgpt', vendor: 'OpenAI' },
-};
+export const EXTENSION_ID: Record<Kind, string> = { claude: 'anthropic.claude-code', codex: 'openai.chatgpt' };
+const VENDOR: Record<Kind, string> = { claude: 'Anthropic', codex: 'OpenAI' };
 
 function texts(content: unknown): string[] {
   if (typeof content === 'string') return [content];
@@ -134,13 +132,13 @@ export function renderBrief(item: Item, brief: Brief, gitBranch?: string): strin
 export async function continueIn(item: Item, storage: string): Promise<void> {
   const target: Kind = item.kind === 'claude' ? 'codex' : 'claude';
   const to = sources[target];
-  if (!vscode.extensions.getExtension(TARGET[target].extension))
+  if (!vscode.extensions.getExtension(EXTENSION_ID[target]))
     throw new Error(`The ${to.name} extension is not installed.`);
   const ok = await vscode.window.showWarningMessage(
     `Continue "${item.label}" in ${to.name}?`,
     {
       modal: true,
-      detail: `A brief with this session's prompts, last replies and edited files is written to disk and given to ${to.name}, so it is sent to ${TARGET[target].vendor}. Prompts may contain secrets.`,
+      detail: `A brief with this session's prompts, last replies and edited files is written to disk and given to ${to.name}, so it is sent to ${VENDOR[target]}. Prompts may contain secrets.`,
     },
     'Continue',
   );

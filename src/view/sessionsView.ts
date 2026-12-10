@@ -12,6 +12,7 @@ import { formatDate, locale } from '../util/time';
 import { report } from '../util/ui';
 import { html } from '../webview/html';
 import { openSession } from './commands';
+import { EXTENSION_ID } from './handoff';
 
 const MANAGE_USAGE: Record<Kind, string> = {
   claude: 'https://claude.ai/settings/usage',
@@ -85,9 +86,20 @@ export class SessionsView implements vscode.WebviewViewProvider {
     this.usage = {};
     this.onUsage = () => {};
     this.showArchived(false);
+    this.extensionKeys();
+  }
+
+  extensionKeys(): void {
+    for (const kind of Object.keys(EXTENSION_ID) as Kind[])
+      vscode.commands.executeCommand(
+        'setContext',
+        `agentSession.${kind}Extension`,
+        !!vscode.extensions.getExtension(EXTENSION_ID[kind]),
+      );
   }
 
   redetect(): boolean {
+    this.extensionKeys();
     const kinds = installedKinds();
     if (kinds.join() === this.kinds.join()) return false;
     this.kinds = kinds;
@@ -291,7 +303,12 @@ export class SessionsView implements vscode.WebviewViewProvider {
       if (msg.type === 'query') this.query = String(msg.q ?? '');
       if (msg.type === 'missing') this.missingOnly = !!msg.on;
       if (msg.type === 'open') this.target({ key: msg.key }).then((s) => s && openSession(s, this.cache[s.kind]));
-      if (msg.type === 'new') Promise.resolve(this.source.create()).catch(report);
+      if (msg.type === 'new')
+        Promise.resolve()
+          .then(() => this.source.create())
+          .catch(report);
+      if (msg.type === 'install' && msg.kind && Object.hasOwn(EXTENSION_ID, msg.kind))
+        vscode.commands.executeCommand('extension.open', EXTENSION_ID[msg.kind as Kind]);
       if (msg.type === 'manage' && this.tab) vscode.env.openExternal(vscode.Uri.parse(MANAGE_USAGE[this.tab]));
       if (msg.type === 'cmd' && WEBVIEW_CMDS.has(String(msg.cmd)))
         vscode.commands.executeCommand(`agentSession.${msg.cmd}`, { key: msg.key, single: msg.single });

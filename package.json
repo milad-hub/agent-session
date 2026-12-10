@@ -294,12 +294,12 @@
         },
         {
           "command": "agentSession.continueInCodex",
-          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived && agentSessionKind == 'claude'",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived && agentSessionKind == 'claude' && agentSession.codexExtension",
           "group": "0_open@2"
         },
         {
           "command": "agentSession.continueInClaude",
-          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived && agentSessionKind == 'codex'",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived && agentSessionKind == 'codex' && agentSession.claudeExtension",
           "group": "0_open@2"
         },
         {

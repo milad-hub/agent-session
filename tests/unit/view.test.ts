@@ -447,7 +447,10 @@ describe('webview messages', () => {
     });
     const before = mock.commands.executeCommand.mock.calls.length;
     web.send({ type: 'cmd', cmd: 'deleteAllUnlocked', key: 'claude:/x/a.jsonl' });
+    web.send({ type: 'install', kind: 'toString' });
     expect(mock.commands.executeCommand.mock.calls.length).toBe(before);
+    web.send({ type: 'install', kind: 'codex' });
+    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('extension.open', 'openai.chatgpt');
     mock.extensions.getExtension.mockReturnValue({});
     m.claude.list = jest.fn(async () => [session('a', 1)]);
     web.send({ type: 'open', key: 'claude:/x/a.jsonl' });

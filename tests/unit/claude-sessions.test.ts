@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { jsonl, tempHome, uuid } from '../fixtures/env';
+import { jsonl, onlyOnPath, tempHome, uuid } from '../fixtures/env';
 import { load } from '../fixtures/impl';
 
 const mock = vscode as unknown as typeof import('../fixtures/mocks/vscode');
@@ -701,13 +701,16 @@ describe('open and create', () => {
   });
 
   it('opens in a terminal when asked to, even with the extension installed', () => {
+    const restore = onlyOnPath(home.root, 'claude');
     mock.extensions.getExtension.mockReturnValue({});
     m.claude.open({ id, folder: '/copy' }, true);
     expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Claude Code', cwd: '/copy' });
     expect(mock.commands.executeCommand).not.toHaveBeenCalled();
+    restore();
   });
 
   it('resumes a session of a folder that is not open in a terminal there', () => {
+    const restore = onlyOnPath(home.root, 'claude');
     mock.extensions.getExtension.mockReturnValue({});
     m.claude.open({ id, folder: path.join(home.root, 'closed') });
     expect(mock.window.createTerminal).toHaveBeenCalledWith({
@@ -716,6 +719,7 @@ describe('open and create', () => {
     });
     m.claude.open({ id, folder: workspace });
     expect(mock.window.createTerminal).toHaveBeenCalledTimes(1);
+    restore();
   });
 
   it('lists every project folder in all mode, with the folder recorded in each session', async () => {
@@ -744,6 +748,7 @@ describe('open and create', () => {
   });
 
   it('falls back to a terminal in the session folder, else the first folder', () => {
+    const restore = onlyOnPath(home.root, 'claude');
     mock.extensions.getExtension.mockReturnValue(undefined);
     m.claude.open({ id, folder: '/other/root' });
     expect(mock.window.createTerminal).toHaveBeenLastCalledWith({ name: 'Claude Code', cwd: '/other/root' });
@@ -757,5 +762,25 @@ describe('open and create', () => {
     expect(mock.window.createTerminal.mock.results[1].value.sendText).toHaveBeenCalledWith('claude');
     expect(() => m.claude.open({ id: 'a b' })).toThrow('Unexpected session id: a b');
     expect(() => m.claude.open({ id: '--flag' })).toThrow('Unexpected session id: --flag');
+    restore();
+  });
+
+  it('runs the Claude binary bundled with the extension when claude is not on PATH, else says to install it', () => {
+    const restore = onlyOnPath(home.root);
+    const ext = path.join(home.root, 'claude-ext');
+    const bin = path.join(ext, 'resources', 'native-binary', process.platform === 'win32' ? 'claude.exe' : 'claude');
+    fs.mkdirSync(path.dirname(bin), { recursive: true });
+    fs.writeFileSync(bin, '');
+    mock.extensions.getExtension.mockReturnValue({ extensionPath: ext });
+    m.claude.open({ id, folder: '/other/root' }, true);
+    expect(mock.window.createTerminal).toHaveBeenLastCalledWith({
+      name: 'Claude Code',
+      cwd: '/other/root',
+      shellPath: bin,
+      shellArgs: ['--resume', id],
+    });
+    mock.extensions.getExtension.mockReturnValue(undefined);
+    expect(() => m.claude.create()).toThrow('The Claude Code CLI (claude) is not installed.');
+    restore();
   });
 });

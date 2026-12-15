@@ -142,6 +142,24 @@
         "icon": "$(cloud-download)"
       },
       {
+        "command": "agentSession.importClaude",
+        "title": "Import Claude Code Sessions",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "agentSession.importCodex",
+        "title": "Import Codex Sessions",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "agentSession.exportClaude",
+        "title": "Export Claude Code Session..."
+      },
+      {
+        "command": "agentSession.exportCodex",
+        "title": "Export Codex Session..."
+      },
+      {
         "command": "agentSession.deleteAllUnlocked",
         "title": "Delete All Unlocked Sessions",
         "icon": "$(clear-all)"
@@ -258,8 +276,13 @@
     "menus": {
       "view/title": [
         {
-          "command": "agentSession.import",
-          "when": "view == agentSession.sessions && !agentSession.archived",
+          "command": "agentSession.importClaude",
+          "when": "view == agentSession.sessions && !agentSession.archived && agentSession.tab == 'claude'",
+          "group": "navigation@1"
+        },
+        {
+          "command": "agentSession.importCodex",
+          "when": "view == agentSession.sessions && !agentSession.archived && agentSession.tab == 'codex'",
           "group": "navigation@1"
         },
         {
@@ -370,8 +393,13 @@
           "group": "2_edit@3"
         },
         {
-          "command": "agentSession.export",
-          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived",
+          "command": "agentSession.exportClaude",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived && agentSessionKind == 'claude'",
+          "group": "3_move@0"
+        },
+        {
+          "command": "agentSession.exportCodex",
+          "when": "webviewId == 'agentSession.sessions' && webviewSection == 'session' && !agentSessionArchived && agentSessionKind == 'codex'",
           "group": "3_move@0"
         },
         {
@@ -417,6 +445,22 @@
         },
         {
           "command": "agentSession.export",
+          "when": "false"
+        },
+        {
+          "command": "agentSession.exportClaude",
+          "when": "false"
+        },
+        {
+          "command": "agentSession.exportCodex",
+          "when": "false"
+        },
+        {
+          "command": "agentSession.importClaude",
+          "when": "false"
+        },
+        {
+          "command": "agentSession.importCodex",
           "when": "false"
         },
         {

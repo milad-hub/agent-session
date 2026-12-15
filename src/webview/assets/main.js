@@ -70,6 +70,7 @@ function note(text) {
 }
 
 const BRAND = { claude: 'Claude', codex: 'ChatGPT' };
+const TOOL = { claude: 'Claude Code', codex: 'Codex' };
 
 function limitName(label) {
   if (/^Session/.test(label)) return '5-hour limit';
@@ -277,7 +278,7 @@ function row(s) {
     s.pinned ? button('unpin', 'unpin', 'Unpin', s.key) : button('pin', 'pin', 'Pin', s.key),
     s.locked ? button('unlock', 'unlock', 'Unlock', s.key) : button('lock', 'lock', 'Lock', s.key),
     button('rename', 'rename', 'Rename', s.key),
-    button('export', 'export', 'Export', s.key)
+    button('export', 'export', 'Export ' + TOOL[tab] + ' session', s.key)
   );
   if (!s.locked) actions.append(button('delete', 'delete', 'Delete', s.key));
   const time = document.createElement('span');

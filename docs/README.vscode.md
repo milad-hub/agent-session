@@ -36,6 +36,7 @@ With neither tool installed, the panel shows where to get them, and switches ove
 | Protect a session | Lock it. Agent Session never deletes a locked session. |
 | Put a session away | Right-click → Archive. The archive icon in the title bar lists archived sessions. |
 | See every repo | Switch from **This repo** to **All**. **Missing folder** then shows sessions whose folder no longer exists. |
+| Move a session to another machine | Right-click → Export Claude Code Session... (or Export Codex Session...), then on the other machine use the import icon in the title bar of the same tab. Each tab imports only its own tool's sessions. |
 | Resume in a terminal | Right-click → Resume in terminal, or set `agentSession.openIn` to `terminal`. |
 
 Deleting is permanent: nothing goes to the trash. Archive a session to keep it out of the list without losing it.

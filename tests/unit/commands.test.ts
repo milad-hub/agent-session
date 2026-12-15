@@ -518,10 +518,11 @@ describe('export and import', () => {
     expect(mock.window.showOpenDialog).toHaveBeenCalledWith({
       canSelectFolders: true,
       canSelectFiles: false,
+      title: 'Export Claude Code sessions',
       openLabel: 'Export here',
     });
     expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Session: gone');
-    expect(mock.window.showInformationMessage).toHaveBeenCalledWith('Exported 1 session(s) to /dest');
+    expect(mock.window.showInformationMessage).toHaveBeenCalledWith('Exported 1 Claude Code session(s) to /dest');
   });
 
   it('asks before overwriting an exported file and skips it when declined', async () => {
@@ -539,7 +540,7 @@ describe('export and import', () => {
       'Overwrite',
     );
     expect(m.claude.exportTo).not.toHaveBeenCalled();
-    expect(mock.window.showInformationMessage).toHaveBeenCalledWith(`Exported 0 session(s) to ${dest}`);
+    expect(mock.window.showInformationMessage).toHaveBeenCalledWith(`Exported 0 Claude Code session(s) to ${dest}`);
   });
 
   it('refuses to export two copies that would overwrite each other', async () => {
@@ -584,6 +585,7 @@ describe('export and import', () => {
     expect(mock.window.showOpenDialog).toHaveBeenCalledWith({
       canSelectMany: true,
       filters: { 'Claude Code session': ['jsonl'] },
+      title: 'Import Claude Code sessions',
       openLabel: 'Import into Claude Code',
     });
     expect(m.claude.importFiles).toHaveBeenCalledWith(['/a.jsonl', '/b.jsonl'], new Set());

@@ -224,6 +224,10 @@ describe('activate', () => {
       'agentSession.hideHidden',
       'agentSession.export',
       'agentSession.import',
+      'agentSession.exportClaude',
+      'agentSession.importClaude',
+      'agentSession.exportCodex',
+      'agentSession.importCodex',
       'agentSession.openRecent',
       'agentSession.resumeInTerminal',
       'agentSession.continueInCodex',
@@ -239,7 +243,7 @@ describe('activate', () => {
       [m.codexSessionsDir, '**/*.jsonl'],
       [path.dirname(m.claudeAccountFile), path.basename(m.claudeAccountFile)],
     ]);
-    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 1 + 1 + 29);
+    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 1 + 1 + 33);
   });
 
   it('relists when workspace folders change', () => {
@@ -496,6 +500,16 @@ describe('activate', () => {
     expect(mock.window.showOpenDialog).toHaveBeenLastCalledWith(
       expect.objectContaining({ openLabel: 'Import into Claude Code' }),
     );
+    for (const tool of ['Claude', 'Codex']) {
+      await command(`agentSession.export${tool}`)({ key: 'claude:/x/a.jsonl' });
+      expect(mock.window.showOpenDialog).toHaveBeenLastCalledWith(
+        expect.objectContaining({ openLabel: 'Export here' }),
+      );
+      await command(`agentSession.import${tool}`)();
+      expect(mock.window.showOpenDialog).toHaveBeenLastCalledWith(
+        expect.objectContaining({ title: 'Import Claude Code sessions' }),
+      );
+    }
     await command('agentSession.copyId')({ key: 'claude:/x/a.jsonl' });
     expect(mock.env.clipboard.writeText).toHaveBeenLastCalledWith('a');
     mock.env.clipboard.writeText.mockClear();

@@ -273,7 +273,7 @@ describe('panel script', () => {
     expect(p.placeholder()).toBe('Search sessions');
     p.send({ type: 'data', kind: 'codex', sessions: [rows[0]] });
     expect(p.context('Alpha')).toMatchObject({ agentSessionArchived: false });
-    expect(p.buttons('Alpha')).toEqual(['Pin', 'Lock', 'Rename', 'Export', 'Delete']);
+    expect(p.buttons('Alpha')).toEqual(['Pin', 'Lock', 'Rename', 'Export Codex session', 'Delete']);
     expect(p.placeholder()).toBe('Search sessions');
   });
 

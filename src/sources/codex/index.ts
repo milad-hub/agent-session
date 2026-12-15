@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { onPath } from '../../util/executable';
 import { bundledCodex } from './executable';
-import { fileSize, firstLine, SESSION_ID } from '../../util/files';
+import { fileSize, firstLine, isSessionFile, SESSION_ID } from '../../util/files';
 import { codexSessionsDir, isOpenFolder, normalizePath, repoPaths, workspacePaths } from '../../util/paths';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
@@ -186,7 +186,10 @@ export const codex: SessionSource = {
     for (const f of files) {
       const meta = rolloutMeta(f);
       if (!meta) {
-        skipped.push(`${path.basename(f)} (not a Codex session)`);
+        const claude = isSessionFile(path.basename(f));
+        skipped.push(
+          `${path.basename(f)} (${claude ? 'a Claude Code session: import it on the Claude Code tab' : 'not a Codex session'})`,
+        );
         continue;
       }
       if (lockedIds.has(meta.id.toLowerCase())) {

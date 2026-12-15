@@ -273,6 +273,7 @@ describe('codex source', () => {
     fs.writeFileSync(old, 'old');
     const files = [
       write('junk.jsonl', 'nope'),
+      write(`${uuid('cl')}.jsonl`, JSON.stringify({ type: 'user' }) + '\n'),
       write('other.jsonl', JSON.stringify({ type: 'event' }) + '\n'),
       write(`rollout-2026-01-01T00-00-00-${uuid('lck')}.jsonl`, meta(uuid('lck'), workspace)),
       write(`rollout-2026-02-02T00-00-00-${uuid('same')}.jsonl`, meta(uuid('same'), '/elsewhere')),
@@ -283,7 +284,7 @@ describe('codex source', () => {
     expect(fs.readFileSync(old, 'utf8')).toContain('/elsewhere');
     expect(fs.existsSync(path.join(m.codexSessionsDir, '2026', '02', '02'))).toBe(false);
     expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(
-      `Skipped: junk.jsonl (not a Codex session), other.jsonl (not a Codex session), rollout-2026-01-01T00-00-00-${uuid('lck')}.jsonl (locked).`,
+      `Skipped: junk.jsonl (not a Codex session), ${uuid('cl')}.jsonl (a Claude Code session: import it on the Claude Code tab), other.jsonl (not a Codex session), rollout-2026-01-01T00-00-00-${uuid('lck')}.jsonl (locked).`,
     );
     expect(mock.window.showInformationMessage).toHaveBeenLastCalledWith(
       'Imported session(s) of another folder, listed only when that folder is open: /elsewhere.',

@@ -340,7 +340,8 @@ describe('tabs', () => {
     view.showArchived(true);
     expect(view.archived).toBe(false);
     m.claude.archive = archive;
-    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('setContext', 'agentSession.archivable', true);
+    expect(mock.commands.executeCommand).toHaveBeenCalledWith('setContext', 'agentSession.archivable', true);
+    expect(mock.commands.executeCommand).toHaveBeenLastCalledWith('setContext', 'agentSession.tab', 'claude');
   });
 });
 

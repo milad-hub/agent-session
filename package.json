@@ -2,7 +2,7 @@
   "name": "agent-session",
   "displayName": "Agent Session",
   "description": "All your Claude Code and Codex sessions in one panel, with your usage limits in view.",
-  "version": "0.28.0",
+  "version": "0.28.1",
   "publisher": "milad445",
   "author": "Milad Jokar (https://github.com/milad-hub)",
   "license": "MIT",

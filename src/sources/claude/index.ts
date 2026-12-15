@@ -60,12 +60,13 @@ function openInClaude(sessionId: string | undefined) {
   );
 }
 
-function firstRecord(file: string): boolean {
+function recordKind(file: string): 'claude' | 'codex' | undefined {
   try {
     const record = JSON.parse(firstLine(file));
-    return typeof record === 'object' && record !== null && !Array.isArray(record);
+    if (typeof record !== 'object' || record === null || Array.isArray(record)) return undefined;
+    return record.type === 'session_meta' ? 'codex' : 'claude';
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -501,8 +502,10 @@ export const claude: SessionSource = {
     plainDir(target);
     const valid = files.filter((f) => isSessionFile(path.basename(f)));
     if (valid.length < files.length) {
+      const codex = files.some((f) => /^rollout-.*\.jsonl$/i.test(path.basename(f)));
       vscode.window.showWarningMessage(
-        `Skipped ${files.length - valid.length} file(s) not named like a Claude Code session (<uuid>.jsonl).`,
+        `Skipped ${files.length - valid.length} file(s) not named like a Claude Code session (<uuid>.jsonl).` +
+          (codex ? ' Import Codex sessions on the Codex tab.' : ''),
       );
     }
     const plan = valid.map((f) => {
@@ -520,8 +523,11 @@ export const claude: SessionSource = {
         skipped.push(`${path.basename(f)} (locked)`);
         continue;
       }
-      if (!firstRecord(f)) {
-        skipped.push(`${path.basename(f)} (not a Claude Code session)`);
+      const kind = recordKind(f);
+      if (kind !== 'claude') {
+        skipped.push(
+          `${path.basename(f)} (${kind === 'codex' ? 'a Codex session: import it on the Codex tab' : 'not a Claude Code session'})`,
+        );
         continue;
       }
       if (!(await confirmOverwrite(dest))) continue;

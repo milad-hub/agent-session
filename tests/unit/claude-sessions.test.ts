@@ -643,6 +643,21 @@ describe('import', () => {
     expect(fs.readdirSync(projectDir).sort()).toEqual([uuid('ok'), `${uuid('ok')}.jsonl`].sort());
   });
 
+  it('points Codex files to the Codex tab', async () => {
+    const rollout = exported('', false, `rollout-2026-01-01T00-00-00-${uuid('cx')}`);
+    const renamed = exported('cx2', false);
+    fs.writeFileSync(renamed, jsonl({ type: 'session_meta', payload: { id: uuid('cx2') } }));
+    const list = exported('arr', false);
+    fs.writeFileSync(list, '[1]\n');
+    expect(await m.claude.importFiles([rollout, renamed, list])).toBe(0);
+    expect(mock.window.showWarningMessage).toHaveBeenCalledWith(
+      'Skipped 1 file(s) not named like a Claude Code session (<uuid>.jsonl). Import Codex sessions on the Codex tab.',
+    );
+    expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(
+      `Skipped: ${uuid('cx2')}.jsonl (a Codex session: import it on the Codex tab), ${uuid('arr')}.jsonl (not a Claude Code session).`,
+    );
+  });
+
   it('checks the whole batch before creating or copying anything', async () => {
     fs.rmSync(projectDir, { recursive: true, force: true });
     const good = exported('good', true);

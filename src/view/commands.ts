@@ -348,9 +348,11 @@ export async function exportSessions(provider: SessionsView, arg?: SessionArg): 
     vscode.window.showErrorMessage(`Two selected sessions would both be saved as ${clash}. Export them one at a time.`);
     return;
   }
+  const name = sources[sessions[0].kind].name;
   const picked = await vscode.window.showOpenDialog({
     canSelectFolders: true,
     canSelectFiles: false,
+    title: `Export ${name} ${sessions.length > 1 ? 'sessions' : 'session'}`,
     openLabel: 'Export here',
   });
   if (!picked) return;
@@ -365,7 +367,7 @@ export async function exportSessions(provider: SessionsView, arg?: SessionArg): 
       report(e);
     }
   }
-  vscode.window.showInformationMessage(`Exported ${count} session(s) to ${dest}`);
+  vscode.window.showInformationMessage(`Exported ${count} ${name} session(s) to ${dest}`);
 }
 
 export async function importSessions(provider: SessionsView): Promise<void> {
@@ -374,6 +376,7 @@ export async function importSessions(provider: SessionsView): Promise<void> {
   const files = await vscode.window.showOpenDialog({
     canSelectMany: true,
     filters: { [`${source.name} session`]: ['jsonl'] },
+    title: `Import ${source.name} sessions`,
     openLabel: `Import into ${source.name}`,
   });
   if (!files) return;

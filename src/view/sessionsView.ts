@@ -105,6 +105,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
     if (kinds.join() === this.kinds.join()) return false;
     this.kinds = kinds;
     if (!kinds.includes(this.tab!)) this.tab = kinds[0];
+    vscode.commands.executeCommand('setContext', 'agentSession.tab', this.tab);
     if (this.view) this.view.webview.html = html(this.tab, this.kinds, this.scope);
     return true;
   }
@@ -293,6 +294,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
     this.view?.webview.postMessage({ type: 'setArchived', archived: on });
     vscode.commands.executeCommand('setContext', 'agentSession.archived', on);
     vscode.commands.executeCommand('setContext', 'agentSession.archivable', !!(this.tab && sources[this.tab].archive));
+    vscode.commands.executeCommand('setContext', 'agentSession.tab', this.tab);
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {

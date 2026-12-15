@@ -146,7 +146,7 @@ export async function continueIn(item: Item, storage: string): Promise<void> {
   const brief = item.kind === 'claude' ? claudeBrief(item.file!) : await codexBrief(item.id);
   const dir = path.join(storage, 'handoff');
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `${item.kind}-${safeId(item.id)}.md`);
+  const file = path.join(dir, `${item.kind}-${safeId(item.id)}-${Date.now()}.md`);
   fs.writeFileSync(file, renderBrief(item, brief, branch(item.folder)));
   const prompt = `Continue the work described in ${file}. Read it first.`;
   if (target === 'claude') {
@@ -176,10 +176,16 @@ async function startCodex(item: Item, file: string): Promise<string> {
   await codexClient.call('thread/name/set', { threadId: thread.id, name: `↪ ${item.label}` });
   const text = `Read ${file}: a handoff from a Claude Code session. Summarise where the work stands and what you will do next, then wait for my go-ahead before changing anything.`;
   await codexClient.call('turn/start', { threadId: thread.id, input: [{ type: 'text', text }] });
+  let status: string | undefined;
   for (let i = 0; i < WAIT_STEPS; i++) {
     const turns = await codexClient.call('thread/turns/list', { threadId: thread.id, limit: 1 });
-    if (turns.data[0]?.status !== 'inProgress') break;
+    status = turns.data[0]?.status;
+    if (status && status !== 'inProgress') break;
     await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
   }
+  if (status === 'failed' || status === 'interrupted')
+    vscode.window.showWarningMessage(`The Codex turn ${status}. Ask Codex to read the brief again.`);
+  else if (status !== 'completed')
+    vscode.window.showWarningMessage('Codex is still reading the brief. Its reply will appear in the chat.');
   return thread.id;
 }

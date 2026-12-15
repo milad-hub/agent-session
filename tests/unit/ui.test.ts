@@ -239,7 +239,39 @@ describe('activate', () => {
       [m.codexSessionsDir, '**/*.jsonl'],
       [path.dirname(m.claudeAccountFile), path.basename(m.claudeAccountFile)],
     ]);
-    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 1 + 29);
+    expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 1 + 1 + 29);
+  });
+
+  it('relists when workspace folders change', () => {
+    const { provider } = start({ claude: true });
+    provider.refresh = jest.fn();
+    provider.cache = { claude: [] };
+    mock.workspace.onDidChangeWorkspaceFolders.mock.calls[0][0]();
+    expect(provider.cache).toEqual({});
+    expect(provider.refresh).toHaveBeenCalled();
+  });
+
+  it('scans Claude project folders once per burst of file changes', () => {
+    const workspace = path.join(home.root, 'repo');
+    mock.setWorkspaceFolders([workspace]);
+    const own = path.join(m.projectsDir, m.encodeProject(workspace));
+    fs.mkdirSync(own, { recursive: true });
+    const { provider } = start({ claude: true });
+    provider.refresh = jest.fn();
+    const changed = mock.workspace.createFileSystemWatcher.mock.results[0].value.onDidChange.mock.calls[0][0];
+    changed(vscode.Uri.file(path.join(m.projectsDir, 'other', 'x.jsonl')));
+    for (let i = 0; i < 5; i++) changed(vscode.Uri.file(path.join(own, `${i}.jsonl`)));
+    jest.advanceTimersByTime(1499);
+    expect(provider.refresh).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(provider.refresh).toHaveBeenCalledTimes(1);
+    const other = vscode.Uri.file(path.join(m.projectsDir, 'other', 'x.jsonl'));
+    changed(vscode.Uri.file(path.join(own, 'a.jsonl')));
+    for (let i = 0; i < 6; i++) {
+      jest.advanceTimersByTime(1000);
+      changed(other);
+    }
+    expect(provider.refresh).toHaveBeenCalledTimes(2);
   });
 
   it('detects a tool installed after activation without a reload', () => {

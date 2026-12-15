@@ -34,6 +34,7 @@ const vscode = {
     workspaceFolders: undefined,
     getConfiguration: () => ({ get: (_key, fallback) => fallback }),
     createFileSystemWatcher: () => ({ onDidCreate: noop, onDidDelete: noop, onDidChange: noop, dispose: noop }),
+    onDidChangeWorkspaceFolders: () => ({ dispose: noop }),
   },
   window: {
     createStatusBarItem: () => ({ show: noop, hide: noop, dispose: noop }),

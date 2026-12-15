@@ -70,6 +70,7 @@ export const workspace = {
     onDidChange: jest.fn() as jest.Mock,
     dispose: jest.fn() as jest.Mock,
   })),
+  onDidChangeWorkspaceFolders: jest.fn(() => ({ dispose: jest.fn() })) as jest.Mock,
 };
 
 export const window = {

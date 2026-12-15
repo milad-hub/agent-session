@@ -14,7 +14,7 @@
     "type": "git",
     "url": "https://github.com/milad-hub/agent-session.git"
   },
-  "icon": "icon.png",
+  "icon": "media/icon.png",
   "categories": [
     "AI",
     "Chat",
@@ -39,9 +39,9 @@
     "coverage": "jest --coverage --config config/jest.config.js",
     "typecheck": "tsc -p ./ --noEmit",
     "lint": "eslint --config config/eslint.config.js src tests",
-    "package": "node tools/build.js",
-    "deploy": "node tools/build.js --install",
-    "font": "node tools/make-bar-font.js",
+    "package": "node scripts/package.js",
+    "deploy": "node scripts/package.js --install",
+    "font": "node scripts/make-bar-font.js",
     "release": "node scripts/publish.js",
     "publish-extension": "node scripts/publish-extension.js"
   },
@@ -66,6 +66,21 @@
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0"
   },
+  "overrides": {
+    "@jest/reporters": {
+      "glob": "14.0.9"
+    },
+    "jest-config": {
+      "glob": "14.0.9"
+    },
+    "jest-runtime": {
+      "glob": "14.0.9"
+    },
+    "test-exclude": {
+      "glob": "14.0.9",
+      "minimatch": "11.0.13"
+    }
+  },
   "activationEvents": [
     "onStartupFinished"
   ],
@@ -75,6 +90,7 @@
       "properties": {
         "agentSession.refreshClaudeUsage": {
           "type": "boolean",
+          "scope": "application",
           "default": true,
           "markdownDescription": "Keep Claude usage current without typing `/usage`. While Claude sessions change, at most once a minute across all windows, and otherwise once an hour, Agent Session runs Claude Code's own `/usage` in the background (`claude -p /usage`: no model call, no saved session, hooks, MCP servers and project settings off). Claude Code fetches the numbers from Anthropic as `/usage` does; Agent Session itself never reads your sign-in token or calls the network."
         },
@@ -100,7 +116,7 @@
         {
           "id": "agentSession",
           "title": "Agent Session",
-          "icon": "icon.svg"
+          "icon": "media/icon.svg"
         }
       ]
     },

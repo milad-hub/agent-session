@@ -1,8 +1,16 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { onPath } from '../codex/executable';
-import { checkSessionFile, isSessionFile, plainDir, readChunk, readJson, sidecarDir } from '../../util/files';
+import { onPath } from '../../util/executable';
+import {
+  checkSessionFile,
+  firstLine,
+  isSessionFile,
+  plainDir,
+  readChunk,
+  readJson,
+  sidecarDir,
+} from '../../util/files';
 import {
   foldCase,
   normalizePath,
@@ -54,7 +62,7 @@ function openInClaude(sessionId: string | undefined) {
 
 function firstRecord(file: string): boolean {
   try {
-    const record = JSON.parse(readChunk(file, 0, 64 * 1024).split('\n')[0]);
+    const record = JSON.parse(firstLine(file));
     return typeof record === 'object' && record !== null && !Array.isArray(record);
   } catch {
     return false;
@@ -147,6 +155,18 @@ function scanProjects(root = projectsDir): { found: { dir: string; folder: strin
 
 function claudeProjectDirs(root = projectsDir): { dir: string; folder: string }[] {
   return scanProjects(root).found;
+}
+
+function sameDir(a: string, b: string): boolean {
+  try {
+    return normalizePath(fs.realpathSync.native(a)) === normalizePath(fs.realpathSync.native(b));
+  } catch {
+    return normalizePath(a) === normalizePath(b);
+  }
+}
+
+function clash(cwd: string, dir: string, open: Set<string>): boolean {
+  return !open.has(normalizePath(cwd)) && foldCase(encodeProject(cwd)) === foldCase(path.basename(dir));
 }
 
 function allProjectDirs(root: string): { dir: string; folder?: string }[] {
@@ -263,6 +283,7 @@ export const claude: SessionSource = {
     if (archived) plainDir(claudeArchiveDir);
     const root = archived ? claudeArchiveDir : projectsDir;
     const dirs: { dir: string; folder?: string }[] = all ? allProjectDirs(root) : claudeProjectDirs(root);
+    const open = new Set(repoPaths().map(normalizePath));
     const found = dirs.flatMap(({ dir, folder }) =>
       skipFailing(() => fs.readdirSync(dir))
         .filter(isSessionFile)
@@ -282,10 +303,11 @@ export const claude: SessionSource = {
         const { n, file, folder, stat } = found[i];
         try {
           const meta = await claudeMeta(file, stat);
+          if (folder && meta.cwd && clash(meta.cwd, path.dirname(file), open)) continue;
           sessions[i] = {
             id: path.basename(n, '.jsonl'),
             file,
-            folder: folder ?? meta.cwd,
+            folder: folder && meta.cwd && open.has(normalizePath(meta.cwd)) ? meta.cwd : (folder ?? meta.cwd),
             label: meta.title,
             empty: meta.empty === true,
             prompt: meta.prompt,
@@ -438,6 +460,7 @@ export const claude: SessionSource = {
 
   exportTo(item, dest) {
     const file = checkSessionFile(item.file!);
+    if (sameDir(dest, path.dirname(file))) throw new Error("Choose a folder outside the session's own folder.");
     const copy = checkSessionFile(path.join(dest, path.basename(file)));
     const dir = sidecarDir(file);
     const target = path.join(dest, path.basename(dir));
@@ -489,10 +512,11 @@ export const claude: SessionSource = {
     });
     if (!plan.length) return 0;
     fs.mkdirSync(target, { recursive: true });
+    const lockedIds = new Set([...locked].map((id) => id.toLowerCase()));
     const skipped: string[] = [];
     let count = 0;
     for (const { f, dest, dir } of plan) {
-      if (locked.has(path.basename(f, '.jsonl'))) {
+      if (lockedIds.has(path.basename(f, '.jsonl').toLowerCase())) {
         skipped.push(`${path.basename(f)} (locked)`);
         continue;
       }

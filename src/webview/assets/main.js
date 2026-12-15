@@ -165,12 +165,12 @@ function renderUsage() {
 }
 
 function countdown(ms) {
-  const minutes = Math.max(0, Math.ceil(ms / 60000));
-  const d = Math.floor(minutes / 1440);
-  const h = Math.floor((minutes % 1440) / 60);
-  const m = minutes % 60;
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const d = Math.floor(total / 86400);
+  const h = Math.floor((total % 86400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
   if (d) return 'in ' + d + 'd ' + h + 'h';
-  const s = Math.max(0, Math.floor(ms / 1000)) % 60;
+  const s = total % 60;
   if (h) return 'in ' + h + 'h ' + m + 'm ' + s + 's';
   if (m) return 'in ' + m + 'm ' + s + 's';
   return 'in ' + s + 's';
@@ -223,7 +223,18 @@ function visible() {
 function setSelection(keys) {
   selected = new Set(keys);
   vscode.postMessage({ type: 'select', keys: [...selected] });
-  render();
+  paintSelection();
+}
+
+function paintSelection() {
+  for (const el of list.children) {
+    if (!el.dataset.key) continue;
+    const on = selected.has(el.dataset.key);
+    el.classList.toggle('selected', on);
+    if (on) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+    if (el.dataset.key === anchor && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  }
 }
 
 function reconcile() {
@@ -450,4 +461,5 @@ paintTabs();
 render();
 renderUsage();
 vscode.postMessage({ type: 'query', q: search.value });
+vscode.postMessage({ type: 'missing', on: missingOnly });
 vscode.postMessage({ type: 'ready' });

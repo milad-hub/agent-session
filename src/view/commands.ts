@@ -213,31 +213,27 @@ async function pickTarget(
   kind: Kind | undefined,
   count: (items: Item[]) => number,
 ): Promise<{ items: Item[]; where: string } | undefined> {
-  const listed = await provider.items(kind);
+  const { scope, query, missingOnly } = provider;
+  const listed = await provider.items(kind, scope);
   const empty = listed.filter((s) => s.empty);
-  if (!provider.query && provider.scope === 'repo' && !empty.length)
-    return { items: listed, where: 'in every folder of this workspace' };
-  const shown = provider.shown(listed);
+  if (!query && scope === 'repo' && !empty.length) return { items: listed, where: 'in every folder of this workspace' };
+  const shown = provider.shown(listed, scope, query, missingOnly);
   const choices: { label: string; items: Item[]; where: string }[] = [
     {
       label: `Shown (${count(shown)})`,
       items: shown,
-      where: provider.query
-        ? `shown for "${provider.query}"`
-        : provider.scope === 'all'
-          ? 'in every folder'
-          : 'in every folder of this workspace',
+      where: query ? `shown for "${query}"` : scope === 'all' ? 'in every folder' : 'in every folder of this workspace',
     },
   ];
-  if (workspacePaths().length && (provider.query || provider.scope === 'all')) {
-    const repo = provider.scope === 'repo' ? listed : await provider.items(kind, 'repo');
+  if (workspacePaths().length && (query || scope === 'all')) {
+    const repo = scope === 'repo' ? listed : await provider.items(kind, 'repo');
     choices.push({
       label: `All in this repository (${count(repo)})`,
       items: repo,
       where: 'in every folder of this workspace',
     });
   }
-  const everything = provider.scope === 'all' ? listed : await provider.items(kind, 'all');
+  const everything = scope === 'all' ? listed : await provider.items(kind, 'all');
   choices.push({ label: `All repositories (${count(everything)})`, items: everything, where: 'in every repository' });
   if (empty.length) choices.push({ label: `Empty (${count(empty)})`, items: empty, where: 'with no prompt' });
   const pick = await vscode.window.showQuickPick(choices, { placeHolder: 'Which sessions?' });

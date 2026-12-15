@@ -254,7 +254,7 @@ function row(s) {
   el.title = s.tooltip;
   el.dataset.vscodeContext = JSON.stringify({ webviewSection: 'session', key: s.key, agentSessionPinned: s.pinned, agentSessionLocked: s.locked, agentSessionHidden: !!s.hidden, agentSessionKind: tab, agentSessionArchived: archived, preventDefaultContextMenuItems: true });
   const icon = document.createElement('span');
-  icon.className = 'icon';
+  icon.className = `icon ${tab}`;
   icon.innerHTML = ICONS[s.pinned ? 'pin' : 'chat'];
   const title = document.createElement('span');
   title.className = 'title';

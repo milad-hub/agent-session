@@ -4,6 +4,8 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.28.1]
+
 The GitHub README links the VS Code Marketplace and Open VSX listings with badges and an install command, and both READMEs show the screenshots at their natural size.
 
 ## [0.28.0]

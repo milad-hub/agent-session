@@ -1,13 +1,17 @@
 # Agent Session
 
+[![VS Code Marketplace](https://img.shields.io/badge/VS%20Code%20Marketplace-milad445.agent--session-007ACC)](https://marketplace.visualstudio.com/items?itemName=milad445.agent-session) [![Open VSX](https://img.shields.io/open-vsx/v/milad445/agent-session?label=open%20vsx)](https://open-vsx.org/extension/milad445/agent-session) [![Open VSX downloads](https://img.shields.io/open-vsx/dt/milad445/agent-session?label=downloads)](https://open-vsx.org/extension/milad445/agent-session) [![CI](https://img.shields.io/github/actions/workflow/status/milad-hub/agent-session/ci.yml?branch=main&label=CI)](https://github.com/milad-hub/agent-session/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/milad-hub/agent-session)](LICENSE)
+
 A VS Code extension that brings the chat sessions of **Claude Code** and **Codex** into one panel, and keeps their usage limits in view.
 
-![The panel with the Claude Code and Codex tabs: account and usage limits on top, the sessions of the open repo below](docs/images/panels.png)
+<img src="docs/images/panels.png" alt="The panel with the Claude Code and Codex tabs: account and usage limits on top, the sessions of the open repo below" width="796">
 
 - **Sessions:** lists the sessions of the open repo, or of every repo, newest first. Opens, starts, renames, pins, locks, hides, archives, exports, imports and deletes them, one at a time or in bulk.
 - **Usage:** shows the 5-hour and weekly limits, reset countdowns and credits in the panel and as two bars in the status bar, kept current without typing `/usage`.
 - **Handoff:** Continue in Codex… and Continue in Claude Code… pass a session's work to the other tool.
 - **Private:** no telemetry, no network requests of its own, no sign-in tokens read.
+
+Install it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=milad445.agent-session) or [Open VSX](https://open-vsx.org/extension/milad445/agent-session) (VSCodium, Cursor and other VS Code based editors), or run `code --install-extension milad445.agent-session`.
 
 The Marketplace and Open VSX page is [docs/README.vscode.md](docs/README.vscode.md), a short user guide. This README is the full reference: how each feature behaves, the data formats of Claude Code and Codex it relies on, and how to build and release it.
 
@@ -35,9 +39,9 @@ The panel is in the Activity Bar as **Agent Session**.
 | Status bar | One rounded bar per tool (orange Claude, blue Codex) with the 5-hour percent. Tooltip shows plan, all limits, reset times, credits, email and when the numbers were taken. Click focuses the panel on that tool. When usage has an error, click checks again at once instead (Claude has Claude Code fetch new numbers when its cache is over a minute old, as under Claude Code data → Usage, then re-reads it; Codex restarts its app-server) and shows a spinner meanwhile. |
 | Settings | `agentSession.openIn` (`editor`, `terminal` or `ask`): where a click opens a session. `agentSession.refreshClaudeUsage` (on by default): keep Claude usage current by running Claude Code's own `/usage` in the background, as under Claude Code data → Usage. Off, Claude usage changes only when you run `/usage` yourself. |
 
-![The right-click menu of a Claude Code session: Open, Resume in terminal, Continue in Codex…, Pin, Lock, Hide, Rename, Copy session ID, Copy resume command, Reveal session file, Export, Archive and Delete](docs/images/menu.png)
+<img src="docs/images/menu.png" alt="The right-click menu of a Claude Code session: Open, Resume in terminal, Continue in Codex…, Pin, Lock, Hide, Rename, Copy session ID, Copy resume command, Reveal session file, Export, Archive and Delete" width="410">
 
-![The status bar: an orange Claude Code bar and a blue Codex bar with the 5-hour percent, and the tooltip with both limits, reset times and pace](docs/images/statusbar.png)
+<img src="docs/images/statusbar.png" alt="The status bar: an orange Claude Code bar and a blue Codex bar with the 5-hour percent, and the tooltip with both limits, reset times and pace" width="670">
 
 ### Locks, deletes and the archive
 

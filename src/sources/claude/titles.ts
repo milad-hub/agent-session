@@ -52,6 +52,19 @@ function headTailCovers(stat: fs.Stats): boolean {
   return stat.size <= 512 * 1024;
 }
 
+function text(value: unknown): string | undefined {
+  return typeof value === 'string' && value ? value : undefined;
+}
+
+function isUserRecord(line: string): boolean {
+  if (!line.includes('"user"')) return false;
+  try {
+    return JSON.parse(line).type === 'user';
+  } catch {
+    return false;
+  }
+}
+
 function firstCwd(lines: string[]): string | undefined {
   for (const line of lines) {
     if (!line.includes('"cwd"')) continue;
@@ -80,14 +93,21 @@ export async function claudeMeta(file: string, stat: fs.Stats): Promise<Entry> {
   } finally {
     await handle.close();
   }
-  const prompt: string | undefined = lastRecord(all, 'last-prompt')?.lastPrompt;
+  const prompt = text(lastRecord(all, 'last-prompt')?.lastPrompt);
   const title =
-    lastRecord(all, 'custom-title')?.customTitle ||
-    lastRecord(all, 'ai-title')?.aiTitle ||
+    text(lastRecord(all, 'custom-title')?.customTitle) ||
+    text(lastRecord(all, 'ai-title')?.aiTitle) ||
     prompt ||
     path.basename(file, '.jsonl');
-  const empty = !headTailCovers(stat) ? false : !all.some((line) => line.includes('"type":"user"'));
-  const entry: Entry = { mtimeMs: stat.mtimeMs, size: stat.size, title, cwd: firstCwd(all), empty, prompt };
+  const empty = headTailCovers(stat) && !all.some(isUserRecord);
+  const entry: Entry = {
+    mtimeMs: stat.mtimeMs,
+    size: stat.size,
+    title,
+    cwd: firstCwd(all),
+    empty,
+    prompt: prompt && prompt.length > 200 ? prompt.slice(0, 200) : prompt,
+  };
   titleCache.set(file, entry);
   dirty = true;
   return entry;

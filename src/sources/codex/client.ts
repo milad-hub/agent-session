@@ -15,16 +15,23 @@ class Connection {
 
   constructor(
     readonly proc: ChildProcess,
-    private readonly onTimeout: (conn: Connection) => void,
+    private readonly onBroken: (conn: Connection) => void,
   ) {
-    readline.createInterface({ input: proc.stdout! }).on('line', (line) => {
+    const lines = readline.createInterface({ input: proc.stdout! });
+    lines.on('error', () => {});
+    lines.on('line', (line) => {
       let msg;
       try {
         msg = JSON.parse(line);
       } catch {
         return;
       }
-      const waiter = msg.id != null && !msg.method && this.pending.get(msg.id);
+      if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;
+      if (msg.id != null && msg.method) {
+        this.write({ id: msg.id, error: { code: -32601, message: 'Not supported by Agent Session' } });
+        return;
+      }
+      const waiter = msg.id != null && this.pending.get(msg.id);
       if (!waiter) return;
       this.pending.delete(msg.id);
       if (msg.error) waiter.reject(new Error(msg.error.message || JSON.stringify(msg.error)));
@@ -33,7 +40,7 @@ class Connection {
     this.ready = this.send('initialize', { clientInfo: { name: 'agent-session', version: '1' } }).then(() =>
       this.write({ method: 'initialized' }),
     );
-    this.ready.catch(() => {});
+    this.ready.catch(() => this.onBroken(this));
   }
 
   fail(err: Error): void {
@@ -54,7 +61,7 @@ class Connection {
         reject(
           new Error(`Codex ${method} timed out and the app-server was restarted. A change may still have happened.`),
         );
-        this.onTimeout(this);
+        this.onBroken(this);
       }, 30000);
       this.pending.set(id, {
         resolve: (v) => (clearTimeout(timer), resolve(v)),
@@ -70,7 +77,10 @@ class Connection {
     this.fail(new Error('Codex app-server was restarted. A change may still have happened.'));
     this.proc.stdin!.end();
     if (process.platform === 'win32' && this.proc.pid) {
-      spawn('taskkill', ['/pid', String(this.proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+      spawn('taskkill', ['/pid', String(this.proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }).on(
+        'error',
+        () => {},
+      );
     } else {
       this.proc.kill();
     }

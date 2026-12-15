@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { bundledCodex, onPath } from './executable';
-import { fileSize, readChunk, SESSION_ID } from '../../util/files';
+import { fileSize, firstLine, SESSION_ID } from '../../util/files';
 import { codexSessionsDir, isOpenFolder, normalizePath, repoPaths, workspacePaths } from '../../util/paths';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
@@ -35,10 +35,16 @@ export function codexDayDir(file: string): string {
   return path.join(codexSessionsDir, y, mo, da);
 }
 
+function rolloutStamp(): string {
+  const d = new Date();
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}`;
+}
+
 function rolloutMeta(file: string): { id: string; cwd?: string } | undefined {
   try {
     if (!fs.lstatSync(file).isFile()) return undefined;
-    const record = JSON.parse(readChunk(file, 0, 64 * 1024).split('\n')[0]);
+    const record = JSON.parse(firstLine(file));
     const id = record?.type === 'session_meta' ? record.payload?.id : undefined;
     if (typeof id !== 'string' || !SESSION_ID.test(id)) return undefined;
     return { id, cwd: typeof record.payload.cwd === 'string' ? record.payload.cwd : undefined };
@@ -169,6 +175,7 @@ export const codex: SessionSource = {
 
   async importFiles(files, locked = new Set()) {
     const current = workspacePaths().map(normalizePath);
+    const lockedIds = new Set([...locked].map((id) => id.toLowerCase()));
     const skipped: string[] = [];
     const elsewhere = new Set<string>();
     let count = 0;
@@ -178,11 +185,14 @@ export const codex: SessionSource = {
         skipped.push(`${path.basename(f)} (not a Codex session)`);
         continue;
       }
-      if (locked.has(meta.id)) {
+      if (lockedIds.has(meta.id.toLowerCase())) {
         skipped.push(`${path.basename(f)} (locked)`);
         continue;
       }
-      const dest = findRollout(meta.id) ?? path.join(codexDayDir(f), path.basename(f));
+      const named = path.basename(f).toLowerCase().endsWith(`-${meta.id.toLowerCase()}.jsonl`);
+      const dest =
+        findRollout(meta.id) ??
+        path.join(codexDayDir(f), named ? path.basename(f) : `rollout-${rolloutStamp()}-${meta.id}.jsonl`);
       if (!(await confirmOverwrite(dest))) continue;
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       const temp = `${dest}.importing`;

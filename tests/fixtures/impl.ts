@@ -42,6 +42,7 @@ export function load(): any {
       foldCase: paths.foldCase,
       unverifiedFolder: src('sources/claude').unverifiedFolder,
       readChunk: files.readChunk,
+      firstLine: files.firstLine,
       lastRecord: titles.lastRecord,
       claudeTitle: titles.claudeTitle,
       forgetTitle: titles.forgetTitle,

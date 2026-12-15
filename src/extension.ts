@@ -57,8 +57,17 @@ export function activate(context: vscode.ExtensionContext): void {
       }, 3000),
     );
   };
-  const claudeLater = (uri: vscode.Uri) =>
-    (provider.scope === 'all' || isOpenProjectDir(path.dirname(uri.fsPath))) && later();
+  const changedDirs = new Set<string>();
+  let claudeChangeTimer: ReturnType<typeof setTimeout> | undefined;
+  const claudeLater = (uri: vscode.Uri) => {
+    changedDirs.add(path.dirname(uri.fsPath));
+    clearTimeout(claudeChangeTimer);
+    claudeChangeTimer = setTimeout(() => {
+      const dirs = [...changedDirs];
+      changedDirs.clear();
+      if (provider.scope === 'all' || dirs.some(isOpenProjectDir)) provider.refresh();
+    }, 1500);
+  };
   watchers.forEach((w, i) => {
     const changed = i ? later : claudeLater;
     w.onDidCreate(changed);
@@ -89,11 +98,15 @@ export function activate(context: vscode.ExtensionContext): void {
     account,
     {
       dispose: () => {
-        [usageTimer, claudeTimer, ...codexTimers.values()].forEach(clearTimeout);
+        [timer, claudeChangeTimer, usageTimer, claudeTimer, ...codexTimers.values()].forEach(clearTimeout);
         stopClaudeUsage();
       },
     },
     ...usageStatusBar(provider),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      provider.cache = {};
+      provider.refresh();
+    }),
     vscode.extensions.onDidChange(() => {
       if (provider.redetect()) provider.kinds.forEach((kind) => provider.refreshUsage(kind, true));
     }),

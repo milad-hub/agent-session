@@ -107,6 +107,37 @@ describe('panel script', () => {
     expect(toggle.title).toBe('Collapse');
   });
 
+  it('counts down to a reset in whole seconds', () => {
+    const p = panel();
+    const doc = open[0].window.document;
+    const count = (ms: number) => {
+      p.send({
+        type: 'usage',
+        kind: 'claude',
+        usage: { limits: [{ label: 'Session (5hr)', percent: 5, resetsAt: Date.now() + ms }] },
+      });
+      return doc.querySelector('.u-count')!.textContent;
+    };
+    expect(count(30_000)).toBe('in 30s');
+    expect(count(59 * 60_000 + 59_000)).toBe('in 59m 59s');
+    expect(count(2 * 3600_000 + 5 * 60_000)).toBe('in 2h 5m 0s');
+    expect(count(26 * 3600_000)).toBe('in 1d 2h');
+  });
+
+  it('changes the selection on the rows it has, without rebuilding the list', () => {
+    const p = panel();
+    p.send({ type: 'data', kind: 'claude', sessions: rows, scope: 'repo' });
+    const doc = open[0].window.document;
+    const before = [...doc.querySelectorAll('.row')];
+    p.click('Beta');
+    p.click('Gamma', { ctrlKey: true });
+    const after = [...doc.querySelectorAll('.row')];
+    expect(after).toEqual(before);
+    expect(after.map((r) => r.classList.contains('selected'))).toEqual([false, true, true]);
+    p.click('Gamma', { ctrlKey: true });
+    expect(after[2].hasAttribute('aria-current')).toBe(false);
+  });
+
   it('switches scope, says so to the host, and searches folder names too', () => {
     const p = panel();
     const doc = open[0].window.document;

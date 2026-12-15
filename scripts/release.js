@@ -49,6 +49,12 @@ function checkRepository() {
     if (ref && ref !== tag) {
       fail(`tag ${ref} does not match package.json version ${version}.`);
     }
+    git(['fetch', '--quiet', 'origin', 'main']);
+    try {
+      git(['merge-base', '--is-ancestor', 'HEAD', 'origin/main']);
+    } catch {
+      fail(`${tag} is not on main. Release only commits that are on main.`);
+    }
     checkIdentity();
     return;
   }
@@ -87,7 +93,7 @@ function prepare() {
   checkRepository();
   step(`Releasing ${publisher}.${name} ${version}`);
   step('Install');
-  npm(['install', '--no-audit', '--no-fund']);
+  npm(['ci', '--no-audit', '--no-fund']);
   step('Checks');
   npm(['run', 'typecheck']);
   npm(['run', 'lint']);

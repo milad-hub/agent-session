@@ -144,8 +144,9 @@ describe('continueIn', () => {
           : {},
     );
     const storage = path.join(home.root, 'storage');
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
     await m.continueIn(item({ file, folder: home.root }), storage);
-    const brief = path.join(storage, 'handoff', `claude-${ID}.md`);
+    const brief = path.join(storage, 'handoff', `claude-${ID}-1000.md`);
     expect(fs.readFileSync(brief, 'utf8')).toContain('Fix the login bug');
     const calls = (m.codexClient.call as jest.Mock).mock.calls;
     expect(calls.map(([method]: string[]) => method)).toEqual([
@@ -167,11 +168,49 @@ describe('continueIn', () => {
     expect(mock.commands.executeCommand).toHaveBeenLastCalledWith(
       'claude-vscode.editor.open',
       undefined,
-      `Continue the work described in ${path.join(storage, 'handoff', `codex-${ID}.md`)}. Read it first.`,
+      `Continue the work described in ${path.join(storage, 'handoff', `codex-${ID}-1000.md`)}. Read it first.`,
       undefined,
       undefined,
       undefined,
       { programmatic: 'honor-preferred-location' },
+    );
+    now.mockRestore();
+  });
+
+  it('warns when the Codex turn fails, is interrupted or is still running', async () => {
+    const file = path.join(home.root, 'c3.jsonl');
+    fs.writeFileSync(file, claudeLines.join('\n'));
+    mock.extensions.getExtension.mockReturnValue({});
+    mock.window.showWarningMessage.mockResolvedValue('Continue');
+    const storage = path.join(home.root, 'storage');
+    for (const [status, text] of [
+      ['failed', 'The Codex turn failed. Ask Codex to read the brief again.'],
+      ['interrupted', 'The Codex turn interrupted. Ask Codex to read the brief again.'],
+    ]) {
+      m.codexClient.call = jest.fn(async (method: string) =>
+        method === 'thread/start'
+          ? { thread: { id: 'new' } }
+          : method === 'thread/turns/list'
+            ? { data: [{ status }] }
+            : {},
+      );
+      await m.continueIn(item({ file }), storage);
+      expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(text);
+    }
+    jest.useFakeTimers();
+    m.codexClient.call = jest.fn(async (method: string) =>
+      method === 'thread/start'
+        ? { thread: { id: 'new' } }
+        : method === 'thread/turns/list'
+          ? { data: [{ status: 'inProgress' }] }
+          : {},
+    );
+    const done = m.continueIn(item({ file }), storage);
+    await jest.runAllTimersAsync();
+    await done;
+    jest.useRealTimers();
+    expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(
+      'Codex is still reading the brief. Its reply will appear in the chat.',
     );
   });
 });

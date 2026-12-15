@@ -230,6 +230,38 @@ describe('codex source', () => {
     jest.useRealTimers();
   });
 
+  it('names a rollout after its own session id, reads a long first record and matches locks in any case', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 4, 6, 12, 3, 4) });
+    mock.setWorkspaceFolders([workspace]);
+    const dir = fs.mkdtempSync(path.join(home.root, 'import-'));
+    const locked = path.join(
+      m.codexSessionsDir,
+      '2026',
+      '05',
+      '06',
+      `rollout-2026-05-06T00-00-00-${uuid('lck')}.jsonl`,
+    );
+    fs.mkdirSync(path.dirname(locked), { recursive: true });
+    fs.writeFileSync(locked, 'locked');
+    const disguised = path.join(dir, `rollout-2026-05-06T00-00-00-${uuid('lck')}.jsonl`);
+    const big = 'x'.repeat(200 * 1024);
+    fs.writeFileSync(
+      disguised,
+      JSON.stringify({ type: 'session_meta', payload: { id: uuid('new'), cwd: workspace, base: big } }) + '\n',
+    );
+    expect(await m.codex.importFiles([disguised])).toBe(1);
+    expect(fs.readFileSync(locked, 'utf8')).toBe('locked');
+    expect(
+      fs.existsSync(
+        path.join(m.codexSessionsDir, '2026', '05', '06', `rollout-2026-05-06T12-03-04-${uuid('new')}.jsonl`),
+      ),
+    ).toBe(true);
+    const upper = path.join(dir, `rollout-2026-05-06T00-00-00-${uuid('up')}.jsonl`);
+    fs.writeFileSync(upper, JSON.stringify({ type: 'session_meta', payload: { id: uuid('up').toUpperCase() } }) + '\n');
+    expect(await m.codex.importFiles([upper], new Set([uuid('up')]))).toBe(0);
+    jest.useRealTimers();
+  });
+
   it('checks the first record, skips locked threads, reuses an existing rollout and names other folders', async () => {
     mock.setWorkspaceFolders([workspace]);
     const dir = fs.mkdtempSync(path.join(home.root, 'import-'));
@@ -467,6 +499,36 @@ describe('CodexClient', () => {
     }
   });
 
+  it('ignores non-object lines, refuses server requests and starts afresh after a failed initialize', async () => {
+    const client = new m.CodexClient();
+    try {
+      const first = fakeProc();
+      const call = client.call('echo');
+      await tick();
+      first.proc.stdout.write('null\n[1]\n7\n');
+      first.proc.stdout.write(JSON.stringify({ id: 99, method: 'item/commandExecution/requestApproval' }) + '\n');
+      await tick();
+      expect(first.sent.at(-1)).toEqual({
+        id: 99,
+        error: { code: -32601, message: 'Not supported by Agent Session' },
+      });
+      first.proc.stdout.write(JSON.stringify({ id: 1, error: { message: 'bad init' } }) + '\n');
+      await expect(call).rejects.toThrow('bad init');
+      await tick();
+      expect(first.proc.kill).toHaveBeenCalled();
+      expect(client.proc).toBeUndefined();
+      const second = fakeProc();
+      const again = client.call('echo', 'ok');
+      await tick();
+      second.answer(1, {});
+      await tick();
+      second.answer(2, 'ok');
+      await expect(again).resolves.toBe('ok');
+    } finally {
+      client.dispose();
+    }
+  });
+
   it('restarts when initialize hangs, and ignores a write error on a closed stdin', async () => {
     jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
     const client = new m.CodexClient();
@@ -519,8 +581,11 @@ describe('CodexClient', () => {
       const first = fakeProc();
       Object.assign(first.proc, { pid: 4242 });
       client.call('echo').catch(() => {});
-      spawnSpy.mockImplementationOnce((() => ({})) as any);
+      const killer = { on: jest.fn() };
+      spawnSpy.mockImplementationOnce((() => killer) as any);
       client.dispose();
+      expect(() => killer.on.mock.calls[0][1](new Error('ENOENT'))).not.toThrow();
+      expect(() => first.proc.stdout.emit('error', new Error('EIO'))).not.toThrow();
       expect(spawnSpy).toHaveBeenLastCalledWith('taskkill', ['/pid', '4242', '/T', '/F'], {
         stdio: 'ignore',
         windowsHide: true,

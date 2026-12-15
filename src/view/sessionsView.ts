@@ -179,18 +179,18 @@ export class SessionsView implements vscode.WebviewViewProvider {
     return items;
   }
 
-  shown(items: Item[]): Item[] {
-    const q = this.query.toLowerCase();
-    const missing = this.missingOnly && this.scope === 'all';
+  shown(items: Item[], scope: Scope = this.scope, query: string = this.query): Item[] {
+    const q = query.toLowerCase();
+    const missing = this.missingOnly && scope === 'all';
     return items.filter(
       (s) =>
         (!missing || folderMissing(s.folder)) &&
-        (s.label.toLowerCase().includes(q) || this.place(s).toLowerCase().includes(q)),
+        (s.label.toLowerCase().includes(q) || this.place(s, scope).toLowerCase().includes(q)),
     );
   }
 
-  place(s: Item): string {
-    return (this.scope === 'all' || workspacePaths().length > 1) && s.folder ? path.basename(s.folder) : '';
+  place(s: Item, scope: Scope = this.scope): string {
+    return (scope === 'all' || workspacePaths().length > 1) && s.folder ? path.basename(s.folder) : '';
   }
 
   setShowHidden(on: boolean): void {
@@ -232,6 +232,12 @@ export class SessionsView implements vscode.WebviewViewProvider {
     let error: string | undefined;
     try {
       const note = kind === 'claude' && !this.archived ? lockNote() : '';
+      const missing = new Map<string, boolean>();
+      const isMissing = (folder: string | undefined) => {
+        if (this.scope !== 'all' || !folder) return false;
+        if (!missing.has(folder)) missing.set(folder, folderMissing(folder));
+        return missing.get(folder)!;
+      };
       sessions = (await this.items(kind)).map((s) => ({
         key: s.key,
         title: s.label,
@@ -239,7 +245,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
         locked: s.locked,
         hidden: s.hidden,
         place: this.place(s),
-        missing: this.scope === 'all' && folderMissing(s.folder),
+        missing: isMissing(s.folder),
         when: s.mtimeMs,
         date: formatDate(s.mtimeMs),
         tooltip: [
@@ -294,15 +300,19 @@ export class SessionsView implements vscode.WebviewViewProvider {
     view.webview.html = html(this.tab, this.kinds, this.scope);
     view.webview.onDidReceiveMessage((msg: Message) => {
       if (msg.type === 'ready') {
+        if (this.tab) view.webview.postMessage({ type: 'setTab', kind: this.tab });
         this.kinds.forEach((kind) => this.postUsage(kind));
         this.refresh();
       }
-      if (msg.type === 'tab') this.setTab(msg.kind!);
+      if (msg.type === 'tab') this.setTab(msg.kind!).catch(report);
       if (msg.type === 'select') this.selection = new Set(msg.keys);
-      if (msg.type === 'scope') this.setScope(msg.scope === 'all' ? 'all' : 'repo');
+      if (msg.type === 'scope') this.setScope(msg.scope === 'all' ? 'all' : 'repo').catch(report);
       if (msg.type === 'query') this.query = String(msg.q ?? '');
       if (msg.type === 'missing') this.missingOnly = !!msg.on;
-      if (msg.type === 'open') this.target({ key: msg.key }).then((s) => s && openSession(s, this.cache[s.kind]));
+      if (msg.type === 'open')
+        this.target({ key: msg.key })
+          .then((s) => s && openSession(s, this.cache[s.kind]))
+          .catch(report);
       if (msg.type === 'new')
         Promise.resolve()
           .then(() => this.source.create())

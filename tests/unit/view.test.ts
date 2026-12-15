@@ -436,6 +436,7 @@ describe('webview messages', () => {
     expect(web.webview.options).toEqual({ enableScripts: true, localResourceRoots: [] });
     expect(web.webview.html).toContain('<!DOCTYPE html>');
     web.send({ type: 'ready' });
+    expect(web.webview.postMessage).toHaveBeenCalledWith({ type: 'setTab', kind: 'claude' });
     expect(web.webview.postMessage).toHaveBeenCalledWith({ type: 'usage', kind: 'claude', usage: { limits: [] } });
     expect(view.refresh).toHaveBeenCalledTimes(1);
     web.send({ type: 'select', keys: ['claude:/x/a.jsonl', 'claude:/x/b.jsonl'] });
@@ -491,6 +492,24 @@ describe('webview messages', () => {
     web.send({ type: 'new' });
     await flush();
     expect(mock.window.showErrorMessage).toHaveBeenCalledWith('Agent Session: no editor');
+    view.target = jest.fn(async () => {
+      throw new Error('list failed');
+    });
+    web.send({ type: 'open', key: 'claude:/x/a.jsonl' });
+    await flush();
+    expect(mock.window.showErrorMessage).toHaveBeenLastCalledWith('Agent Session: list failed');
+    view.setTab = jest.fn(async () => {
+      throw new Error('tab failed');
+    });
+    web.send({ type: 'tab', kind: 'codex' });
+    await flush();
+    expect(mock.window.showErrorMessage).toHaveBeenLastCalledWith('Agent Session: tab failed');
+    view.setScope = jest.fn(async () => {
+      throw new Error('scope failed');
+    });
+    web.send({ type: 'scope', scope: 'all' });
+    await flush();
+    expect(mock.window.showErrorMessage).toHaveBeenLastCalledWith('Agent Session: scope failed');
   });
 
   it('refreshes on becoming visible, not on a timer, until disposed', () => {

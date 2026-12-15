@@ -33,6 +33,26 @@ export function readChunk(file: string, start: number, length: number): string {
   }
 }
 
+export function firstLine(file: string, max = 16 * 1024 * 1024): string {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const chunks: Buffer[] = [];
+    const buf = Buffer.alloc(64 * 1024);
+    let total = 0;
+    while (total < max) {
+      const n = fs.readSync(fd, buf, 0, Math.min(buf.length, max - total), total);
+      if (!n) break;
+      const end = buf.subarray(0, n).indexOf(10);
+      chunks.push(Buffer.from(buf.subarray(0, end < 0 ? n : end)));
+      total += n;
+      if (end >= 0) break;
+    }
+    return Buffer.concat(chunks).toString('utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 export function sidecarDir(file: string): string {
   return checkSessionFile(file).slice(0, -'.jsonl'.length);
 }

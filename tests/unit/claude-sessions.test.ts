@@ -110,6 +110,35 @@ describe('titles', () => {
     fs.rmSync(file);
   });
 
+  it('checks record types and title fields by value, and keeps only 200 characters of the prompt', async () => {
+    const spaced = path.join(projectDir, `${uuid('spaced')}.jsonl`);
+    fs.writeFileSync(spaced, '{"user"\n"user"\n{"type":"x","note":"user"}\n{"type": "user", "message": "hi"}\n');
+    session(
+      'typed',
+      { type: 'custom-title', customTitle: 7 },
+      { type: 'ai-title', aiTitle: '' },
+      {
+        type: 'last-prompt',
+        lastPrompt: 'p'.repeat(300),
+      },
+    );
+    const list = await m.claude.list();
+    const byId = Object.fromEntries(list.map((s: any) => [s.id, s]));
+    expect(byId[uuid('spaced')].empty).toBe(false);
+    expect(byId[uuid('typed')].label).toBe('p'.repeat(300));
+    expect(byId[uuid('typed')].prompt).toBe('p'.repeat(200));
+    expect(byId[uuid('typed')].empty).toBe(true);
+  });
+
+  it('reads the first line of a file across chunks and stops at a limit', () => {
+    const file = path.join(home.root, 'lines.txt');
+    fs.writeFileSync(file, 'a'.repeat(150 * 1024) + '\nsecond');
+    expect(m.firstLine(file)).toBe('a'.repeat(150 * 1024));
+    expect(m.firstLine(file, 10)).toBe('a'.repeat(10));
+    fs.writeFileSync(file, 'no newline');
+    expect(m.firstLine(file)).toBe('no newline');
+  });
+
   it('reads a byte range', () => {
     const file = path.join(home.root, 'chunk.txt');
     fs.writeFileSync(file, 'abcdef');
@@ -147,6 +176,12 @@ describe('listing', () => {
       size: stat.size,
     });
     expect(list.find((s: any) => s.id === uuid('second')).folder).toBe(path.join(home.root, 'second'));
+  });
+
+  it('leaves out a session recorded in another folder whose name encodes the same', async () => {
+    session('own', { cwd: workspace, type: 'user' });
+    session('clash', { cwd: path.join(home.root, 'Work-Repo'), type: 'user' });
+    expect((await m.claude.list()).map((s: any) => s.id)).toEqual([uuid('own')]);
   });
 
   it('skips a file that vanishes or cannot be read, and a folder that vanishes', async () => {
@@ -445,6 +480,10 @@ describe('changes', () => {
     const bare = session('bare', { type: 'user' });
     m.claude.exportTo({ id: uuid('bare'), file: bare }, dest);
     expect(fs.existsSync(path.join(dest, uuid('bare')))).toBe(false);
+    expect(() => m.claude.exportTo({ id: uuid('ex'), file }, projectDir)).toThrow(
+      "Choose a folder outside the session's own folder.",
+    );
+    expect(fs.readFileSync(path.join(projectDir, uuid('ex'), 'note.txt'), 'utf8')).toBe('n');
   });
 
   it.each(['.jsonl', '..jsonl', '--flag.jsonl', 'notes.jsonl'])(
@@ -633,7 +672,7 @@ describe('import', () => {
     mock.window.showWarningMessage.mockResolvedValueOnce('Overwrite');
     const count = await m.claude.importFiles(
       [exported('lck', false), junk, exported('rep', true)],
-      new Set([uuid('lck')]),
+      new Set([uuid('lck').toUpperCase()]),
     );
     expect(count).toBe(1);
     expect(fs.readdirSync(side)).toEqual(['side.txt']);

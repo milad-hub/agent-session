@@ -2,7 +2,15 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { onPath } from '../codex/executable';
-import { checkSessionFile, isSessionFile, plainDir, readChunk, readJson, sidecarDir } from '../../util/files';
+import {
+  checkSessionFile,
+  firstLine,
+  isSessionFile,
+  plainDir,
+  readChunk,
+  readJson,
+  sidecarDir,
+} from '../../util/files';
 import {
   foldCase,
   normalizePath,
@@ -54,7 +62,7 @@ function openInClaude(sessionId: string | undefined) {
 
 function firstRecord(file: string): boolean {
   try {
-    const record = JSON.parse(readChunk(file, 0, 64 * 1024).split('\n')[0]);
+    const record = JSON.parse(firstLine(file));
     return typeof record === 'object' && record !== null && !Array.isArray(record);
   } catch {
     return false;
@@ -282,6 +290,7 @@ export const claude: SessionSource = {
         const { n, file, folder, stat } = found[i];
         try {
           const meta = await claudeMeta(file, stat);
+          if (folder && meta.cwd && normalizePath(meta.cwd) !== normalizePath(folder)) continue;
           sessions[i] = {
             id: path.basename(n, '.jsonl'),
             file,
@@ -438,6 +447,8 @@ export const claude: SessionSource = {
 
   exportTo(item, dest) {
     const file = checkSessionFile(item.file!);
+    if (normalizePath(dest) === normalizePath(path.dirname(file)))
+      throw new Error("Choose a folder outside the session's own folder.");
     const copy = checkSessionFile(path.join(dest, path.basename(file)));
     const dir = sidecarDir(file);
     const target = path.join(dest, path.basename(dir));
@@ -489,10 +500,11 @@ export const claude: SessionSource = {
     });
     if (!plan.length) return 0;
     fs.mkdirSync(target, { recursive: true });
+    const lockedIds = new Set([...locked].map((id) => id.toLowerCase()));
     const skipped: string[] = [];
     let count = 0;
     for (const { f, dest, dir } of plan) {
-      if (locked.has(path.basename(f, '.jsonl'))) {
+      if (lockedIds.has(path.basename(f, '.jsonl').toLowerCase())) {
         skipped.push(`${path.basename(f)} (locked)`);
         continue;
       }

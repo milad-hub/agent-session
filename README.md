@@ -75,21 +75,30 @@ What leaves the machine:
 - **Nothing from the extension itself.** It sends no network request, has no telemetry, and never reads, stores or sends a sign-in token.
 - **Claude usage refresh:** the extension runs Claude Code's own `/usage` in the background (see Claude Code data → Usage). Claude Code then asks Anthropic for your usage numbers with its own login, exactly as when you type `/usage`. No model is called and no prompt or session content is sent. Turn it off with the `agentSession.refreshClaudeUsage` setting.
 - **Codex usage:** the `codex app-server` asks OpenAI for your rate limits with its own login, as the Codex extension does.
+- **Continue in Codex… / Continue in Claude Code…:** only when you confirm it, a brief of the session (prompts, last replies, edited files) is written to disk and handed to the other tool, which sends it to its vendor (OpenAI or Anthropic) like any prompt. Prompts may contain secrets.
 
-Pins, locks and the chosen tab are kept in VS Code's extension storage, not in the session files.
+What is kept on this machine, in VS Code's extension storage and not in the session files:
+
+- Pins, locks, hidden sessions and the chosen tab.
+- `claude-titles.json`: per Claude session file, its title, first working folder and last prompt (clipped to 200 characters), so the list opens fast. Delete it to clear the cache.
+- `handoff/`: the briefs written by Continue in…, one file per handoff. Delete them when done.
+
+Repo scope covers the open workspace folders and every Git worktree of their repositories (`git worktree list`).
 
 ## Support
 
 | Feature | Windows | macOS | Linux |
 |---|---|---|---|
-| Claude session list, open, rename, pin, lock, delete, archive, export, import | Used daily | CI tests only | CI tests only |
-| Repositories whose encoded path is longer than 200 characters | Supported when one shortened folder matches (CI tests) | Same | Same |
-| Codex list, open, rename, delete, archive | Used daily; opening in the Codex editor not confirmed by click | CI tests only | CI tests only |
-| Terminal fallback (tool extension missing) | Tested with a stand-in for VS Code | CI tests only | CI tests only |
-| Claude usage, including the background `/usage` | Used daily | CI tests only; works with a Keychain login because no token is read | CI tests only |
-| Codex usage | Used daily | CI tests only | CI tests only |
-| File watchers | Used daily | CI tests only | CI tests only; very large `~/.codex/sessions` histories can hit the inotify watch limit |
-| Status bar bars (icon font) | Used daily | CI tests only | CI tests only |
+| Claude session list, open, rename, pin, lock, delete, archive, export, import | Used daily | Not tested | CI tests only |
+| Repositories whose encoded path is longer than 200 characters | Supported when one shortened folder matches (CI tests) | Not tested | Same as Windows |
+| Codex list, open, rename, delete, archive | Used daily; opening in the Codex editor not confirmed by click | Not tested | CI tests only |
+| Terminal fallback (tool extension missing) | Tested with a stand-in for VS Code | Not tested | CI tests only |
+| Claude usage, including the background `/usage` | Used daily | Not tested; should work with a Keychain login because no token is read | CI tests only |
+| Codex usage | Used daily | Not tested | CI tests only |
+| File watchers | Used daily | Not tested | CI tests only; very large `~/.codex/sessions` histories can hit the inotify watch limit |
+| Status bar bars (icon font) | Used daily | Not tested | CI tests only |
+
+CI runs the tests on Windows and Ubuntu. macOS uses the same code paths as Linux except for the bundled-binary folder name, but nothing runs there.
 
 "CI tests only" means the unit tests and the bundle check pass on that system in CI; nobody has clicked through it there yet. Remote windows (WSL, SSH, containers) see the sessions of the machine the extension runs on.
 
@@ -179,7 +188,7 @@ Only the sessions whose working folder is one of the open workspace folders, lik
 | Rename | Appends `{"type":"custom-title","sessionId":…,"customTitle":…}`, the same record Claude Code writes, then restores the file's modified time so the order does not change, but only when the file grew by exactly that record (a write by Claude Code in between keeps its newer time). The cached title of the file is dropped, so the new name shows at once. Titles are cached per file with its modified time and size, one entry per file. A session modified in the last 10 minutes gets a warning: if it is open, Claude Code may write its old title back, so rename it there with `/rename`. |
 | Archive | Claude Code has no archive, so the extension keeps its own: the `.jsonl` and its folder are moved to `~/.claude/agent-session-archive/<project folder>/` (next to `projects`; Claude Code reads `projects`, so it should not list them, which has not been confirmed in every client), and Unarchive moves them back. It refuses to overwrite a file that exists at the destination, and puts the file back if its folder cannot be moved. Files are moved with a link and unlink, so one that appears at the destination meanwhile is never replaced. A restored session keeps its old modified time, so it can fall under Claude Code's `cleanupPeriodDays` clean-up straight away. The archive folder must be a plain folder, not a link. The archived list reads that folder for the open repo. |
 | Delete | Deletes the `.jsonl`, then its folder, permanently. If the file cannot be deleted, the folder is kept; if the folder fails after the file, the error names it. The folder is first renamed to `<id>.deleting` and checked to be the same folder, so one replaced or created while the file was deleted is left alone; if it cannot be deleted, it gets its name back. |
-| Import | Copies the `.jsonl` (and a same-named folder next to it, if present) into the open repo's project folder. Asks before overwriting. Files not named `<uuid>.jsonl`, files whose first line is not a JSON record, and locked sessions are skipped, with a count. The copy is written next to the target first and moved in only when complete, so a failed copy leaves the existing session as it was. |
+| Import | Copies the `.jsonl` (and a same-named folder next to it, if present) into the open repo's project folder. The first line may be up to 16 MB. Asks before overwriting. Files not named `<uuid>.jsonl`, files whose first line is not a JSON record, and locked sessions are skipped, with a count. The copy is written next to the target first and moved in only when complete, so a failed copy leaves the existing session as it was. |
 | Open | `claude-vscode.editor.open` with the session id and `{ programmatic: 'honor-preferred-location' }` as the sixth argument, as Claude Code's own session list calls it: the chat opens where you chose in Claude Code (sidebar in the new look, or an editor tab), and your choice is not reset to the editor. Without the Claude Code extension: a terminal running `claude --resume <id>`. |
 | New | The same call without an id. Without the extension: a terminal running `claude`. |
 | Usage | Read only from Claude Code's own copy in `~/.claude.json` → `cachedUsageUtilization` (`fetchedAtMs`, `accountUuid`, `utilization.five_hour` / `seven_day`). The extension itself sends no network request and reads no credential. Claude Code writes this entry only when its usage dialog (`/usage`) fetches the numbers; ordinary chats keep them in memory. So that nobody has to type `/usage`, the extension runs that command of Claude Code in the background: `<claude> -p /usage --model agent-session-no-model --no-session-persistence --strict-mcp-config --setting-sources user --settings {"disableAllHooks":true,"autoMemoryEnabled":false}`, in the extension's global storage folder, with `DISABLE_AUTOUPDATER=1` and no window. `/usage` is a local command, so no model is called (the made-up model name makes any prompt fail before it costs anything), no transcript or memory folder is saved, hooks and MCP servers stay off, and only user settings are loaded, so no project settings from the folder it runs in; Claude Code fetches the numbers from Anthropic with its own login, as the dialog does, and rewrites the entry. `<claude>` is `resources/native-binary/claude(.exe)` in the Claude Code extension, else `claude(.exe)` in an absolute PATH folder (an npm `claude.cmd` shim is not run). It runs only for a Claude sign-in (`oauthAccount.accountUuid`) and only when the entry is at least a minute old (Claude Code skips newer ones itself): after a Claude session file changes (5 s later, or when the numbers turn a minute old), from the minute poll when they are over an hour old, and on Refresh or a click on a failed bar. A lock folder in the extension's global storage lets one window run it at a time (a lock older than 2 minutes is taken over), a run is killed after a minute or when the extension stops, and a run that leaves the entry unchanged makes the next one, in any window, wait 2, 4, 8 … up to 60 minutes (Refresh and clicks do not wait). The setting `agentSession.refreshClaudeUsage` turns it off. The extension watches `~/.claude.json` and re-reads usage one second after it changes, so the panel and status bar of every VS Code window update right after `/usage`, with no Refresh. The entry is used only when its `accountUuid` equals `oauthAccount.accountUuid` (or both are missing) and its time is not in the future. Otherwise, or when it holds no usable numbers, the panel says "Run /usage in Claude Code to load usage." Uses `utilization` and `resets_at`; a window whose reset time has passed counts as 0 %, extra weekly windows included. Other `seven_day_*` entries are listed as extra weekly limits. Plan from `oauthAccount.organizationType` without its `claude_` prefix, email from `oauthAccount.emailAddress`. The panel shows "As of N min ago" when the numbers are older than a minute, and "As of 17h ago. Run /usage in Claude Code to refresh." past an hour (the age Claude Code itself stops trusting them); the status bar then adds a clock icon and the tooltip repeats the hint. An entry without a numeric time is not used. |
@@ -198,7 +207,7 @@ Everything except export and import goes through `codex app-server`, Codex's own
 | Archive | `thread/archive` `{ threadId }`. Moves the rollout file to `~/.codex/archived_sessions/`, and Codex tries to do the same for the threads it started; `thread/list` then leaves it out. Unarchive is `thread/unarchive` `{ threadId }`, which brings them back. |
 | Session file | `~/.codex/sessions/YYYY/MM/DD/rollout-<timestamp>-<id>.jsonl`. |
 | Export | Copies the rollout file. Asks before overwriting a file of the same name in the target folder (both tools). |
-| Import | Accepts only a rollout whose first record is `session_meta` with a UUID id. Replaces the existing rollout of that id where it is, otherwise copies into `~/.codex/sessions/YYYY/MM/DD/`, using the date in its name (today if there is none); written to a temporary file first, then moved in. Locked sessions are skipped. Codex lists it on the next `thread/list`. The thread appears under the repo recorded inside the file; when that is another folder, a message names it. |
+| Import | Accepts only a rollout whose first record is `session_meta` with a UUID id. Replaces the existing rollout of that id where it is, otherwise copies into `~/.codex/sessions/YYYY/MM/DD/`, keeping its name when that name ends with its own id, else naming it `rollout-<now>-<id>.jsonl`, in the folder of the date in its name (today if there is none); written to a temporary file first, then moved in. Locked sessions are skipped (ids compared in any letter case). Codex lists it on the next `thread/list`. The thread appears under the repo recorded inside the file; when that is another folder, a message names it. |
 | Open | `vscode.openWith` on `openai-codex://route/local/<id>` with the editor `chatgpt.conversationEditor` (the Codex extension's own chat editor). Without the extension: a terminal running `codex resume <id>`. |
 | New | `chatgpt.newCodexPanel`. Without the extension: a terminal running `codex`. |
 | Usage | `account/rateLimits/read` (`rateLimits.primary` and `secondary` with `usedPercent`, `windowDurationMins`, `resetsAt` in seconds; `planType`, `credits`, `rateLimitReachedType`, `rateLimitResetCredits.availableCount`) and `account/read` (`account.email`, `account.planType`). |
@@ -234,8 +243,8 @@ The webview also keeps the search text with `vscode.setState`. While Claude Code
 
 ### Refresh
 
-- File watchers on `~/.claude/projects/*/*.jsonl` and `~/.codex/sessions/**/*.jsonl` refresh the list 1.5 s after the last change.
-- The list refreshes every 60 s while the panel is visible, so relative times stay current.
+- File watchers on `~/.claude/projects/*/*.jsonl` and `~/.codex/sessions/**/*.jsonl` refresh the list 1.5 s after the last change. A burst of Claude writes checks once, at the end, whether any changed folder belongs to the open folders.
+- The list also refreshes when the panel becomes visible and when workspace folders are added or removed. Relative times in the rows update every second in the webview without a relist.
 - Usage is checked at most once a minute per tool, and at once when an error is clicked. Codex usage is also read 3 s after a Codex session file stops changing (each file on its own timer), so it follows each turn; Claude usage follows Claude session files through the background `/usage` (see Claude Code data → Usage). Each answer replaces the previous one, so an error or an expired cache is shown as it is.
 - The panel countdown ticks every second in the webview. The status bar tooltip is rebuilt once a minute.
 

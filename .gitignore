@@ -1,6 +1,5 @@
 node_modules/
 tools/.deps/
-package-lock.json
 *.vsix
 artifacts/
 out/

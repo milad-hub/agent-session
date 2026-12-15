@@ -4,6 +4,8 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+Both READMEs show the status bar bars with their usage tooltip.
+
 The Marketplace and Open VSX page gets its own README (`docs/README.vscode.md`) with screenshots of the panel and the install page; the GitHub README keeps the full reference and shows the same panel screenshot. `npm run screenshots` renders them from the real panel with demo data.
 
 ## [0.27.0]

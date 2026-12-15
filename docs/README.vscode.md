@@ -14,6 +14,8 @@ All your **Claude Code** and **Codex** chat sessions in one panel, with your usa
 - **Hand a session over.** **Continue in Codex…** and **Continue in Claude Code…** pass a brief of the session to the other tool.
 - **Find a session fast.** Search by title or folder, or press `Ctrl+Alt+Shift+O` (`Cmd+Alt+Shift+O` on macOS) for a quick pick of recent sessions.
 
+![The status bar: an orange Claude Code bar and a blue Codex bar with the 5-hour percent, and the tooltip with both limits, reset times and pace](https://raw.githubusercontent.com/milad-hub/agent-session/main/docs/images/statusbar.png)
+
 ## Getting started
 
 1. Install [Claude Code](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code), [Codex](https://marketplace.visualstudio.com/items?itemName=openai.chatgpt), or both. The `claude` or `codex` command line tool on PATH works too.

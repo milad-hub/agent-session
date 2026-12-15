@@ -2,7 +2,7 @@
 
 All your **Claude Code** and **Codex** chat sessions in one panel, with your usage limits always in view.
 
-![The Agent Session panel with the Claude Code and Codex tabs: account and usage limits on top, the sessions of the open repo below](https://raw.githubusercontent.com/milad-hub/agent-session/main/docs/images/panels.png)
+<img src="https://raw.githubusercontent.com/milad-hub/agent-session/main/docs/images/panels.png" alt="The Agent Session panel with the Claude Code and Codex tabs: account and usage limits on top, the sessions of the open repo below" width="796">
 
 ## Why Agent Session
 
@@ -20,7 +20,7 @@ All your **Claude Code** and **Codex** chat sessions in one panel, with your usa
 
 With neither tool installed, the panel shows where to get them, and switches over by itself once one is installed.
 
-![The install page: one card for Claude Code and one for Codex, each with an Install button](https://raw.githubusercontent.com/milad-hub/agent-session/main/docs/images/install.png)
+<img src="https://raw.githubusercontent.com/milad-hub/agent-session/main/docs/images/install.png" alt="The install page: one card for Claude Code and one for Codex, each with an Install button" width="500">
 
 ## Working with sessions
 
@@ -41,7 +41,7 @@ Deleting is permanent: nothing goes to the trash. Archive a session to keep it o
 
 ### The right-click menu
 
-![The right-click menu of a Claude Code session: Open, Resume in terminal, Continue in Codex…, Pin, Lock, Hide, Rename, Copy session ID, Copy resume command, Reveal session file, Export, Archive and Delete](https://raw.githubusercontent.com/milad-hub/agent-session/main/docs/images/menu.png)
+<img src="https://raw.githubusercontent.com/milad-hub/agent-session/main/docs/images/menu.png" alt="The right-click menu of a Claude Code session: Open, Resume in terminal, Continue in Codex…, Pin, Lock, Hide, Rename, Copy session ID, Copy resume command, Reveal session file, Export, Archive and Delete" width="410">
 
 | Entry | What it does |
 |---|---|
@@ -73,7 +73,7 @@ The **Account and usage** card at the top of each tab shows your email and plan,
 
 The status bar shows the same numbers at a glance: an orange bar for Claude Code and a blue one for Codex. Hover for every limit, when it resets and whether you are ahead of pace; click to open that tool's tab.
 
-![The status bar: an orange Claude Code bar and a blue Codex bar with the 5-hour percent, and the tooltip with both limits, reset times and pace](https://raw.githubusercontent.com/milad-hub/agent-session/main/docs/images/statusbar.png)
+<img src="https://raw.githubusercontent.com/milad-hub/agent-session/main/docs/images/statusbar.png" alt="The status bar: an orange Claude Code bar and a blue Codex bar with the 5-hour percent, and the tooltip with both limits, reset times and pace" width="670">
 
 Claude Code only saves new usage numbers when you run `/usage`, so Agent Session runs Claude Code's own `/usage` in the background while you work. No model is called and nothing is saved as a session. Turn it off with `agentSession.refreshClaudeUsage`.
 
@@ -99,7 +99,7 @@ Agent Session reads the session files and account details of Claude Code and Cod
 
 ## Requirements
 
-VS Code 1.90 or later. Used daily on Windows; the tests also run on Linux. macOS is not tested yet.
+VS Code 1.90 or later. Used daily on Windows; the tests also run on Linux. macOS is not tested yet. Also on [Open VSX](https://open-vsx.org/extension/milad445/agent-session) for VSCodium, Cursor and other VS Code based editors.
 
 ## Feedback
 

@@ -4,6 +4,8 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+The GitHub README links the VS Code Marketplace and Open VSX listings with badges and an install command, and both READMEs show the screenshots at their natural size.
+
 ## [0.28.0]
 
 The READMEs are reorganised. The Marketplace page leads with what Agent Session is for, then getting started, working with sessions, the right-click menu, the handoff, usage limits, settings, privacy and troubleshooting. The GitHub README puts using the extension first and development, layout and internals after.

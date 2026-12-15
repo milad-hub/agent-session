@@ -4,6 +4,8 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+New extension description: "All your Claude Code and Codex sessions in one panel, with your usage limits in view."
+
 Both READMEs show the status bar bars with their usage tooltip.
 
 The Marketplace and Open VSX page gets its own README (`docs/README.vscode.md`) with screenshots of the panel and the install page; the GitHub README keeps the full reference and shows the same panel screenshot. `npm run screenshots` renders them from the real panel with demo data.

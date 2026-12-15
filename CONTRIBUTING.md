@@ -35,15 +35,9 @@ Tests run against a mock of the VS Code API (`tests/fixtures/mocks/vscode.ts`) a
 
 ## Releasing
 
-Raise `version` in `package.json`, merge to `main`, pull, then from a clean, up-to-date `main`:
+Raise `version` in `package.json` (and `package-lock.json`, with `npm version X.Y.Z --no-git-tag-version`), move the CHANGELOG's Unreleased notes under the new version, and merge that pull request. Merging is the release: `.github/workflows/release.yml` runs on every push to `main` that changes `package.json`. When no `vX.Y.Z` tag exists yet for that version, it runs the checks, packages the VSIX, publishes it to the VS Code Marketplace and Open VSX through trusted publishing (no token is stored in GitHub) and then tags the commit `vX.Y.Z`. A version already on a registry is skipped, so rerunning a failed release from the Actions tab (Run workflow on `main`) is safe; once the tag exists the workflow does nothing. Do not raise the version in a pull request you are not ready to publish.
 
-```bash
-npm run release
-```
-
-It refuses a dirty tree or a HEAD that is not `origin/main`, claims the `vX.Y.Z` tag on HEAD, runs the checks, packages, and pushes the tag. The tag starts `.github/workflows/release.yml`, which publishes the VSIX to the VS Code Marketplace and Open VSX through trusted publishing; no token is stored in GitHub. A version already on a registry is skipped, so a rerun from the same commit is safe. Both scripts must be started through npm.
-
-`npm run publish-extension` with `VSCE_PAT` and `OVSX_PAT` set publishes from your machine instead.
+`npm run publish-extension` with `VSCE_PAT` and `OVSX_PAT` set publishes from your machine instead; it refuses a dirty tree or a HEAD that is not `origin/main`, and pushes the tag, so CI then skips that version.
 
 ## What CI requires
 

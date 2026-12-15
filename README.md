@@ -142,11 +142,11 @@ To debug, open this folder in VS Code and press **F5** (`.vscode/launch.json`, "
 
 ### Release
 
-Raise `version` in `package.json`, merge to `main` and pull, then `npm run release`. It refuses a dirty tree or a HEAD that is not `origin/main`, claims the `v<version>` tag, runs the checks, packages and pushes the tag. The tag starts `.github/workflows/release.yml`, which publishes the VSIX to the VS Code Marketplace and Open VSX with trusted publishing (no stored token). `npm run publish-extension` with `VSCE_PAT` and `OVSX_PAT` set publishes from this machine instead.
+Raise `version` in `package.json` and merge it to `main`: the Release workflow then runs the checks, publishes the VSIX to the Marketplace and Open VSX with trusted publishing, and tags the commit `v<version>`. A push to `main` whose version is already tagged publishes nothing. Details in CONTRIBUTING.md. `npm run publish-extension` with `VSCE_PAT` and `OVSX_PAT` set publishes from this machine instead.
 
 ### Packaging
 
-`npm run package` fetches `@vscode/vsce` 4.1.1 (the version pinned in `scripts/release.js`) with `npm exec` on first use. The VSIX holds only the allowlist in `.vscodeignore`: the bundle, icon, font, `package.json`, README, LICENSE and SECURITY.md. Its README is `docs/README.vscode.md`, the Marketplace and Open VSX page: `scripts/pre-package.js` copies it over `README.md` while packaging and always puts this one back. Its images load from `main` on GitHub, so commit new screenshots before releasing. The VSIX is first written to a `.partial` file, so one of the same version in `artifacts/` is replaced only once the new one is complete; other files there are left alone, and `npm run release` empties the folder itself. `npm run font` installs `svg2ttf` and `ttf2woff` into `scripts/.deps/` on first use. Nothing else needs installing.
+`npm run package` fetches `@vscode/vsce` 4.1.1 (the version pinned in `scripts/release.js`) with `npm exec` on first use. The VSIX holds only the allowlist in `.vscodeignore`: the bundle, icon, font, `package.json`, README, LICENSE and SECURITY.md. Its README is `docs/README.vscode.md`, the Marketplace and Open VSX page: `scripts/pre-package.js` copies it over `README.md` while packaging and always puts this one back. Its images load from `main` on GitHub, so commit new screenshots before releasing. The VSIX is first written to a `.partial` file, so one of the same version in `artifacts/` is replaced only once the new one is complete; other files there are left alone, and a release empties the folder itself. `npm run font` installs `svg2ttf` and `ttf2woff` into `scripts/.deps/` on first use. Nothing else needs installing.
 
 ---
 
@@ -171,9 +171,8 @@ media/icon.svg            Activity Bar icon
 media/icon.png            Marketplace icon (128×128)
 media/bar.woff            icon font with 51 rounded bar glyphs (generated)
 scripts/release.js        shared release checks, tag claim and packaging
-scripts/publish.js        npm run release: local checks, then pushes the version tag
 scripts/publish-extension.js  publishes to the Marketplace and Open VSX (CI, or locally with tokens)
-.github/workflows/release.yml  runs on a v* tag and publishes with trusted publishing
+.github/workflows/release.yml  publishes a new package.json version merged to main, then tags it
 .github/workflows/ci.yml   typecheck, lint, tests, package and smoke check on Windows and Linux; coverage gate; dependency review
 .github/                  issue forms, pull request template, CODEOWNERS, Dependabot for Actions
 CONTRIBUTING.md           setup, rules that are easy to break, releasing

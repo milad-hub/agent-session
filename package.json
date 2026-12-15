@@ -42,6 +42,7 @@
     "package": "node scripts/package.js",
     "deploy": "node scripts/package.js --install",
     "font": "node scripts/make-bar-font.js",
+    "screenshots": "node scripts/screenshots.js",
     "release": "node scripts/publish.js",
     "publish-extension": "node scripts/publish-extension.js"
   },

@@ -29,12 +29,13 @@ jobs:
         run: |
           tag="v$(node -p "require('./package.json').version")"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
-            echo "new=false" >> "$GITHUB_OUTPUT"
-            echo "$tag is already released."
-          else
-            echo "new=true" >> "$GITHUB_OUTPUT"
-          fi
+          status=0
+          git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null || status=$?
+          case $status in
+            0) echo "new=false" >> "$GITHUB_OUTPUT"; echo "$tag is already released." ;;
+            2) echo "new=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$status" ;;
+          esac
 
   extension:
     name: publish to Marketplace and Open VSX
@@ -68,5 +69,7 @@ jobs:
       - env:
           TAG: ${{ needs.version.outputs.tag }}
         run: |
+          existing="$(git ls-remote --tags origin "refs/tags/$TAG^{}" | cut -f1)"
+          if [ "$existing" = "$GITHUB_SHA" ]; then echo "$TAG is already on this commit."; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" tag -a "$TAG" -m "agent-session ${TAG#v}"
           git push origin "$TAG"

@@ -134,7 +134,7 @@ function tagRelease() {
     return;
   }
   git(['push', 'origin', tag]);
-  console.log(`Pushed ${tag}. The Release workflow publishes it to the Marketplace and Open VSX.`);
+  console.log(`Pushed ${tag}. The Release workflow skips this version from now on.`);
 }
 
 module.exports = { fail, npm, step, prepare, tagRelease, withMarketplaceReadme, name, version, inCi, VSCE, OVSX };

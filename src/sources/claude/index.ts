@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -72,20 +73,54 @@ function recordKind(file: string): 'claude' | 'codex' | undefined {
 
 function swapIn(source: string, dest: string, dir: string | undefined): void {
   const destDir = sidecarDir(dest);
-  const tempFile = `${dest}.importing`;
-  const tempDir = `${destDir}.importing`;
-  fs.rmSync(tempDir, { recursive: true, force: true });
-  try {
-    fs.copyFileSync(source, tempFile);
-    if (dir) fs.cpSync(dir, tempDir, { recursive: true });
-  } catch (e) {
+  const tag = `.${randomUUID()}`;
+  const tempFile = `${dest}${tag}.importing`;
+  const tempDir = `${destDir}${tag}.importing`;
+  const cleanUp = () => {
     fs.rmSync(tempFile, { force: true });
     fs.rmSync(tempDir, { recursive: true, force: true });
+  };
+  try {
+    fs.copyFileSync(source, tempFile, fs.constants.COPYFILE_EXCL);
+    if (dir) fs.cpSync(dir, tempDir, { recursive: true, force: false, errorOnExist: true });
+  } catch (e) {
+    cleanUp();
     throw e;
   }
-  fs.rmSync(destDir, { recursive: true, force: true });
-  if (dir) fs.renameSync(tempDir, destDir);
-  fs.renameSync(tempFile, dest);
+  const oldFile = `${dest}${tag}.old`;
+  const oldDir = `${destDir}${tag}.old`;
+  const moved: [string, string][] = [];
+  const move = (from: string, to: string) => {
+    fs.renameSync(from, to);
+    moved.push([from, to]);
+  };
+  try {
+    if (fs.existsSync(dest)) move(dest, oldFile);
+    if (plainDir(destDir)) move(destDir, oldDir);
+    if (dir) move(tempDir, destDir);
+    move(tempFile, dest);
+  } catch (e) {
+    const stuck = moved.reverse().filter(([from, to]) => {
+      try {
+        if (fs.lstatSync(from, { throwIfNoEntry: false })) return true;
+        fs.renameSync(to, from);
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    cleanUp();
+    if (stuck.length)
+      throw new Error(
+        `Import failed and could not be undone; move ${stuck.map(([from, to]) => `${to} back to ${from}`).join(', ')} by hand.`,
+        { cause: e },
+      );
+    throw e;
+  }
+  try {
+    fs.rmSync(oldFile, { force: true });
+    fs.rmSync(oldDir, { recursive: true, force: true });
+  } catch {}
 }
 
 interface ExtraUsage {
@@ -314,6 +349,7 @@ export const claude: SessionSource = {
             prompt: meta.prompt,
             mtimeMs: stat.mtimeMs,
             size: stat.size,
+            ino: stat.ino,
           };
         } catch {}
       }
@@ -427,6 +463,8 @@ export const claude: SessionSource = {
 
   async remove(item) {
     const file = checkSessionFile(item.file!);
+    if (item.ino !== undefined && fs.lstatSync(file).ino !== item.ino)
+      throw new Error(`${path.basename(file)} was replaced since it was listed. Refresh and try again.`);
     if (inArchive(file)) plainDir(claudeArchiveDir);
     plainDir(path.dirname(file));
     const dir = sidecarDir(file);
@@ -468,10 +506,8 @@ export const claude: SessionSource = {
     plainDir(target);
     const hasDir = plainDir(dir);
     fs.copyFileSync(file, copy);
-    if (hasDir) {
-      fs.rmSync(target, { recursive: true, force: true });
-      fs.cpSync(dir, target, { recursive: true });
-    }
+    fs.rmSync(target, { recursive: true, force: true });
+    if (hasDir) fs.cpSync(dir, target, { recursive: true });
   },
 
   async importFiles(files, locked = new Set()) {
@@ -530,7 +566,7 @@ export const claude: SessionSource = {
         );
         continue;
       }
-      if (!(await confirmOverwrite(dest))) continue;
+      if (!(await confirmOverwrite(dest, sidecarDir(dest)))) continue;
       swapIn(f, dest, dir);
       count++;
     }

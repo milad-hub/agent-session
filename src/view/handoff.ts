@@ -1,6 +1,7 @@
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as readline from 'readline';
 import * as vscode from 'vscode';
 import { sources } from '../sources';
 import { codexClient } from '../sources/codex/client';
@@ -32,9 +33,12 @@ function wanted(text: string): boolean {
   return !!t && !t.startsWith('<');
 }
 
-export function claudeBrief(file: string): Brief {
+export async function claudeBrief(file: string): Promise<Brief> {
   const brief: Brief = { prompts: [], replies: [], files: [] };
-  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+  const files = new Set<string>();
+  let promptBytes = 0;
+  const lines = readline.createInterface({ input: fs.createReadStream(file, 'utf8'), crlfDelay: Infinity });
+  for await (const line of lines) {
     let r;
     try {
       r = JSON.parse(line);
@@ -42,17 +46,25 @@ export function claudeBrief(file: string): Brief {
       continue;
     }
     if (r.isSidechain || r.isMeta) continue;
-    if (r.type === 'user') brief.prompts.push(...texts(r.message?.content).filter(wanted));
+    if (r.type === 'user') {
+      for (const p of texts(r.message?.content).filter(wanted)) {
+        brief.prompts.push(p);
+        promptBytes += Buffer.byteLength(p.trim());
+        while (promptBytes > CAP && brief.prompts.length > 2)
+          promptBytes -= Buffer.byteLength(brief.prompts.splice(1, 1)[0].trim());
+      }
+    }
     if (r.type !== 'assistant' || !Array.isArray(r.message?.content)) continue;
     const reply = texts(r.message.content).filter(wanted).join('\n\n');
-    if (reply) brief.replies.push(reply);
+    if (reply) brief.replies = [...brief.replies, reply].slice(-REPLIES);
     for (const c of r.message.content) {
       if (c?.type === 'tool_use' && EDIT_TOOLS.has(c.name)) {
         const f = c.input?.file_path ?? c.input?.notebook_path;
-        if (typeof f === 'string' && !brief.files.includes(f)) brief.files.push(f);
+        if (typeof f === 'string') files.add(f);
       }
     }
   }
+  brief.files = [...files];
   return brief;
 }
 
@@ -126,7 +138,9 @@ export function renderBrief(item: Item, brief: Brief, gitBranch?: string): strin
     else prompts.splice(1, 1);
     text = render();
   }
-  return text;
+  if (Buffer.byteLength(text) <= CAP) return text;
+  const mark = '\n\n[Truncated]\n';
+  return new TextDecoder().decode(Buffer.from(text).subarray(0, CAP - mark.length), { stream: true }) + mark;
 }
 
 export async function continueIn(item: Item, storage: string): Promise<void> {
@@ -143,7 +157,7 @@ export async function continueIn(item: Item, storage: string): Promise<void> {
     'Continue',
   );
   if (ok !== 'Continue') return;
-  const brief = item.kind === 'claude' ? claudeBrief(item.file!) : await codexBrief(item.id);
+  const brief = item.kind === 'claude' ? await claudeBrief(item.file!) : await codexBrief(item.id);
   const dir = path.join(storage, 'handoff');
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${item.kind}-${safeId(item.id)}-${Date.now()}.md`);

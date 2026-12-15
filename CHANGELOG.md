@@ -4,6 +4,8 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+Fixes for the remaining review findings. Claude Code import keeps the existing session and its folder until the new ones are both in place and puts them back if a step fails; import and export ask before replacing when either the file or the session's folder exists, naming both, and export no longer leaves an old folder next to a session that has none. Imports write unique temporary files created exclusively, so two at once cannot clobber each other or write through a link. Codex import checks that an existing rollout of the same id really holds that session before replacing it, indexes the rollouts once per import and writes two files of the same id to one rollout; Codex export copies only a plain rollout file, through a temporary file, and refuses the rollout's own folder. The Codex list includes threads of every model provider, not only the configured one. Deleting a Claude Code session refuses when its file was replaced since the list was loaded. The bulk deletes' "Shown" target includes only rows that were on screen, and their listings ask for active sessions even if the archive is opened meanwhile. Open Recent lists active sessions while the archive is shown and names a tool whose list failed. Terminals started by the extension set `NoDefaultCurrentDirectoryInExePath`, so `cmd.exe` does not run a same-named program from the session folder. Continue in… reads the Claude Code transcript as a stream and keeps the brief under 30 KB even when one prompt is larger.
+
 ## [0.28.1]
 
 The GitHub README links the VS Code Marketplace and Open VSX listings with badges and an install command, and both READMEs show the screenshots at their natural size.

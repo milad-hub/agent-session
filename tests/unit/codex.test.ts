@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { onlyOnPath, tempHome, uuid } from '../fixtures/env';
+import { NO_CWD, onlyOnPath, tempHome, uuid } from '../fixtures/env';
 import { load } from '../fixtures/impl';
 
 const mock = vscode as unknown as typeof import('../fixtures/mocks/vscode');
@@ -105,17 +105,20 @@ describe('codex source', () => {
     expect(m.codexClient.call).toHaveBeenNthCalledWith(1, 'thread/list', {
       limit: 200,
       cursor: null,
+      modelProviders: [],
       cwd: [workspace],
     });
     expect(m.codexClient.call).toHaveBeenNthCalledWith(2, 'thread/list', {
       limit: 200,
       cursor: 'c2',
+      modelProviders: [],
       cwd: [workspace],
     });
     await m.codex.list(true);
     expect(m.codexClient.call).toHaveBeenNthCalledWith(3, 'thread/list', {
       limit: 200,
       cursor: null,
+      modelProviders: [],
       cwd: [workspace],
       archived: true,
     });
@@ -202,7 +205,7 @@ describe('codex source', () => {
   });
 
   it('exports the rollout file, and fails without one', () => {
-    const file = path.join(home.root, 'rollout-2026-01-02T03-04-05-x.jsonl');
+    const file = path.join(home.root, `rollout-2026-01-02T03-04-05-${uuid('x')}.jsonl`);
     fs.writeFileSync(file, 'r');
     const dest = fs.mkdtempSync(path.join(home.root, 'out-'));
     m.codex.exportTo({ file, label: 'L' }, dest);
@@ -211,6 +214,25 @@ describe('codex source', () => {
     expect(() => m.codex.exportTo({ file: path.join(dest, 'nope'), label: 'M' }, dest)).toThrow(
       'No rollout file for "M"',
     );
+    const odd = path.join(home.root, 'notes.jsonl');
+    fs.writeFileSync(odd, 'n');
+    expect(() => m.codex.exportTo({ file: odd, label: 'N' }, dest)).toThrow(`Not a Codex rollout file: ${odd}`);
+    const blocked = fs.mkdtempSync(path.join(home.root, 'out-'));
+    fs.mkdirSync(path.join(blocked, path.basename(file)));
+    expect(() => m.codex.exportTo({ file, label: 'L' }, blocked)).toThrow('Not a file');
+    expect(() => m.codex.exportTo({ file, label: 'L' }, path.dirname(file))).toThrow(
+      "Choose a folder outside the session's own folder.",
+    );
+    const realFs = jest.requireActual<typeof fs>('fs');
+    const spy = jest.spyOn(realFs, 'renameSync').mockImplementation(() => {
+      throw new Error('busy');
+    });
+    try {
+      expect(() => m.codex.exportTo({ file, label: 'L' }, dest)).toThrow('busy');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(fs.readdirSync(dest)).toEqual([path.basename(file)]);
   });
 
   it('imports into the day folder from the file name, or today', async () => {
@@ -270,7 +292,7 @@ describe('codex source', () => {
       JSON.stringify({ type: 'session_meta', payload: { id, ...(cwd && { cwd }) } }) + '\n';
     const old = path.join(m.codexSessionsDir, '2024', '01', '01', `rollout-2024-01-01T00-00-00-${uuid('same')}.jsonl`);
     fs.mkdirSync(path.dirname(old), { recursive: true });
-    fs.writeFileSync(old, 'old');
+    fs.writeFileSync(old, meta(uuid('same')));
     const files = [
       write('junk.jsonl', 'nope'),
       write(`${uuid('cl')}.jsonl`, JSON.stringify({ type: 'user' }) + '\n'),
@@ -294,6 +316,42 @@ describe('codex source', () => {
     expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith('Skipped: folder.jsonl (not a Codex session).');
   });
 
+  it('keeps a rollout holding another session, writes one file per id and cleans up a failed rename', async () => {
+    mock.setWorkspaceFolders([workspace]);
+    const dir = fs.mkdtempSync(path.join(home.root, 'import-'));
+    const meta = (id: string) => JSON.stringify({ type: 'session_meta', payload: { id, cwd: workspace } }) + '\n';
+    const day = path.join(m.codexSessionsDir, '2023', '03', '03');
+    const holder = path.join(day, `rollout-2023-03-03T00-00-00-${uuid('held')}.jsonl`);
+    fs.mkdirSync(day, { recursive: true });
+    fs.writeFileSync(holder, meta(uuid('owner')));
+    const incoming = path.join(dir, `rollout-2023-03-03T01-00-00-${uuid('held')}.jsonl`);
+    fs.writeFileSync(incoming, meta(uuid('held')));
+    expect(await m.codex.importFiles([incoming])).toBe(0);
+    expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(
+      `Skipped: ${path.basename(incoming)} (${path.basename(holder)} holds another session).`,
+    );
+    expect(fs.readFileSync(holder, 'utf8')).toContain(uuid('owner'));
+    const first = path.join(dir, `rollout-2023-04-04T00-00-00-${uuid('twice')}.jsonl`);
+    const again = path.join(dir, `rollout-2023-04-05T00-00-00-${uuid('twice')}.jsonl`);
+    fs.writeFileSync(first, meta(uuid('twice')));
+    fs.writeFileSync(again, meta(uuid('twice')));
+    mock.window.showWarningMessage.mockResolvedValueOnce('Overwrite');
+    expect(await m.codex.importFiles([first, again])).toBe(2);
+    expect(fs.existsSync(path.join(m.codexSessionsDir, '2023', '04', '05'))).toBe(false);
+    const realFs = jest.requireActual<typeof fs>('fs');
+    const spy = jest.spyOn(realFs, 'renameSync').mockImplementation(() => {
+      throw new Error('busy');
+    });
+    const fresh = path.join(dir, `rollout-2023-06-06T00-00-00-${uuid('fresh')}.jsonl`);
+    fs.writeFileSync(fresh, meta(uuid('fresh')));
+    try {
+      await expect(m.codex.importFiles([fresh])).rejects.toThrow('busy');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(fs.readdirSync(path.join(m.codexSessionsDir, '2023', '06', '06'))).toEqual([]);
+  });
+
   it('opens in the Codex editor when the extension is installed, else in a terminal', async () => {
     mock.extensions.getExtension.mockReturnValue({ extensionPath: home.root });
     await m.codex.open({ id: 't-1' });
@@ -307,7 +365,7 @@ describe('codex source', () => {
     mock.extensions.getExtension.mockReturnValue(undefined);
     const restore = onlyOnPath(home.root, 'codex');
     m.codex.open({ id: uuid('t-1'), folder: '/repo' });
-    expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Codex', cwd: '/repo' });
+    expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Codex', cwd: '/repo', env: NO_CWD });
     expect(mock.window.createTerminal.mock.results[0].value.sendText).toHaveBeenCalledWith(
       `codex resume ${uuid('t-1')}`,
     );
@@ -611,14 +669,23 @@ describe('all repositories', () => {
       nextCursor: null,
     }));
     expect((await m.codex.list(false, true)).map((t: any) => t.id)).toEqual(['t1', 't2']);
-    expect(m.codexClient.call).toHaveBeenCalledWith('thread/list', { limit: 200, cursor: null });
+    expect(m.codexClient.call).toHaveBeenCalledWith('thread/list', { limit: 200, cursor: null, modelProviders: [] });
     await m.codex.list(true, true);
-    expect(m.codexClient.call).toHaveBeenLastCalledWith('thread/list', { limit: 200, cursor: null, archived: true });
+    expect(m.codexClient.call).toHaveBeenLastCalledWith('thread/list', {
+      limit: 200,
+      cursor: null,
+      modelProviders: [],
+      archived: true,
+    });
     mock.extensions.getExtension.mockReturnValue({ extensionPath: home.root });
     const restore = onlyOnPath(home.root, 'codex');
     m.codex.open({ id: uuid('t-1'), folder: path.join(home.root, 'gone') });
     restore();
-    expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Codex', cwd: path.join(home.root, 'gone') });
+    expect(mock.window.createTerminal).toHaveBeenCalledWith({
+      name: 'Codex',
+      cwd: path.join(home.root, 'gone'),
+      env: NO_CWD,
+    });
     mock.setWorkspaceFolders([workspace]);
   });
 });

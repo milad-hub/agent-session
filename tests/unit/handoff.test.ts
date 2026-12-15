@@ -46,10 +46,10 @@ describe('handoff brief', () => {
     jest.restoreAllMocks();
   });
 
-  it('reads prompts, replies and edited files from a Claude session', () => {
+  it('reads prompts, replies and edited files from a Claude session', async () => {
     const file = path.join(home.root, 'c.jsonl');
     fs.writeFileSync(file, claudeLines.join('\n'));
-    expect(m.claudeBrief(file)).toEqual({
+    expect(await m.claudeBrief(file)).toEqual({
       prompts: ['Fix the login bug'],
       replies: ['Done, fixed auth.ts'],
       files: ['/r/auth.ts', '/r/n.ipynb'],
@@ -96,6 +96,22 @@ describe('handoff brief', () => {
     expect(text).not.toContain('stale-reply');
     expect(text).toContain('- /r/a.ts');
     expect(text).toContain('### 1\n\nfirst');
+    const huge = m.renderBrief(item(), { prompts: ['é'.repeat(20000)], replies: [], files: [] });
+    expect(Buffer.byteLength(huge)).toBeLessThanOrEqual(30 * 1024);
+    expect(huge).toMatch(/é\n\n\[Truncated\]\n$/);
+  });
+
+  it('keeps the first prompt, the latest prompts within the cap and the last five replies of a long session', async () => {
+    const file = path.join(home.root, 'long.jsonl');
+    const big = 'y'.repeat(12000);
+    const user = (text: string) => rec({ type: 'user', message: { content: text } });
+    const reply = (text: string) => rec({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+    const lines = [user('first'), user(big + 'a'), user(big + 'b'), user(big + 'c'), user('last')];
+    for (let i = 0; i < 7; i++) lines.push(reply(`r${i}`));
+    fs.writeFileSync(file, lines.join('\n'));
+    const brief = await m.claudeBrief(file);
+    expect(brief.prompts.map((p: string) => p.slice(-1))).toEqual(['t', 'b', 'c', 't']);
+    expect(brief.replies).toEqual(['r2', 'r3', 'r4', 'r5', 'r6']);
   });
 });
 
@@ -201,7 +217,7 @@ describe('continueIn', () => {
       await m.continueIn(item({ file }), storage);
       expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(text);
     }
-    jest.useFakeTimers();
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
     m.codexClient.call = jest.fn(async (method: string) =>
       method === 'thread/start'
         ? { thread: { id: 'new' } }
@@ -209,8 +225,12 @@ describe('continueIn', () => {
           ? { data: [{ status: 'inProgress' }] }
           : {},
     );
-    const done = m.continueIn(item({ file }), storage);
-    await jest.runAllTimersAsync();
+    let settled = false;
+    const done = m.continueIn(item({ file }), storage).finally(() => (settled = true));
+    while (!settled) {
+      await new Promise((resolve) => setImmediate(resolve));
+      await jest.advanceTimersByTimeAsync(1000);
+    }
     await done;
     jest.useRealTimers();
     expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith(

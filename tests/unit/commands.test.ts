@@ -629,6 +629,7 @@ describe('bulk target', () => {
 
     view.query = '';
     view.scope = 'all';
+    view.cache = {};
     mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => items.find((i) => i.days === 30));
     mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
       expect(items.map((i) => i.label)).toEqual(['Shown (3)', 'All in this repository (2)', 'All repositories (3)']);
@@ -716,6 +717,34 @@ describe('open recent', () => {
     });
     m.codex.list = jest.fn(async () => []);
     await m.openRecent(view);
+    expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith('Could not list sessions. Claude Code: x');
+    expect(mock.window.showInformationMessage).not.toHaveBeenCalled();
+    m.claude.list = jest.fn(async () => []);
+    await m.openRecent(view);
     expect(mock.window.showInformationMessage).toHaveBeenLastCalledWith('No sessions to open.');
+  });
+
+  it('lists active sessions even while the archive is shown, and leaves the archive rows cached', async () => {
+    const view = provider();
+    view.archived = true;
+    view.cache = { claude: [] };
+    m.codex.list = jest.fn(async () => []);
+    mock.window.showQuickPick.mockResolvedValueOnce(undefined);
+    await m.openRecent(view);
+    expect(m.claude.list).toHaveBeenCalledWith(false, false);
+    expect(view.cache.claude).toEqual([]);
+  });
+});
+
+describe('shown rows', () => {
+  it('limits Shown to the rows on screen, leaving out sessions that appeared since', async () => {
+    const view = provider();
+    view.cache = { claude: listed.slice(0, 2).map((s) => ({ ...s, kind: 'claude', key: key(s.id) })) };
+    view.query = 'Title';
+    mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
+      expect(items[0].label).toBe('Shown (2)');
+      return undefined;
+    });
+    await m.deleteAllUnlocked(view);
   });
 });

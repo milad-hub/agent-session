@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -56,13 +57,14 @@ function rolloutMeta(file: string): { id: string; cwd?: string } | undefined {
   }
 }
 
-function findRollout(id: string): string | undefined {
-  if (!fs.existsSync(codexSessionsDir)) return undefined;
-  const suffix = `-${id.toLowerCase()}.jsonl`;
-  const name = (fs.readdirSync(codexSessionsDir, { recursive: true }) as string[]).find((n) =>
-    n.toLowerCase().endsWith(suffix),
-  );
-  return name && path.join(codexSessionsDir, name);
+function rolloutIndex(): Map<string, string> {
+  const index = new Map<string, string>();
+  if (!fs.existsSync(codexSessionsDir)) return index;
+  for (const name of fs.readdirSync(codexSessionsDir, { recursive: true }) as string[]) {
+    const base = path.basename(name);
+    if (ROLLOUT.test(base)) index.set(base.slice(-42, -6).toLowerCase(), path.join(codexSessionsDir, name));
+  }
+  return index;
 }
 
 export const codex: SessionSource = {
@@ -81,6 +83,7 @@ export const codex: SessionSource = {
       const page = await codexClient.call('thread/list', {
         limit: 200,
         cursor,
+        modelProviders: [],
         ...(all ? {} : { cwd: folders }),
         ...(archived ? { archived } : {}),
       });
@@ -174,7 +177,22 @@ export const codex: SessionSource = {
 
   exportTo(item, dest) {
     if (!item.file || !fs.existsSync(item.file)) throw new Error(`No rollout file for "${item.label}"`);
-    fs.copyFileSync(item.file, path.join(dest, path.basename(item.file)));
+    const target = path.join(dest, path.basename(item.file));
+    if (!ROLLOUT.test(path.basename(item.file)) || !fs.lstatSync(item.file).isFile())
+      throw new Error(`Not a Codex rollout file: ${item.file}`);
+    const existing = fs.lstatSync(target, { throwIfNoEntry: false });
+    if (existing?.isFile() === false) throw new Error(`Not a file: ${target}`);
+    const source = fs.statSync(item.file);
+    if (existing && existing.ino === source.ino && existing.dev === source.dev)
+      throw new Error("Choose a folder outside the session's own folder.");
+    const temp = `${target}.${randomUUID()}.exporting`;
+    fs.copyFileSync(item.file, temp, fs.constants.COPYFILE_EXCL);
+    try {
+      fs.renameSync(temp, target);
+    } catch (e) {
+      fs.rmSync(temp, { force: true });
+      throw e;
+    }
   },
 
   async importFiles(files, locked = new Set()) {
@@ -182,6 +200,7 @@ export const codex: SessionSource = {
     const lockedIds = new Set([...locked].map((id) => id.toLowerCase()));
     const skipped: string[] = [];
     const elsewhere = new Set<string>();
+    const index = rolloutIndex();
     let count = 0;
     for (const f of files) {
       const meta = rolloutMeta(f);
@@ -196,16 +215,26 @@ export const codex: SessionSource = {
         skipped.push(`${path.basename(f)} (locked)`);
         continue;
       }
-      const named =
-        ROLLOUT.test(path.basename(f)) && path.basename(f).toLowerCase().endsWith(`-${meta.id.toLowerCase()}.jsonl`);
+      const id = meta.id.toLowerCase();
+      const existing = index.get(id);
+      if (existing && rolloutMeta(existing)?.id.toLowerCase() !== id) {
+        skipped.push(`${path.basename(f)} (${path.basename(existing)} holds another session)`);
+        continue;
+      }
+      const named = ROLLOUT.test(path.basename(f)) && path.basename(f).toLowerCase().endsWith(`-${id}.jsonl`);
       const dest =
-        findRollout(meta.id) ??
-        path.join(codexDayDir(f), named ? path.basename(f) : `rollout-${rolloutStamp()}-${meta.id}.jsonl`);
+        existing ?? path.join(codexDayDir(f), named ? path.basename(f) : `rollout-${rolloutStamp()}-${meta.id}.jsonl`);
       if (!(await confirmOverwrite(dest))) continue;
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      const temp = `${dest}.importing`;
-      fs.copyFileSync(f, temp);
-      fs.renameSync(temp, dest);
+      const temp = `${dest}.${randomUUID()}.importing`;
+      fs.copyFileSync(f, temp, fs.constants.COPYFILE_EXCL);
+      try {
+        fs.renameSync(temp, dest);
+      } catch (e) {
+        fs.rmSync(temp, { force: true });
+        throw e;
+      }
+      index.set(id, dest);
       count++;
       if (meta.cwd && !current.includes(normalizePath(meta.cwd))) elsewhere.add(meta.cwd);
     }

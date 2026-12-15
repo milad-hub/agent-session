@@ -31,10 +31,19 @@ export async function openSession(session: Item, listed: Item[] = [], inTerminal
 }
 
 export async function openRecent(provider: SessionsView): Promise<void> {
-  const lists = await Promise.all(provider.kinds.map((kind) => provider.items(kind).catch(() => [] as Item[])));
+  const failed: string[] = [];
+  const lists = await Promise.all(
+    provider.kinds.map((kind) =>
+      provider.items(kind, provider.scope, false, false).catch((e) => {
+        failed.push(`${sources[kind].name}: ${(e as Error).message || e}`);
+        return [] as Item[];
+      }),
+    ),
+  );
+  if (failed.length) vscode.window.showWarningMessage(`Could not list sessions. ${failed.join('; ')}`);
   const items = lists.flat().sort((a, b) => b.mtimeMs - a.mtimeMs);
   if (!items.length) {
-    vscode.window.showInformationMessage('No sessions to open.');
+    if (!failed.length) vscode.window.showInformationMessage('No sessions to open.');
     return;
   }
   const pick = await vscode.window.showQuickPick(
@@ -45,7 +54,7 @@ export async function openRecent(provider: SessionsView): Promise<void> {
     })),
     { placeHolder: 'Open a recent session', matchOnDescription: true },
   );
-  if (pick) await openSession(pick.session, provider.cache[pick.session.kind]);
+  if (pick) await openSession(pick.session, items);
 }
 
 function describe(sessions: Item[]): string {
@@ -214,10 +223,12 @@ async function pickTarget(
   count: (items: Item[]) => number,
 ): Promise<{ items: Item[]; where: string } | undefined> {
   const { scope, query, missingOnly } = provider;
-  const listed = await provider.items(kind, scope);
+  const rendered = kind && provider.cache[kind];
+  const visible = rendered && new Set(rendered.map((s) => s.key));
+  const listed = await provider.items(kind, scope, false, false);
   const empty = listed.filter((s) => s.empty);
   if (!query && scope === 'repo' && !empty.length) return { items: listed, where: 'in every folder of this workspace' };
-  const shown = provider.shown(listed, scope, query, missingOnly);
+  const shown = provider.shown(listed, scope, query, missingOnly).filter((s) => !visible || visible.has(s.key));
   const choices: { label: string; items: Item[]; where: string }[] = [
     {
       label: `Shown (${count(shown)})`,
@@ -226,14 +237,14 @@ async function pickTarget(
     },
   ];
   if (workspacePaths().length && (query || scope === 'all')) {
-    const repo = scope === 'repo' ? listed : await provider.items(kind, 'repo');
+    const repo = scope === 'repo' ? listed : await provider.items(kind, 'repo', false, false);
     choices.push({
       label: `All in this repository (${count(repo)})`,
       items: repo,
       where: 'in every folder of this workspace',
     });
   }
-  const everything = scope === 'all' ? listed : await provider.items(kind, 'all');
+  const everything = scope === 'all' ? listed : await provider.items(kind, 'all', false, false);
   choices.push({ label: `All repositories (${count(everything)})`, items: everything, where: 'in every repository' });
   if (empty.length) choices.push({ label: `Empty (${count(empty)})`, items: empty, where: 'with no prompt' });
   const pick = await vscode.window.showQuickPick(choices, { placeHolder: 'Which sessions?' });
@@ -360,7 +371,9 @@ export async function exportSessions(provider: SessionsView, arg?: SessionArg): 
   let count = 0;
   for (const s of sessions) {
     try {
-      if (s.file && !(await confirmOverwrite(path.join(dest, path.basename(s.file))))) continue;
+      const copy = s.file && path.join(dest, path.basename(s.file));
+      if (copy && !(await confirmOverwrite(copy, ...(s.kind === 'claude' ? [copy.slice(0, -'.jsonl'.length)] : []))))
+        continue;
       sources[s.kind].exportTo(s, dest);
       count++;
     } catch (e) {

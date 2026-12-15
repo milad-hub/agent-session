@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { jsonl, onlyOnPath, tempHome, uuid } from '../fixtures/env';
+import { jsonl, NO_CWD, onlyOnPath, tempHome, uuid } from '../fixtures/env';
 import { load } from '../fixtures/impl';
 
 const mock = vscode as unknown as typeof import('../fixtures/mocks/vscode');
@@ -175,6 +175,7 @@ describe('listing', () => {
       empty: true,
       mtimeMs: stat.mtimeMs,
       size: stat.size,
+      ino: stat.ino,
     });
     expect(list.find((s: any) => s.id === uuid('second')).folder).toBe(path.join(home.root, 'second'));
   });
@@ -475,6 +476,14 @@ describe('changes', () => {
     expect(fs.existsSync(dir)).toBe(true);
   });
 
+  it('refuses to delete a session replaced since it was listed', async () => {
+    const file = session('swap', { type: 'user' });
+    await expect(m.claude.remove({ id: uuid('swap'), file, ino: -1 })).rejects.toThrow(
+      `${uuid('swap')}.jsonl was replaced since it was listed. Refresh and try again.`,
+    );
+    expect(fs.existsSync(file)).toBe(true);
+  });
+
   it('exports the file and the sidecar folder', () => {
     const file = session('ex', { type: 'user' });
     fs.mkdirSync(path.join(projectDir, uuid('ex')), { recursive: true });
@@ -484,6 +493,7 @@ describe('changes', () => {
     expect(fs.existsSync(path.join(dest, `${uuid('ex')}.jsonl`))).toBe(true);
     expect(fs.readFileSync(path.join(dest, uuid('ex'), 'note.txt'), 'utf8')).toBe('n');
     const bare = session('bare', { type: 'user' });
+    fs.mkdirSync(path.join(dest, uuid('bare')));
     m.claude.exportTo({ id: uuid('bare'), file: bare }, dest);
     expect(fs.existsSync(path.join(dest, uuid('bare')))).toBe(false);
     expect(() => m.claude.exportTo({ id: uuid('ex'), file }, projectDir)).toThrow(
@@ -726,6 +736,67 @@ describe('import', () => {
     expect(fs.readdirSync(projectDir).filter((n) => n.endsWith('.importing'))).toEqual([]);
   });
 
+  it('puts the session and its folder back when the final rename fails', async () => {
+    const file = session('back', { type: 'ai-title', aiTitle: 'keep' });
+    const side = path.join(projectDir, uuid('back'));
+    fs.mkdirSync(side);
+    fs.writeFileSync(path.join(side, 'old.txt'), 'o');
+    const src = exported('back', true);
+    const rename = realFs.renameSync;
+    let recreate = false;
+    const spy = jest.spyOn(realFs, 'renameSync').mockImplementation((from, to) => {
+      const into = path.basename(String(to)) === path.basename(file);
+      if (into && String(from).endsWith('.importing')) {
+        if (recreate) realFs.writeFileSync(file, 'recreated');
+        throw new Error('locked');
+      }
+      if (recreate && String(from).endsWith('.old')) throw new Error('busy');
+      return rename(from, to);
+    });
+    const leftovers = () => fs.readdirSync(projectDir).filter((n) => /\.(importing|old)$/.test(n));
+    try {
+      mock.window.showWarningMessage.mockResolvedValueOnce('Overwrite');
+      await expect(m.claude.importFiles([src])).rejects.toThrow('locked');
+      expect(fs.readFileSync(file, 'utf8')).toContain('keep');
+      expect(fs.readdirSync(side)).toEqual(['old.txt']);
+      expect(leftovers()).toEqual([]);
+      recreate = true;
+      mock.window.showWarningMessage.mockResolvedValueOnce('Overwrite');
+      await expect(m.claude.importFiles([src])).rejects.toThrow(/could not be undone; move .*\.old back to /);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(fs.readFileSync(file, 'utf8')).toBe('recreated');
+    expect(leftovers()).toHaveLength(2);
+  });
+
+  it('counts an import whose old copy could not be cleaned up', async () => {
+    session('stale', { type: 'user' });
+    const rm = realFs.rmSync;
+    const spy = jest.spyOn(realFs, 'rmSync').mockImplementation((p, o) => {
+      if (String(p).endsWith('.old')) throw new Error('busy');
+      return rm(p, o);
+    });
+    try {
+      mock.window.showWarningMessage.mockResolvedValueOnce('Overwrite');
+      expect(await m.claude.importFiles([exported('stale', false)])).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('names both the file and the folder when asking to overwrite', async () => {
+    session('both', { type: 'user' });
+    fs.mkdirSync(path.join(projectDir, uuid('both')));
+    mock.window.showWarningMessage.mockResolvedValueOnce(undefined);
+    expect(await m.claude.importFiles([exported('both', false)])).toBe(0);
+    expect(mock.window.showWarningMessage).toHaveBeenCalledWith(
+      `${uuid('both')}.jsonl and ${uuid('both')} already exist. Overwrite?`,
+      { modal: true },
+      'Overwrite',
+    );
+  });
+
   it('asks which folder when several are open', async () => {
     const second = path.join(home.root, 'Other');
     mock.setWorkspaceFolders([workspace, second]);
@@ -768,7 +839,7 @@ describe('open and create', () => {
     const restore = onlyOnPath(home.root, 'claude');
     mock.extensions.getExtension.mockReturnValue({});
     m.claude.open({ id, folder: '/copy' }, true);
-    expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Claude Code', cwd: '/copy' });
+    expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Claude Code', cwd: '/copy', env: NO_CWD });
     expect(mock.commands.executeCommand).not.toHaveBeenCalled();
     restore();
   });
@@ -780,6 +851,7 @@ describe('open and create', () => {
     expect(mock.window.createTerminal).toHaveBeenCalledWith({
       name: 'Claude Code',
       cwd: path.join(home.root, 'closed'),
+      env: NO_CWD,
     });
     m.claude.open({ id, folder: workspace });
     expect(mock.window.createTerminal).toHaveBeenCalledTimes(1);
@@ -815,10 +887,14 @@ describe('open and create', () => {
     const restore = onlyOnPath(home.root, 'claude');
     mock.extensions.getExtension.mockReturnValue(undefined);
     m.claude.open({ id, folder: '/other/root' });
-    expect(mock.window.createTerminal).toHaveBeenLastCalledWith({ name: 'Claude Code', cwd: '/other/root' });
+    expect(mock.window.createTerminal).toHaveBeenLastCalledWith({
+      name: 'Claude Code',
+      cwd: '/other/root',
+      env: NO_CWD,
+    });
     mock.window.createTerminal.mockClear();
     m.claude.open({ id });
-    expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Claude Code', cwd: workspace });
+    expect(mock.window.createTerminal).toHaveBeenCalledWith({ name: 'Claude Code', cwd: workspace, env: NO_CWD });
     const terminal = mock.window.createTerminal.mock.results[0].value;
     expect(terminal.sendText).toHaveBeenCalledWith(`claude --resume ${id}`);
     expect(terminal.show).toHaveBeenCalled();

@@ -48,3 +48,5 @@ export function onlyOnPath(root: string, ...names: string[]): () => void {
     process.env.PATH = saved;
   };
 }
+
+export const NO_CWD = { NoDefaultCurrentDirectoryInExePath: '1' };

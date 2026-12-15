@@ -9,6 +9,7 @@ export interface Session {
   label: string;
   mtimeMs: number;
   size?: number;
+  ino?: number;
 }
 
 export interface Item extends Session {

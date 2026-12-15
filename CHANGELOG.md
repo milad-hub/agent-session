@@ -4,6 +4,8 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.28.0]
+
 The READMEs are reorganised. The Marketplace page leads with what Agent Session is for, then getting started, working with sessions, the right-click menu, the handoff, usage limits, settings, privacy and troubleshooting. The GitHub README puts using the extension first and development, layout and internals after.
 
 Both READMEs cover the right-click menu, with a screenshot built from the menu entries in package.json, and how Continue in Codex… and Continue in Claude Code… hand a session over.

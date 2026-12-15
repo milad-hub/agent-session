@@ -115,6 +115,7 @@ describe('titles', () => {
     fs.writeFileSync(spaced, '{"user"\n"user"\n{"type":"x","note":"user"}\n{"type": "user", "message": "hi"}\n');
     session(
       'typed',
+      { type: 'x', cwd: 5 },
       { type: 'custom-title', customTitle: 7 },
       { type: 'ai-title', aiTitle: '' },
       {
@@ -178,10 +179,15 @@ describe('listing', () => {
     expect(list.find((s: any) => s.id === uuid('second')).folder).toBe(path.join(home.root, 'second'));
   });
 
-  it('leaves out a session recorded in another folder whose name encodes the same', async () => {
+  it('leaves out a session recorded in another folder whose name encodes the same, unless that folder is open too', async () => {
+    const twin = path.join(home.root, 'Work-Repo');
     session('own', { cwd: workspace, type: 'user' });
-    session('clash', { cwd: path.join(home.root, 'Work-Repo'), type: 'user' });
-    expect((await m.claude.list()).map((s: any) => s.id)).toEqual([uuid('own')]);
+    session('clash', { cwd: twin, type: 'user' });
+    session('moved', { cwd: path.join(home.root, 'elsewhere'), type: 'user' });
+    expect((await m.claude.list()).map((s: any) => s.id).sort()).toEqual([uuid('own'), uuid('moved')].sort());
+    mock.setWorkspaceFolders([workspace, twin]);
+    const both = await m.claude.list();
+    expect(both.find((s: any) => s.id === uuid('clash')).folder).toBe(twin);
   });
 
   it('skips a file that vanishes or cannot be read, and a folder that vanishes', async () => {
@@ -484,6 +490,10 @@ describe('changes', () => {
       "Choose a folder outside the session's own folder.",
     );
     expect(fs.readFileSync(path.join(projectDir, uuid('ex'), 'note.txt'), 'utf8')).toBe('n');
+    const alias = path.join(home.root, 'alias-of-project');
+    link(projectDir, alias);
+    expect(() => m.claude.exportTo({ id: uuid('ex'), file }, alias)).toThrow('Choose a folder outside');
+    expect(() => m.claude.exportTo({ id: uuid('ex'), file }, path.join(home.root, 'missing-dest'))).toThrow();
   });
 
   it.each(['.jsonl', '..jsonl', '--flag.jsonl', 'notes.jsonl'])(

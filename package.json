@@ -14,7 +14,7 @@
     "type": "git",
     "url": "https://github.com/milad-hub/agent-session.git"
   },
-  "icon": "icon.png",
+  "icon": "media/icon.png",
   "categories": [
     "AI",
     "Chat",
@@ -39,9 +39,9 @@
     "coverage": "jest --coverage --config config/jest.config.js",
     "typecheck": "tsc -p ./ --noEmit",
     "lint": "eslint --config config/eslint.config.js src tests",
-    "package": "node tools/build.js",
-    "deploy": "node tools/build.js --install",
-    "font": "node tools/make-bar-font.js",
+    "package": "node scripts/package.js",
+    "deploy": "node scripts/package.js --install",
+    "font": "node scripts/make-bar-font.js",
     "release": "node scripts/publish.js",
     "publish-extension": "node scripts/publish-extension.js"
   },
@@ -101,7 +101,7 @@
         {
           "id": "agentSession",
           "title": "Agent Session",
-          "icon": "icon.svg"
+          "icon": "media/icon.svg"
         }
       ]
     },

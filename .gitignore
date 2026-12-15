@@ -1,5 +1,5 @@
 node_modules/
-tools/.deps/
+scripts/.deps/
 *.vsix
 artifacts/
 out/

@@ -213,11 +213,11 @@ async function pickTarget(
   kind: Kind | undefined,
   count: (items: Item[]) => number,
 ): Promise<{ items: Item[]; where: string } | undefined> {
-  const { scope, query } = provider;
+  const { scope, query, missingOnly } = provider;
   const listed = await provider.items(kind, scope);
   const empty = listed.filter((s) => s.empty);
   if (!query && scope === 'repo' && !empty.length) return { items: listed, where: 'in every folder of this workspace' };
-  const shown = provider.shown(listed, scope, query);
+  const shown = provider.shown(listed, scope, query, missingOnly);
   const choices: { label: string; items: Item[]; where: string }[] = [
     {
       label: `Shown (${count(shown)})`,

@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { findOnPath } from '../sources/codex/executable';
+import { findOnPath } from './executable';
 import { SESSION_ID } from './files';
 
 export async function confirmOverwrite(dest: string): Promise<boolean> {

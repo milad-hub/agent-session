@@ -116,7 +116,11 @@ describe('continueIn', () => {
     const file = path.join(home.root, 'c3.jsonl');
     fs.writeFileSync(file, '');
     m.codexClient.call = jest.fn(async (method: string) =>
-      method === 'thread/start' ? { thread: { id: 'n2' } } : method === 'thread/turns/list' ? { data: [] } : {},
+      method === 'thread/start'
+        ? { thread: { id: 'n2' } }
+        : method === 'thread/turns/list'
+          ? { data: [{ status: 'completed' }] }
+          : {},
     );
     await m.continueIn(item({ file }), path.join(home.root, 'storage'));
     expect((m.codexClient.call as jest.Mock).mock.calls[0][1]).toEqual({});

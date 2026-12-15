@@ -461,4 +461,5 @@ paintTabs();
 render();
 renderUsage();
 vscode.postMessage({ type: 'query', q: search.value });
+vscode.postMessage({ type: 'missing', on: missingOnly });
 vscode.postMessage({ type: 'ready' });

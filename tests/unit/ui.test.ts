@@ -265,6 +265,13 @@ describe('activate', () => {
     expect(provider.refresh).not.toHaveBeenCalled();
     jest.advanceTimersByTime(1);
     expect(provider.refresh).toHaveBeenCalledTimes(1);
+    const other = vscode.Uri.file(path.join(m.projectsDir, 'other', 'x.jsonl'));
+    changed(vscode.Uri.file(path.join(own, 'a.jsonl')));
+    for (let i = 0; i < 6; i++) {
+      jest.advanceTimersByTime(1000);
+      changed(other);
+    }
+    expect(provider.refresh).toHaveBeenCalledTimes(2);
   });
 
   it('detects a tool installed after activation without a reload', () => {

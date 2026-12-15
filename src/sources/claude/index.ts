@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { onPath } from '../codex/executable';
+import { onPath } from '../../util/executable';
 import {
   checkSessionFile,
   firstLine,
@@ -157,6 +157,18 @@ function claudeProjectDirs(root = projectsDir): { dir: string; folder: string }[
   return scanProjects(root).found;
 }
 
+function sameDir(a: string, b: string): boolean {
+  try {
+    return normalizePath(fs.realpathSync.native(a)) === normalizePath(fs.realpathSync.native(b));
+  } catch {
+    return normalizePath(a) === normalizePath(b);
+  }
+}
+
+function clash(cwd: string, dir: string, open: Set<string>): boolean {
+  return !open.has(normalizePath(cwd)) && foldCase(encodeProject(cwd)) === foldCase(path.basename(dir));
+}
+
 function allProjectDirs(root: string): { dir: string; folder?: string }[] {
   if (!fs.existsSync(root)) return [];
   return fs
@@ -271,6 +283,7 @@ export const claude: SessionSource = {
     if (archived) plainDir(claudeArchiveDir);
     const root = archived ? claudeArchiveDir : projectsDir;
     const dirs: { dir: string; folder?: string }[] = all ? allProjectDirs(root) : claudeProjectDirs(root);
+    const open = new Set(repoPaths().map(normalizePath));
     const found = dirs.flatMap(({ dir, folder }) =>
       skipFailing(() => fs.readdirSync(dir))
         .filter(isSessionFile)
@@ -290,11 +303,11 @@ export const claude: SessionSource = {
         const { n, file, folder, stat } = found[i];
         try {
           const meta = await claudeMeta(file, stat);
-          if (folder && meta.cwd && normalizePath(meta.cwd) !== normalizePath(folder)) continue;
+          if (folder && meta.cwd && clash(meta.cwd, path.dirname(file), open)) continue;
           sessions[i] = {
             id: path.basename(n, '.jsonl'),
             file,
-            folder: folder ?? meta.cwd,
+            folder: folder && meta.cwd && open.has(normalizePath(meta.cwd)) ? meta.cwd : (folder ?? meta.cwd),
             label: meta.title,
             empty: meta.empty === true,
             prompt: meta.prompt,
@@ -447,8 +460,7 @@ export const claude: SessionSource = {
 
   exportTo(item, dest) {
     const file = checkSessionFile(item.file!);
-    if (normalizePath(dest) === normalizePath(path.dirname(file)))
-      throw new Error("Choose a folder outside the session's own folder.");
+    if (sameDir(dest, path.dirname(file))) throw new Error("Choose a folder outside the session's own folder.");
     const copy = checkSessionFile(path.join(dest, path.basename(file)));
     const dir = sidecarDir(file);
     const target = path.join(dest, path.basename(dir));

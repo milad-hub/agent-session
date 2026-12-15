@@ -1,8 +1,8 @@
 **
 !out/extension.js
-!icon.svg
-!icon.png
 !media/bar.woff
+!media/icon.png
+!media/icon.svg
 !package.json
 !README.md
 !CHANGELOG.md

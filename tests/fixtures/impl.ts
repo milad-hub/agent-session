@@ -61,7 +61,7 @@ export function load(): any {
       codexClient: client.codexClient,
       CodexClient: client.CodexClient,
       codexDayDir: src('sources/codex').codexDayDir,
-      onPath: executable.onPath,
+      onPath: src('util/executable').onPath,
       bundledCodex: executable.bundledCodex,
       codexExecutable: executable.codexExecutable,
       installedKinds: src('sources').installedKinds,

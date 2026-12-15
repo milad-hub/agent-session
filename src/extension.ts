@@ -59,10 +59,14 @@ export function activate(context: vscode.ExtensionContext): void {
   };
   const changedDirs = new Set<string>();
   let claudeChangeTimer: ReturnType<typeof setTimeout> | undefined;
+  let burstStart = 0;
   const claudeLater = (uri: vscode.Uri) => {
     changedDirs.add(path.dirname(uri.fsPath));
+    if (!claudeChangeTimer) burstStart = Date.now();
+    else if (Date.now() - burstStart >= 5000) return;
     clearTimeout(claudeChangeTimer);
     claudeChangeTimer = setTimeout(() => {
+      claudeChangeTimer = undefined;
       const dirs = [...changedDirs];
       changedDirs.clear();
       if (provider.scope === 'all' || dirs.some(isOpenProjectDir)) provider.refresh();

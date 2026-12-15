@@ -34,7 +34,7 @@ To debug, open this folder in VS Code and press **F5** (`.vscode/launch.json`, "
 
 Release steps: raise `version` in `package.json`, merge to `main` and pull, then `npm run release`. It refuses a dirty tree or a HEAD that is not `origin/main`, claims the `v<version>` tag, runs the checks, packages and pushes the tag. The tag starts `.github/workflows/release.yml`, which publishes the VSIX to the VS Code Marketplace and Open VSX with trusted publishing (no stored token). `npm run publish-extension` with `VSCE_PAT` and `OVSX_PAT` set publishes from this machine instead.
 
-`npm run package` fetches `@vscode/vsce` 4.1.1 (the version pinned in `scripts/release.js`) with `npm exec` on first use. The VSIX holds only the allowlist in `.vscodeignore`: the bundle, icon, font, `package.json`, README, LICENSE and SECURITY.md. The VSIX is first written to a `.partial` file, so one of the same version in `artifacts/` is replaced only once the new one is complete; other files there are left alone, and `npm run release` empties the folder itself. `npm run font` installs `svg2ttf` and `ttf2woff` into `tools/.deps/` on first use. Nothing else needs installing.
+`npm run package` fetches `@vscode/vsce` 4.1.1 (the version pinned in `scripts/release.js`) with `npm exec` on first use. The VSIX holds only the allowlist in `.vscodeignore`: the bundle, icon, font, `package.json`, README, LICENSE and SECURITY.md. The VSIX is first written to a `.partial` file, so one of the same version in `artifacts/` is replaced only once the new one is complete; other files there are left alone, and `npm run release` empties the folder itself. `npm run font` installs `svg2ttf` and `ttf2woff` into `scripts/.deps/` on first use. Nothing else needs installing.
 
 ---
 
@@ -80,7 +80,7 @@ What leaves the machine:
 What is kept on this machine, in VS Code's extension storage and not in the session files:
 
 - Pins, locks, hidden sessions and the chosen tab.
-- `claude-titles.json`: per Claude session file, its title, first working folder and last prompt (clipped to 200 characters), so the list opens fast. Delete it to clear the cache.
+- `claude-titles-2.json`: per Claude session file, its title, first working folder and last prompt (clipped to 200 characters), so the list opens fast. Delete it to clear the cache.
 - `handoff/`: the briefs written by Continue in…, one file per handoff. Delete them when done.
 
 Repo scope covers the open workspace folders and every Git worktree of their repositories (`git worktree list`).
@@ -128,12 +128,12 @@ tests/fixtures/           vscode API mock, test helpers, a fake codex app-server
 config/                   Jest and ESLint configuration
 scripts/bundle.js         esbuild: src/extension.ts -> out/extension.js
 scripts/smoke.js          loads the built bundle with a stub VS Code API and renders the panel
+scripts/package.js        packages the .vsix into artifacts/, and installs it with --install
+scripts/make-bar-font.js  generates media/bar.woff and contributes.icons in package.json
 package.json              manifest: views, commands, menus, icon contributions, npm scripts
-icon.svg                  Activity Bar icon
-icon.png                  Marketplace icon (128×128)
+media/icon.svg            Activity Bar icon
+media/icon.png            Marketplace icon (128×128)
 media/bar.woff            icon font with 51 rounded bar glyphs (generated)
-tools/make-bar-font.js    generates media/bar.woff and contributes.icons in package.json
-tools/build.js            packages the .vsix into artifacts/, and installs it with --install
 scripts/release.js        shared release checks, tag claim and packaging
 scripts/publish.js        npm run release: local checks, then pushes the version tag
 scripts/publish-extension.js  publishes to the Marketplace and Open VSX (CI, or locally with tokens)
@@ -153,10 +153,11 @@ LICENSE                   MIT
 | File | What is there |
 |---|---|
 | `util/paths.ts` | `claudeDir`, `claudeAccountFile`, `projectsDir`, `codexSessionsDir` (respect `CLAUDE_CONFIG_DIR` and `CODEX_HOME`), path encoding, open folders. |
-| `util/files.ts`, `util/time.ts`, `util/ui.ts` | Chunked reads, JSON reads, time formatting, overwrite prompt, id check, terminal fallback, error report. |
+| `util/files.ts`, `util/time.ts`, `util/ui.ts` | Chunked and first-line reads, JSON reads, time formatting, overwrite prompt, id check, terminal fallback, error report. |
+| `util/executable.ts` | Finds `claude` and `codex` on PATH, for both tools. |
 | `sources/types.ts` | `Session`, `Item`, `Usage`, `Limit` and the `SessionSource` interface. |
 | `sources/claude/` | Source object for Claude Code (`list`, `open`, `create`, `usage`, `rename`, `remove`, `exportTo`, `importFiles`), title parsing; usage read from Claude Code's local cache, which `usageRefresh.ts` keeps current by running Claude Code's `/usage` in the background. |
-| `sources/codex/` | `CodexClient` (JSON-RPC over `codex app-server`), executable lookup, the source object for Codex. |
+| `sources/codex/` | `CodexClient` (JSON-RPC over `codex app-server`), the executable bundled with the Codex extension, the source object for Codex. |
 | `sources/index.ts` | `sources` and `installedKinds`. |
 | `view/sessionsView.ts` | Webview view provider: state, selection, refresh, tab switching, usage cache. |
 | `view/commands.ts` | `openSession`, `removeSessions`, `deleteSessions`, `deleteAllUnlocked`, `deleteOlderThan`, `renameSession`, `exportSessions`, `importSessions`. |
@@ -256,7 +257,7 @@ The Content Security Policy allows only inline style and script with a per-load 
 
 ### Status bar bars
 
-A status bar item can only show text and icons in one colour, so the bars come from a custom icon font. `tools/make-bar-font.js` draws 51 glyphs (0 %, 2 %, … 100 %: a thin rounded outline with a solid fill from the left, and a small gap after it so the percent follows closely; one item draws in one colour and separate items cannot touch, so the empty part is the outline rather than grey), writes them as an SVG font, converts it to TTF and WOFF, saves `media/bar.woff`, and writes `contributes.icons` (`agent-bar-0` … `agent-bar-50`, code points U+E000 … U+E032) into `package.json`. The status bar text is `$(agent-bar-N)P%` with `N = round(P / 2)`.
+A status bar item can only show text and icons in one colour, so the bars come from a custom icon font. `scripts/make-bar-font.js` draws 51 glyphs (0 %, 2 %, … 100 %: a thin rounded outline with a solid fill from the left, and a small gap after it so the percent follows closely; one item draws in one colour and separate items cannot touch, so the empty part is the outline rather than grey), writes them as an SVG font, converts it to TTF and WOFF, saves `media/bar.woff`, and writes `contributes.icons` (`agent-bar-0` … `agent-bar-50`, code points U+E000 … U+E032) into `package.json`. The status bar text is `$(agent-bar-N)P%` with `N = round(P / 2)`.
 
 ### Extension ID
 

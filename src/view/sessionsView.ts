@@ -76,7 +76,8 @@ export class SessionsView implements vscode.WebviewViewProvider {
     this.storageDir = context.globalStorageUri.fsPath;
     this.windowState = context.workspaceState;
     this.scope = this.windowState.get<Scope>('scope', workspacePaths().length ? 'repo' : 'all');
-    useTitleStore(path.join(this.storageDir, 'claude-titles.json'));
+    fs.rmSync(path.join(this.storageDir, 'claude-titles.json'), { force: true });
+    useTitleStore(path.join(this.storageDir, 'claude-titles-2.json'));
     this.selection = new Set();
     this.kinds = installedKinds();
     const saved = this.state.get<Kind>('tab', 'claude');
@@ -179,9 +180,9 @@ export class SessionsView implements vscode.WebviewViewProvider {
     return items;
   }
 
-  shown(items: Item[], scope: Scope = this.scope, query: string = this.query): Item[] {
+  shown(items: Item[], scope: Scope = this.scope, query: string = this.query, missingOnly = this.missingOnly): Item[] {
     const q = query.toLowerCase();
-    const missing = this.missingOnly && scope === 'all';
+    const missing = missingOnly && scope === 'all';
     return items.filter(
       (s) =>
         (!missing || folderMissing(s.folder)) &&

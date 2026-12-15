@@ -180,12 +180,12 @@ async function startCodex(item: Item, file: string): Promise<string> {
   for (let i = 0; i < WAIT_STEPS; i++) {
     const turns = await codexClient.call('thread/turns/list', { threadId: thread.id, limit: 1 });
     status = turns.data[0]?.status;
-    if (status !== 'inProgress') break;
+    if (status && status !== 'inProgress') break;
     await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
   }
   if (status === 'failed' || status === 'interrupted')
     vscode.window.showWarningMessage(`The Codex turn ${status}. Ask Codex to read the brief again.`);
-  else if (status === 'inProgress')
+  else if (status !== 'completed')
     vscode.window.showWarningMessage('Codex is still reading the brief. Its reply will appear in the chat.');
   return thread.id;
 }

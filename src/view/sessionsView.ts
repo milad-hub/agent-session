@@ -159,10 +159,18 @@ export class SessionsView implements vscode.WebviewViewProvider {
     this.refresh();
   }
 
-  async items(kind: Kind | undefined = this.tab, scope: Scope = this.scope): Promise<Item[]> {
+  async items(
+    kind: Kind | undefined = this.tab,
+    scope: Scope = this.scope,
+    archived = this.archived,
+    remember = true,
+  ): Promise<Item[]> {
     if (!kind || !this.kinds.includes(kind)) return [];
-    const seq = scope === this.scope ? (this.itemsSeq[kind] = (this.itemsSeq[kind] || 0) + 1) : -1;
-    const list = await sources[kind].list(this.archived && !!sources[kind].archive, scope === 'all');
+    const seq =
+      remember && scope === this.scope && archived === this.archived
+        ? (this.itemsSeq[kind] = (this.itemsSeq[kind] || 0) + 1)
+        : -1;
+    const list = await sources[kind].list(archived && !!sources[kind].archive, scope === 'all');
     const pinned = this.flagged('pinned');
     const locked = this.flagged('locked');
     const hidden = this.flagged('hidden');

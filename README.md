@@ -8,6 +8,8 @@ A VS Code extension that manages the chat sessions of **Claude Code** and **Code
 - Shows account and usage (5-hour and weekly limits, reset countdowns) in the panel and as two thin bars in the status bar, kept current while you work without typing `/usage`.
 - Hides a tool that is not installed.
 
+![The panel with the Claude Code and Codex tabs: account and usage limits on top, the sessions of the open repo below](docs/images/panels.png)
+
 TypeScript in `src/`, bundled by esbuild into one `out/extension.js`. No runtime dependencies.
 
 ---
@@ -26,6 +28,7 @@ npm run coverage   # Jest with the coverage gate
 npm run typecheck  # tsc --noEmit
 npm run lint       # ESLint and Prettier
 npm run font       # rebuild media/bar.woff and the icon list in package.json
+npm run screenshots  # render docs/images/*.png from the real panel with demo data (needs Edge or Chrome)
 ```
 
 After installing, run **Developer: Reload Window** in VS Code.
@@ -34,7 +37,7 @@ To debug, open this folder in VS Code and press **F5** (`.vscode/launch.json`, "
 
 Release steps: raise `version` in `package.json`, merge to `main` and pull, then `npm run release`. It refuses a dirty tree or a HEAD that is not `origin/main`, claims the `v<version>` tag, runs the checks, packages and pushes the tag. The tag starts `.github/workflows/release.yml`, which publishes the VSIX to the VS Code Marketplace and Open VSX with trusted publishing (no stored token). `npm run publish-extension` with `VSCE_PAT` and `OVSX_PAT` set publishes from this machine instead.
 
-`npm run package` fetches `@vscode/vsce` 4.1.1 (the version pinned in `scripts/release.js`) with `npm exec` on first use. The VSIX holds only the allowlist in `.vscodeignore`: the bundle, icon, font, `package.json`, README, LICENSE and SECURITY.md. The VSIX is first written to a `.partial` file, so one of the same version in `artifacts/` is replaced only once the new one is complete; other files there are left alone, and `npm run release` empties the folder itself. `npm run font` installs `svg2ttf` and `ttf2woff` into `scripts/.deps/` on first use. Nothing else needs installing.
+`npm run package` fetches `@vscode/vsce` 4.1.1 (the version pinned in `scripts/release.js`) with `npm exec` on first use. The VSIX holds only the allowlist in `.vscodeignore`: the bundle, icon, font, `package.json`, README, LICENSE and SECURITY.md. Its README is `docs/README.vscode.md`, the Marketplace and Open VSX page: `scripts/pre-package.js` copies it over `README.md` while packaging and always puts this one back. Its images load from `main` on GitHub, so commit new screenshots before releasing. The VSIX is first written to a `.partial` file, so one of the same version in `artifacts/` is replaced only once the new one is complete; other files there are left alone, and `npm run release` empties the folder itself. `npm run font` installs `svg2ttf` and `ttf2woff` into `scripts/.deps/` on first use. Nothing else needs installing.
 
 ---
 
@@ -130,6 +133,10 @@ scripts/bundle.js         esbuild: src/extension.ts -> out/extension.js
 scripts/smoke.js          loads the built bundle with a stub VS Code API and renders the panel
 scripts/package.js        packages the .vsix into artifacts/, and installs it with --install
 scripts/make-bar-font.js  generates media/bar.woff and contributes.icons in package.json
+scripts/screenshots.js    renders the panel and install page with demo data into docs/images/ (headless Edge or Chrome; BROWSER overrides)
+scripts/pre-package.js    swaps docs/README.vscode.md in as README.md while packaging, then restores it
+docs/README.vscode.md     the Marketplace and Open VSX page
+docs/images/              screenshots used by both READMEs
 package.json              manifest: views, commands, menus, icon contributions, npm scripts
 media/icon.svg            Activity Bar icon
 media/icon.png            Marketplace icon (128×128)
@@ -277,7 +284,7 @@ The extension ID is `milad445.agent-session` and the command and view prefix is 
 ## Code conventions
 
 - No comments in code; names carry the meaning.
-- TypeScript (`strict`), one esbuild bundle, no runtime dependencies. Development tools are pinned to exact versions because `package-lock.json` is not committed.
+- TypeScript (`strict`), one esbuild bundle, no runtime dependencies. Development tools are pinned to exact versions, and `package-lock.json` is committed; `overrides` pins patched versions of transitive test dependencies.
 - Every change keeps `npm run typecheck`, `npm run lint` and `npm run coverage` green; the coverage thresholds only go up.
 - User-visible text in English.
 - Keep everything that touches a tool's internals inside its source object.

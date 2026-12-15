@@ -101,9 +101,19 @@ function prepare() {
   step('Package');
   fs.rmSync(artifactsDir, { recursive: true, force: true });
   fs.mkdirSync(artifactsDir, { recursive: true });
-  npm(['exec', '--yes', '--', VSCE, 'package', '--out', artifactsDir]);
+  withMarketplaceReadme(() => npm(['exec', '--yes', '--', VSCE, 'package', '--out', artifactsDir]));
   node([path.join(__dirname, 'smoke.js')]);
   return { vsix: artifact('.vsix') };
+}
+
+function withMarketplaceReadme(run) {
+  const swap = path.join(__dirname, 'pre-package.js');
+  node([swap, 'pre', 'docs/README.vscode.md']);
+  try {
+    run();
+  } finally {
+    node([swap, 'post']);
+  }
 }
 
 function artifact(extension) {
@@ -127,4 +137,4 @@ function tagRelease() {
   console.log(`Pushed ${tag}. The Release workflow publishes it to the Marketplace and Open VSX.`);
 }
 
-module.exports = { fail, npm, step, prepare, tagRelease, name, version, inCi, VSCE, OVSX };
+module.exports = { fail, npm, step, prepare, tagRelease, withMarketplaceReadme, name, version, inCi, VSCE, OVSX };

@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p artifacts
-          npx --yes @vscode/vsce@4.1.1 package --out artifacts
+          npm run package
           npx --yes @vscode/vsce@4.1.1 ls > artifacts/files.txt
           cat artifacts/files.txt
           printf '%s\n' CHANGELOG.md LICENSE README.md SECURITY.md media/bar.woff media/icon.png media/icon.svg out/extension.js package.json > artifacts/expected.txt

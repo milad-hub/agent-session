@@ -41,6 +41,34 @@ With neither tool installed, the panel shows where to get them, and switches ove
 
 Deleting is permanent: nothing goes to the trash. Archive a session to keep it out of the list without losing it.
 
+## The right-click menu
+
+Right-click a session for everything you can do with it. With several sessions selected, pin, lock, export, archive and delete act on all of them.
+
+![The right-click menu of a Claude Code session: Open, Resume in terminal, Continue in Codex…, Pin, Lock, Hide, Rename, Copy session ID, Copy resume command, Reveal session file, Export, Archive and Delete](https://raw.githubusercontent.com/milad-hub/agent-session/main/docs/images/menu.png)
+
+| Entry | What it does |
+|---|---|
+| Open | Opens the session in Claude Code or Codex. |
+| Resume in terminal | Runs `claude --resume <id>` or `codex resume <id>` in a terminal in the session's folder. |
+| Continue in Codex… / Continue in Claude Code… | Hands the session over to the other tool (see below). Shown when that tool's extension is installed. |
+| Pin, Lock, Hide | Keeps the session at the top, protects it from every delete, or keeps it out of the list without deleting it. |
+| Rename… | Renames the session, the same way the tool itself does. |
+| Copy session ID, Copy resume command | Puts the id, or the command that resumes the session, on the clipboard. |
+| Reveal session file | Shows the session's `.jsonl` file in your file manager. |
+| Export Claude Code Session… / Export Codex Session… | Copies the session file to a folder you choose, for a backup or another machine. |
+| Archive, Delete… | Puts the session away, or deletes it for good after asking. |
+
+## Continue in the other tool
+
+Ran out of Claude usage halfway through a task, or want a second opinion? **Continue in Codex…** on a Claude Code session, or **Continue in Claude Code…** on a Codex session, hands the work over:
+
+1. You confirm first: the brief is sent to the other tool's vendor like any prompt.
+2. Agent Session writes a short brief of the session: your prompts, the last replies, the files it edited, the folder and the Git branch.
+3. The other tool starts a new chat in the same folder with that brief. Codex sums up where the work stands and waits for your go-ahead; Claude Code opens with a prompt to read the brief and continue.
+
+The original session stays as it was.
+
 ## Settings
 
 | Setting | Default | What it does |

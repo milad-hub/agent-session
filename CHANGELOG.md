@@ -4,6 +4,8 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+Both READMEs cover the right-click menu, with a screenshot built from the menu entries in package.json, and how Continue in Codex… and Continue in Claude Code… hand a session over.
+
 Import and export name the tool: Import Claude Code Sessions or Import Codex Sessions in the title bar, Export Claude Code Session... or Export Codex Session... in the right-click menu and on the row button, and the dialogs and messages say which tool. The Claude Code tab no longer imports a Codex rollout renamed to `<uuid>.jsonl`, and each tab points a file of the other tool to its tab.
 
 New extension description: "All your Claude Code and Codex sessions in one panel, with your usage limits in view."

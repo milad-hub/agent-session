@@ -185,6 +185,55 @@ ${item(scenes.claude.usage, '#FF8A00').replace('class="item"', 'class="item hove
 </div></body></html>`;
 }
 
+function menuItems(context) {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const titles = Object.fromEntries(manifest.contributes.commands.map((c) => [c.command, c.title]));
+  const holds = (when) =>
+    when.split('&&').every((term) => {
+      const [key, value] = term.trim().split(/\s*==\s*/);
+      if (value !== undefined) return context[key] === value.replace(/'/g, '');
+      return key.startsWith('!') ? !context[key.slice(1)] : !!context[key];
+    });
+  const entries = manifest.contributes.menus['webview/context']
+    .filter((e) => holds(e.when))
+    .map((e) => ({ title: titles[e.command], group: e.group.split('@')[0], order: Number(e.group.split('@')[1]) }))
+    .sort((a, b) => a.group.localeCompare(b.group) || a.order - b.order);
+  return entries.map((e, i) => (i && e.group !== entries[i - 1].group ? [null, e.title] : [e.title])).flat();
+}
+
+function menu() {
+  const items = menuItems({
+    webviewId: 'agentSession.sessions',
+    webviewSection: 'session',
+    agentSessionKind: 'claude',
+    'agentSession.codexExtension': true,
+    'agentSession.claudeExtension': true,
+  });
+  const html = items
+    .map((title) =>
+      title === null
+        ? '<div class="sep"></div>'
+        : `<div class="mi${/^Continue/.test(title) ? ' on' : ''}">${title}</div>`,
+    )
+    .join('');
+  const style = `<style nonce="${nonce}">
+.menu { position: absolute; left: 70px; top: 248px; width: 250px; padding: 4px 0; background: #1f1f1f; border: 1px solid #454545; border-radius: 6px; box-shadow: 0 4px 14px #000a; font-size: 13px; color: #cccccc; z-index: 9; }
+.mi { margin: 0 4px; padding: 3px 18px; border-radius: 4px; line-height: 20px; }
+.mi.on { background: #2b2d31; color: #ffffff; }
+.sep { height: 1px; margin: 4px 0; background: #454545; }
+* { transition: none !important; }
+</style>`;
+  const pick = `<script nonce="${nonce}">
+setTimeout(() => {
+  document.getElementById('usage-toggle').click();
+  const row = document.querySelectorAll('.row')[1];
+  row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+  setTimeout(() => (document.querySelector('.menu').style.top = row.getBoundingClientRect().bottom - 4 + 'px'), 400);
+}, 50);
+</script>`;
+  return panel(scenes.claude).replace('</body>', `${style}<div class="menu">${html}</div>${pick}\n</body>`);
+}
+
 function browser() {
   const candidates = [
     process.env.BROWSER,
@@ -244,3 +293,5 @@ shoot('panels', frame(['claude', 'codex'], 360, 560));
 shoot('install', frame(['empty'], 450, 450));
 fs.writeFileSync(path.join(pages, 'status.html'), statusBar());
 shoot('statusbar', frame(['status'], 620, 232));
+fs.writeFileSync(path.join(pages, 'menu-panel.html'), menu());
+shoot('menu', frame(['menu-panel'], 360, 700));

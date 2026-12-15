@@ -46,8 +46,8 @@ function checkRepository() {
   }
   if (inCi) {
     const ref = process.env.GITHUB_REF_NAME;
-    if (ref && ref !== tag) {
-      fail(`tag ${ref} does not match package.json version ${version}.`);
+    if (ref !== 'main') {
+      fail(`releases run only on main, not on ${ref}.`);
     }
     git(['fetch', '--quiet', 'origin', 'main']);
     try {

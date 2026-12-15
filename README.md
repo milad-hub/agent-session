@@ -10,6 +10,8 @@ A VS Code extension that manages the chat sessions of **Claude Code** and **Code
 
 ![The panel with the Claude Code and Codex tabs: account and usage limits on top, the sessions of the open repo below](docs/images/panels.png)
 
+![The status bar: an orange Claude Code bar and a blue Codex bar with the 5-hour percent, and the tooltip with both limits, reset times and pace](docs/images/statusbar.png)
+
 TypeScript in `src/`, bundled by esbuild into one `out/extension.js`. No runtime dependencies.
 
 ---
@@ -133,7 +135,7 @@ scripts/bundle.js         esbuild: src/extension.ts -> out/extension.js
 scripts/smoke.js          loads the built bundle with a stub VS Code API and renders the panel
 scripts/package.js        packages the .vsix into artifacts/, and installs it with --install
 scripts/make-bar-font.js  generates media/bar.woff and contributes.icons in package.json
-scripts/screenshots.js    renders the panel and install page with demo data into docs/images/ (headless Edge or Chrome; BROWSER overrides)
+scripts/screenshots.js    renders the panel, install page and status bar with demo data into docs/images/ (headless Edge or Chrome; BROWSER overrides)
 scripts/pre-package.js    swaps docs/README.vscode.md in as README.md while packaging, then restores it
 docs/README.vscode.md     the Marketplace and Open VSX page
 docs/images/              screenshots used by both READMEs

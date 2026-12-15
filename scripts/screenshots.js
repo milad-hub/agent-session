@@ -139,6 +139,52 @@ function install() {
     .replace('</head>', `<style nonce="${nonce}">${theme}</style>${harness()}</head>`);
 }
 
+function clock(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const pad = (n) => String(n).padStart(2, '0');
+  const days = Math.floor(s / 86400);
+  return (days ? `${days}d ` : '') + `${pad(Math.floor(s / 3600) % 24)}:${pad(Math.floor(s / 60) % 60)}`;
+}
+
+function pace(l) {
+  const gone = Math.round(100 - ((l.resetsAt - now) / l.windowMs) * 100);
+  const verdict = l.percent > gone + 5 ? 'ahead of pace' : l.percent < gone - 5 ? 'under pace' : 'on pace';
+  return `, ${gone}% of the window gone: ${verdict}`;
+}
+
+function tooltip(name, u) {
+  const when = (at) => new Date(at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const limits = u.limits.map(
+    (l) =>
+      `<p>${l.label}: <b>${l.percent}%</b> used · resets in <b>${clock(l.resetsAt - now)}</b> (${when(l.resetsAt)})${pace(l)}</p>`,
+  );
+  return `<div class="tip"><p><b>${name}</b> · ${u.plan}</p>${limits.join('')}<p><a>${u.email}</a></p><p>Updated just now · click to open sessions</p></div>`;
+}
+
+function statusBar() {
+  const font = fs.readFileSync(path.join(root, 'media', 'bar.woff')).toString('base64');
+  const item = (u, color) => {
+    const percent = u.limits[0].percent;
+    const glyph = String.fromCharCode(0xe000 + Math.round(percent / 2));
+    return `<span class="item" style="color:${color}"><i>${glyph}</i>${percent}%</span>`;
+  };
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@font-face { font-family: bar; src: url(data:font/woff;base64,${font}) format('woff'); }
+html, body { margin: 0; height: 100%; background: #1f1f1f; font: 13px "Segoe UI", -apple-system, system-ui, sans-serif; color: #cccccc; }
+body { display: flex; flex-direction: column; justify-content: flex-end; }
+.tip { align-self: flex-end; margin: 0 16px 6px; max-width: 500px; padding: 4px 10px; background: #202020; border: 1px solid #454545; border-radius: 4px; box-shadow: 0 2px 8px #0009; }
+.tip p { margin: 8px 0; line-height: 1.45; }
+.tip a { color: #4daafc; }
+.bar { display: flex; justify-content: flex-end; gap: 2px; height: 24px; align-items: center; padding: 0 8px; background: #181818; border-top: 1px solid #2b2b2b; font-size: 12px; color: #cccccc; }
+.item { padding: 0 6px; height: 100%; display: flex; align-items: center; }
+.item.hover { background: #2b2b2b; }
+.item i { font: 16px bar; font-style: normal; }
+</style></head><body>${tooltip('Claude Code', scenes.claude.usage)}<div class="bar">
+<span class="item">Ln 24, Col 9</span><span class="item">Spaces: 2</span><span class="item">UTF-8</span><span class="item">TypeScript</span>
+${item(scenes.claude.usage, '#FF8A00').replace('class="item"', 'class="item hover"')}${item(scenes.codex.usage, '#33B5FF')}
+</div></body></html>`;
+}
+
 function browser() {
   const candidates = [
     process.env.BROWSER,
@@ -196,3 +242,5 @@ fs.writeFileSync(path.join(pages, 'codex.html'), panel(scenes.codex));
 fs.writeFileSync(path.join(pages, 'empty.html'), install());
 shoot('panels', frame(['claude', 'codex'], 360, 560));
 shoot('install', frame(['empty'], 450, 450));
+fs.writeFileSync(path.join(pages, 'status.html'), statusBar());
+shoot('statusbar', frame(['status'], 620, 232));

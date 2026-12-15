@@ -1,47 +1,15 @@
 # Agent Session
 
-A VS Code extension that manages the chat sessions of **Claude Code** and **Codex** for the repo that is open, and shows their usage limits.
-
-- Lists the sessions of the open repo, newest first, with the title on the left and the last-used time on the right.
-- Opens a session on click, starts a new one, renames, pins, locks, exports, imports and deletes. Deleting is permanent.
-- Deletes in bulk: everything that is not locked, or everything not used for more than N days, leaving out sessions modified in the last 10 minutes.
-- Shows account and usage (5-hour and weekly limits, reset countdowns) in the panel and as two thin bars in the status bar, kept current while you work without typing `/usage`.
-- Hides a tool that is not installed.
+A VS Code extension that brings the chat sessions of **Claude Code** and **Codex** into one panel, and keeps their usage limits in view.
 
 ![The panel with the Claude Code and Codex tabs: account and usage limits on top, the sessions of the open repo below](docs/images/panels.png)
 
-![The status bar: an orange Claude Code bar and a blue Codex bar with the 5-hour percent, and the tooltip with both limits, reset times and pace](docs/images/statusbar.png)
+- **Sessions:** lists the sessions of the open repo, or of every repo, newest first. Opens, starts, renames, pins, locks, hides, archives, exports, imports and deletes them, one at a time or in bulk.
+- **Usage:** shows the 5-hour and weekly limits, reset countdowns and credits in the panel and as two bars in the status bar, kept current without typing `/usage`.
+- **Handoff:** Continue in Codex… and Continue in Claude Code… pass a session's work to the other tool.
+- **Private:** no telemetry, no network requests of its own, no sign-in tokens read.
 
-![The right-click menu of a Claude Code session: Open, Resume in terminal, Continue in Codex…, Pin, Lock, Hide, Rename, Copy session ID, Copy resume command, Reveal session file, Export, Archive and Delete](docs/images/menu.png)
-
-TypeScript in `src/`, bundled by esbuild into one `out/extension.js`. No runtime dependencies.
-
----
-
-## Quick start
-
-Requirements: Node.js 22 (22.13 or later) or 24 and later, VS Code 1.90 or later, the `code` command on PATH.
-
-```powershell
-npm install        # development tools only; the extension has no runtime dependencies
-npm run deploy     # package artifacts/agent-session-<version>.vsix and install it into VS Code
-npm run package    # only build artifacts/agent-session-<version>.vsix (vsce runs the bundle first)
-npm run bundle     # development bundle with source maps into out/
-npm test           # Jest
-npm run coverage   # Jest with the coverage gate
-npm run typecheck  # tsc --noEmit
-npm run lint       # ESLint and Prettier
-npm run font       # rebuild media/bar.woff and the icon list in package.json
-npm run screenshots  # render docs/images/*.png from the real panel with demo data (needs Edge or Chrome)
-```
-
-After installing, run **Developer: Reload Window** in VS Code.
-
-To debug, open this folder in VS Code and press **F5** (`.vscode/launch.json`, "Run Extension"). It runs `npm run bundle` first, then starts an Extension Development Host window with the code from this folder. Uninstall or disable the installed copy while debugging; both register the same IDs.
-
-Release steps: raise `version` in `package.json`, merge to `main` and pull, then `npm run release`. It refuses a dirty tree or a HEAD that is not `origin/main`, claims the `v<version>` tag, runs the checks, packages and pushes the tag. The tag starts `.github/workflows/release.yml`, which publishes the VSIX to the VS Code Marketplace and Open VSX with trusted publishing (no stored token). `npm run publish-extension` with `VSCE_PAT` and `OVSX_PAT` set publishes from this machine instead.
-
-`npm run package` fetches `@vscode/vsce` 4.1.1 (the version pinned in `scripts/release.js`) with `npm exec` on first use. The VSIX holds only the allowlist in `.vscodeignore`: the bundle, icon, font, `package.json`, README, LICENSE and SECURITY.md. Its README is `docs/README.vscode.md`, the Marketplace and Open VSX page: `scripts/pre-package.js` copies it over `README.md` while packaging and always puts this one back. Its images load from `main` on GitHub, so commit new screenshots before releasing. The VSIX is first written to a `.partial` file, so one of the same version in `artifacts/` is replaced only once the new one is complete; other files there are left alone, and `npm run release` empties the folder itself. `npm run font` installs `svg2ttf` and `ttf2woff` into `scripts/.deps/` on first use. Nothing else needs installing.
+The Marketplace and Open VSX page is [docs/README.vscode.md](docs/README.vscode.md), a short user guide. This README is the full reference: how each feature behaves, the data formats of Claude Code and Codex it relies on, and how to build and release it.
 
 ---
 
@@ -52,22 +20,30 @@ The panel is in the Activity Bar as **Agent Session**.
 | Part | What it does |
 |---|---|
 | Tabs | **Claude Code** and **Codex**. Hidden when only one tool is installed. The chosen tab is remembered. |
-| Account and usage | Card titled "Account and usage", the same for Claude Code and Codex. The chevron before the title collapses the card, for both tools at once and remembered across reloads: it then shows only the 5-hour limit, any other limit at 80 % or more, the usage credits when the 5-hour limit is at 80 % or more, and an error if there is one. Email in bold and the plan (`Claude Pro`, `ChatGPT Plus`; Claude Team and Enterprise add the organization name, `Claude Team · Acme`; Codex does not report a workspace name), a divider, then a 5-hour limit and a Weekly limit, each with its percent, "Resets at … · in 1h 43m 12s" (`in 2d 4h` over a day) and an orange bar. For Claude Code, "Usage credits" follows with its percent, "£0.07 / £15.00 spent" and a bar (from `extra_usage` in the same cache, in its own currency); the row is left out when the account is out of credits. For Codex, a limit reached because workspace credits ran out (`…credits_depleted`) is not shown; other reasons read "Limit reached: Primary". Bars are orange on the Claude Code tab and blue on the Codex tab. The percent turns orange from 80 %, and the percent and bar turn red at 100 %. When the Usage credits row is shown, a "Manage usage on claude.ai" (or "chatgpt.com") link at the bottom opens the account's usage page. Further lines (other weekly limits, credits) and notes follow in small grey text. |
 | New session | Starts a new session of the selected tool. |
-| Search | Filters by session name as you type. |
 | Row | Click opens the session. Hover shows pin, lock, rename, export and delete buttons; a button acts on its own row only, even when several rows are selected. Locked rows show a lock icon and have no delete button. |
-| Open Recent Session… | Command Palette (`Agent Session: Open Recent Session…`) or `Ctrl+Alt+Shift+O` (`Cmd+Alt+Shift+O` on macOS): one Quick Pick of the sessions of every installed tool in the current scope, newest first, with the tool, age and folder; the pick opens like a click. |
+| Search | Filters by session name as you type; in *All* it matches folder names too. |
 | This repo / All | A switch above the search box. *This repo* lists the sessions of the open folders; *All* lists every session of the tool, each with its folder name (Claude Code: the `cwd` recorded in the session; Codex: the thread's `cwd`), and the search box matches folder names too. The choice is kept per window; an empty window starts in *All*. A session of a folder that is not open is resumed in a terminal in that folder. In *All*, **Missing folder** shows only sessions whose recorded folder no longer exists, and the bulk deletes' "Shown" target then means exactly those. |
+| Open Recent Session… | Command Palette (`Agent Session: Open Recent Session…`) or `Ctrl+Alt+Shift+O` (`Cmd+Alt+Shift+O` on macOS): one Quick Pick of the sessions of every installed tool in the current scope, newest first, with the tool, age and folder; the pick opens like a click. |
+| Keys | Ctrl/Shift + click selects several. Arrows move, Enter opens, Delete deletes the selection, F2 renames (not in the archived list). Rows hidden by the search leave the selection, and the keys act only on a selected row you can see. |
+| Right-click menu | Grouped like Claude Code's own session menu: Open, Resume in terminal, Continue in Codex… (Claude Code rows) or Continue in Claude Code… (Codex rows) · Pin/Unpin, Lock/Unlock, Hide/Unhide · Rename..., Copy session ID, Copy resume command, Reveal session file · Export Claude Code Session... or Export Codex Session... · Archive (unlocked rows), Delete.... Continue in… shows only when the other tool's VS Code extension is installed. In the archived list: Open, Copy Session ID, Unarchive, Delete...; Copy Session ID copies every selected id, one per line; rows show only the delete button, and Import and the bulk deletes are hidden. Pin, lock, export, archive and delete act on the whole selection when the clicked row is part of it; Open and Rename act on the clicked row only. |
+| Continue in Codex… / Continue in Claude Code… | Hands the session over to the other tool. After you confirm, a Markdown brief (the session's prompts, its last replies, the files it edited, its folder and Git branch) is written to the extension's storage. Claude Code to Codex: a new Codex thread named "↪ <title>" starts in the same folder, reads the brief, sums up where the work stands and waits for your go-ahead before changing anything. Codex to Claude Code: a new Claude Code chat opens with a prompt to read the brief and continue. The original session is left as it was. |
 | Hide | Right-click → Hide keeps a session out of the list without deleting it; the ids are kept in VS Code's global state, like pins and locks. The title bar eye icon (Show Hidden Sessions) lists them again, dimmed, with Unhide in the right-click menu. Hidden sessions are left out of the bulk deletes while they are not shown. |
 | Resume in Terminal, Copy Resume Command, Reveal Session File | Right-click entries. Resume in Terminal runs `claude --resume <id>` or `codex resume <id>` in a terminal in the session's folder; Copy Resume Command puts that command on the clipboard; Reveal Session File shows the `.jsonl` in the OS file manager. The `agentSession.openIn` setting (`editor`, `terminal` or `ask`) decides where a click opens a session. |
 | Title bar icons | Show Archived Sessions / Show Active Sessions, Import Claude Code Sessions or Import Codex Sessions (named after the tab), Refresh, Delete Unlocked Sessions Older Than…, Delete All Unlocked Sessions. They act on the selected tab. The two deletes cover every folder of the workspace, whatever the search shows, and their confirmation says so. |
-| Right-click menu | Grouped like Claude Code's own session menu: Open, Resume in terminal, Continue in Codex… (Claude Code rows) or Continue in Claude Code… (Codex rows) · Pin/Unpin, Lock/Unlock, Hide/Unhide · Rename..., Copy session ID, Copy resume command, Reveal session file · Export Claude Code Session... or Export Codex Session... · Archive (unlocked rows), Delete.... Continue in… shows only when the other tool's VS Code extension is installed. In the archived list: Open, Copy Session ID, Unarchive, Delete...; Copy Session ID copies every selected id, one per line; rows show only the delete button, and Import and the bulk deletes are hidden. Pin, lock, export, archive and delete act on the whole selection when the clicked row is part of it; Open and Rename act on the clicked row only. |
-| Continue in Codex… / Continue in Claude Code… | Hands the session over to the other tool. After you confirm, a Markdown brief (the session's prompts, its last replies, the files it edited, its folder and Git branch) is written to the extension's storage. Claude Code to Codex: a new Codex thread named "↪ <title>" starts in the same folder, reads the brief, sums up where the work stands and waits for your go-ahead before changing anything. Codex to Claude Code: a new Claude Code chat opens with a prompt to read the brief and continue. The original session is left as it was. |
-| Keys | Ctrl/Shift + click selects several. Arrows move, Enter opens, Delete deletes the selection, F2 renames (not in the archived list). Rows hidden by the search leave the selection, and the keys act only on a selected row you can see. |
-| Setting | `agentSession.refreshClaudeUsage` (on by default): keep Claude usage current by running Claude Code's own `/usage` in the background, as under Claude Code data → Usage. Off, Claude usage changes only when you run `/usage` yourself. |
+| Account and usage | Card titled "Account and usage", the same for Claude Code and Codex. The chevron before the title collapses the card, for both tools at once and remembered across reloads: it then shows only the 5-hour limit, any other limit at 80 % or more, the usage credits when the 5-hour limit is at 80 % or more, and an error if there is one. Email in bold and the plan (`Claude Pro`, `ChatGPT Plus`; Claude Team and Enterprise add the organization name, `Claude Team · Acme`; Codex does not report a workspace name), a divider, then a 5-hour limit and a Weekly limit, each with its percent, "Resets at … · in 1h 43m 12s" (`in 2d 4h` over a day) and an orange bar. For Claude Code, "Usage credits" follows with its percent, "£0.07 / £15.00 spent" and a bar (from `extra_usage` in the same cache, in its own currency); the row is left out when the account is out of credits. For Codex, a limit reached because workspace credits ran out (`…credits_depleted`) is not shown; other reasons read "Limit reached: Primary". Bars are orange on the Claude Code tab and blue on the Codex tab. The percent turns orange from 80 %, and the percent and bar turn red at 100 %. When the Usage credits row is shown, a "Manage usage on claude.ai" (or "chatgpt.com") link at the bottom opens the account's usage page. Further lines (other weekly limits, credits) and notes follow in small grey text. |
 | Status bar | One rounded bar per tool (orange Claude, blue Codex) with the 5-hour percent. Tooltip shows plan, all limits, reset times, credits, email and when the numbers were taken. Click focuses the panel on that tool. When usage has an error, click checks again at once instead (Claude has Claude Code fetch new numbers when its cache is over a minute old, as under Claude Code data → Usage, then re-reads it; Codex restarts its app-server) and shows a spinner meanwhile. |
+| Settings | `agentSession.openIn` (`editor`, `terminal` or `ask`): where a click opens a session. `agentSession.refreshClaudeUsage` (on by default): keep Claude usage current by running Claude Code's own `/usage` in the background, as under Claude Code data → Usage. Off, Claude usage changes only when you run `/usage` yourself. |
+
+![The right-click menu of a Claude Code session: Open, Resume in terminal, Continue in Codex…, Pin, Lock, Hide, Rename, Copy session ID, Copy resume command, Reveal session file, Export, Archive and Delete](docs/images/menu.png)
+
+![The status bar: an orange Claude Code bar and a blue Codex bar with the 5-hour percent, and the tooltip with both limits, reset times and pace](docs/images/statusbar.png)
+
+### Locks, deletes and the archive
 
 Locked sessions are never deleted by any action of this extension. A lock does not stop Claude Code itself: at startup it deletes transcripts under `~/.claude/projects/` not used for `cleanupPeriodDays` (30 days unless set; project or managed settings can change it), locked or not. A locked Claude Code row says so in its tooltip, with the value from `~/.claude/settings.json` when set; the extension never changes that setting. Archived Claude Code sessions are outside `projects/`, so that cleanup does not reach them: to keep a locked session, unlock it, then archive it. Both bulk deletes leave out sessions modified in the last 10 minutes and say how many they skipped, and leave out Claude Code sessions whose recorded working folder (the first `cwd` in the first megabyte of the file) is another folder, such as `proj.v2` stored under the same name as `proj-v2`, or cannot be read; so a session in use right now is usually spared. Each session is checked again right before it is deleted, so one written to while the confirmation was open is kept too. This is a guess from the last-modified time (the session file, and for Codex also the thread's update time; an unknown time counts as recent), not a check of what is open: lock a session to be sure. Deleting cannot be undone: the confirmation says so, and nothing goes to the trash. To put a session away without losing it, use **Archive** in the right-click menu: it asks nothing and keeps the pin, and the notification that follows has an **Unarchive** button; later, open the archived list with the archive icon in the title bar and choose Unarchive on the row. An archived Claude Code session cannot be opened until it is unarchived. Close a Claude Code session before archiving it: if Claude Code writes to it afterwards, it starts a new file and Unarchive then refuses to overwrite it. Codex also tries to archive and unarchive the threads the session started (subagent threads, which the panel does not list, so they cannot be locked); one can stay behind without an error.
+
+---
 
 ## Privacy
 
@@ -123,6 +99,50 @@ Tested with: VS Code 1.149, Claude Code extension 2.1.337, Codex CLI 0.174.0, Co
 | Codex usage shows a warning | Click the status bar item: it restarts the `codex app-server` and asks again. Check that `codex login` works in a terminal. |
 | Open does nothing | The tool's VS Code extension did not accept the command. Update it, or uninstall it to use the terminal fallback. |
 | Something else | Open **Help → Toggle Developer Tools**, copy errors that mention `agent-session`, and file a bug report with your OS and the versions of VS Code, Claude Code and Codex. |
+
+## Known limits and untested parts
+
+- Opening and creating sessions through the terminal fallback was tested with a stand-in for VS Code, not in a real terminal.
+- Opening a Codex session in the Codex editor (`openai-codex://` link) follows the Codex extension's code; it has not been confirmed by clicking.
+- Claude usage depends on Claude Code keeping `cachedUsageUtilization` in `~/.claude.json`, which it updates only from `/usage`, and on `claude -p /usage` running without a model call (checked with Claude Code 2.1.337); with the background run off or failing, numbers older than an hour are marked with a clock icon in the status bar and a hint in the tooltip and panel.
+- Everything that depends on the internals of Claude Code or Codex (file formats, command IDs, app-server methods) can break when those tools update. They were read from Claude Code extension 2.1.334, Codex CLI 0.172.0 and Codex extension 26.1123.
+
+---
+
+## Development
+
+TypeScript in `src/`, bundled by esbuild into one `out/extension.js`. No runtime dependencies.
+
+### Build and test
+
+Requirements: Node.js 22 (22.13 or later) or 24 and later, VS Code 1.90 or later, the `code` command on PATH.
+
+```powershell
+npm install        # development tools only; the extension has no runtime dependencies
+npm run deploy     # package artifacts/agent-session-<version>.vsix and install it into VS Code
+npm run package    # only build artifacts/agent-session-<version>.vsix (vsce runs the bundle first)
+npm run bundle     # development bundle with source maps into out/
+npm test           # Jest
+npm run coverage   # Jest with the coverage gate
+npm run typecheck  # tsc --noEmit
+npm run lint       # ESLint and Prettier
+npm run font       # rebuild media/bar.woff and the icon list in package.json
+npm run screenshots  # render docs/images/*.png from the real panel with demo data (needs Edge or Chrome)
+```
+
+After installing, run **Developer: Reload Window** in VS Code.
+
+### Debug
+
+To debug, open this folder in VS Code and press **F5** (`.vscode/launch.json`, "Run Extension"). It runs `npm run bundle` first, then starts an Extension Development Host window with the code from this folder. Uninstall or disable the installed copy while debugging; both register the same IDs.
+
+### Release
+
+Raise `version` in `package.json`, merge to `main` and pull, then `npm run release`. It refuses a dirty tree or a HEAD that is not `origin/main`, claims the `v<version>` tag, runs the checks, packages and pushes the tag. The tag starts `.github/workflows/release.yml`, which publishes the VSIX to the VS Code Marketplace and Open VSX with trusted publishing (no stored token). `npm run publish-extension` with `VSCE_PAT` and `OVSX_PAT` set publishes from this machine instead.
+
+### Packaging
+
+`npm run package` fetches `@vscode/vsce` 4.1.1 (the version pinned in `scripts/release.js`) with `npm exec` on first use. The VSIX holds only the allowlist in `.vscodeignore`: the bundle, icon, font, `package.json`, README, LICENSE and SECURITY.md. Its README is `docs/README.vscode.md`, the Marketplace and Open VSX page: `scripts/pre-package.js` copies it over `README.md` while packaging and always puts this one back. Its images load from `main` on GitHub, so commit new screenshots before releasing. The VSIX is first written to a `.partial` file, so one of the same version in `artifacts/` is replaced only once the new one is complete; other files there are left alone, and `npm run release` empties the folder itself. `npm run font` installs `svg2ttf` and `ttf2woff` into `scripts/.deps/` on first use. Nothing else needs installing.
 
 ---
 
@@ -274,15 +294,6 @@ A status bar item can only show text and icons in one colour, so the bars come f
 ### Extension ID
 
 The extension ID is `milad445.agent-session` and the command and view prefix is `agentSession.*` (context keys start with `agentSession`). The first version used `milad.claude-session-manager` and `claudeSessionManager.*`; VS Code treats the new ID as a different extension, so pins and locks saved under the old one are not carried over (re-pin and re-lock after installing, and uninstall the old extension), and keybindings bound to old command IDs must be rebound. Changing the ID again would drop saved pins and locks the same way.
-
----
-
-## Known limits and untested parts
-
-- Opening and creating sessions through the terminal fallback was tested with a stand-in for VS Code, not in a real terminal.
-- Opening a Codex session in the Codex editor (`openai-codex://` link) follows the Codex extension's code; it has not been confirmed by clicking.
-- Claude usage depends on Claude Code keeping `cachedUsageUtilization` in `~/.claude.json`, which it updates only from `/usage`, and on `claude -p /usage` running without a model call (checked with Claude Code 2.1.337); with the background run off or failing, numbers older than an hour are marked with a clock icon in the status bar and a hint in the tooltip and panel.
-- Everything that depends on the internals of Claude Code or Codex (file formats, command IDs, app-server methods) can break when those tools update. They were read from Claude Code extension 2.1.334, Codex CLI 0.172.0 and Codex extension 26.1123.
 
 ---
 

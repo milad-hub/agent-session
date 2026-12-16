@@ -165,12 +165,12 @@
       },
       {
         "command": "agentSession.deleteOlderThan",
-        "title": "Delete Unlocked Sessions Older Than…",
+        "title": "Delete Unlocked Sessions Older Than...",
         "icon": "$(history)"
       },
       {
         "command": "agentSession.openRecent",
-        "title": "Open Recent Session…",
+        "title": "Open Recent Session...",
         "category": "Agent Session"
       },
       {
@@ -179,15 +179,15 @@
       },
       {
         "command": "agentSession.resumeInTerminal",
-        "title": "Resume in terminal"
+        "title": "Resume in Terminal"
       },
       {
         "command": "agentSession.continueInCodex",
-        "title": "Continue in Codex…"
+        "title": "Continue in Codex..."
       },
       {
         "command": "agentSession.continueInClaude",
-        "title": "Continue in Claude Code…"
+        "title": "Continue in Claude Code..."
       },
       {
         "command": "agentSession.rename",
@@ -211,7 +211,7 @@
       },
       {
         "command": "agentSession.lock",
-        "title": "Lock (protect from delete)"
+        "title": "Lock (Protect from Delete)"
       },
       {
         "command": "agentSession.unlock",
@@ -255,16 +255,16 @@
       },
       {
         "command": "agentSession.copyId",
-        "title": "Copy session ID",
+        "title": "Copy Session ID",
         "category": "Agent Session"
       },
       {
         "command": "agentSession.copyResumeCommand",
-        "title": "Copy resume command"
+        "title": "Copy Resume Command"
       },
       {
         "command": "agentSession.revealFile",
-        "title": "Reveal session file"
+        "title": "Reveal Session File"
       },
       {
         "command": "agentSession.diagnostics",

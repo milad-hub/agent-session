@@ -3,7 +3,7 @@ import * as readline from 'readline';
 import { codexExecutable } from './executable';
 
 interface Waiter {
-  resolve(value: any): void;
+  resolve(value: unknown): void;
   reject(error: Error): void;
 }
 
@@ -52,7 +52,7 @@ class Connection {
     this.proc.stdin!.write(JSON.stringify(msg) + '\n');
   }
 
-  send(method: string, params?: unknown): Promise<any> {
+  send(method: string, params?: unknown): Promise<unknown> {
     if (this.closed) return Promise.reject(new Error('Codex app-server was restarted. Try again.'));
     const id = ++this.nextId;
     return new Promise((resolve, reject) => {
@@ -120,10 +120,10 @@ export class CodexClient {
     conn.close();
   }
 
-  async call(method: string, params?: unknown): Promise<any> {
+  async call<T = unknown>(method: string, params?: unknown): Promise<T> {
     const conn = this.conn ?? this.start();
     await conn.ready;
-    return conn.send(method, params);
+    return (await conn.send(method, params)) as T;
   }
 
   dispose(): void {

@@ -22,6 +22,19 @@ interface Thread {
   createdAt?: number;
 }
 
+interface Page<T> {
+  data: T[];
+  nextCursor: string | null;
+}
+
+interface RateLimits {
+  primary?: RateWindow;
+  secondary?: RateWindow;
+  credits?: { unlimited?: boolean; balance?: string | null; hasCredits?: boolean };
+  planType?: string;
+  rateLimitReachedType?: string;
+}
+
 interface RateWindow {
   windowDurationMins: number;
   usedPercent: number;
@@ -78,9 +91,9 @@ export const codex: SessionSource = {
     if (!folders.length && !all) return [];
     const current = folders.map(normalizePath);
     const threads: Thread[] = [];
-    let cursor = null;
+    let cursor: string | null = null;
     do {
-      const page = await codexClient.call('thread/list', {
+      const page: Page<Thread> = await codexClient.call('thread/list', {
         limit: 200,
         cursor,
         modelProviders: [],
@@ -125,8 +138,10 @@ export const codex: SessionSource = {
 
   async usage() {
     const [{ rateLimits = {}, rateLimitResetCredits }, { account }] = await Promise.all([
-      codexClient.call('account/rateLimits/read'),
-      codexClient.call('account/read', {}),
+      codexClient.call<{ rateLimits?: RateLimits; rateLimitResetCredits?: { availableCount?: number } }>(
+        'account/rateLimits/read',
+      ),
+      codexClient.call<{ account?: { email?: string; planType?: string } | null }>('account/read', {}),
     ]);
     const limit = (w?: RateWindow): Limit | undefined =>
       w && {

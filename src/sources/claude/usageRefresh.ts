@@ -5,6 +5,16 @@ import * as vscode from 'vscode';
 import { readJson } from '../../util/files';
 import { claudeAccountFile } from '../../util/paths';
 
+export interface ClaudeAccount {
+  oauthAccount: { emailAddress?: string; organizationType?: unknown; organizationName?: unknown; accountUuid?: string };
+  cachedUsageUtilization: { accountUuid?: string; fetchedAtMs?: number; utilization?: Record<string, unknown> };
+}
+
+interface Backoff {
+  failures: number;
+  nextTry: number;
+}
+
 export const MINUTE = 60 * 1000;
 const TIMEOUT = MINUTE;
 const MAX_BACKOFF = 60 * MINUTE;
@@ -45,7 +55,7 @@ function claudeBinary(): string | undefined {
 }
 
 function fetchedAt(): number | undefined {
-  const account = readJson(claudeAccountFile);
+  const account = readJson<ClaudeAccount>(claudeAccountFile);
   const id = account.oauthAccount?.accountUuid;
   if (!id) return undefined;
   const cached = account.cachedUsageUtilization;
@@ -103,7 +113,7 @@ async function attempt(bin: string, olderThan: number, dir: string): Promise<boo
   const ok = (fetchedAt() ?? before) > before;
   if (ok) fs.rmSync(backoff, { force: true });
   else {
-    const failures = (readJson(backoff).failures || 0) + 1;
+    const failures = (readJson<Backoff>(backoff).failures || 0) + 1;
     const nextTry = Date.now() + Math.min(MINUTE * 2 ** failures, MAX_BACKOFF);
     fs.writeFileSync(backoff, JSON.stringify({ failures, nextTry }));
   }
@@ -113,7 +123,8 @@ async function attempt(bin: string, olderThan: number, dir: string): Promise<boo
 export function refreshClaudeUsage(dir: string, olderThan: number, now = false): Promise<boolean> {
   if (running) return running;
   const on = vscode.workspace.getConfiguration('agentSession').get<boolean>('refreshClaudeUsage', true);
-  if (on === false || (!now && Date.now() < readJson(path.join(dir, BACKOFF)).nextTry)) return Promise.resolve(false);
+  if (on === false || (!now && Date.now() < (readJson<Backoff>(path.join(dir, BACKOFF)).nextTry ?? 0)))
+    return Promise.resolve(false);
   const bin = claudeBinary();
   const lock = path.join(dir, 'claude-usage.lock');
   if (!bin || !claim(lock)) return Promise.resolve(false);

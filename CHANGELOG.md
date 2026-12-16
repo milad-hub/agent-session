@@ -4,7 +4,7 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
-Releases publish from GitHub: merging a new version to main publishes it to the Marketplace and Open VSX and then tags it; `npm run release` is gone.
+Releases publish from GitHub: merging a new version to main publishes it to the Marketplace and Open VSX and then tags it; `npm run release` is gone. Values read from JSON files and from the Codex app-server are typed instead of `any`, and a settings or account file that holds something other than a JSON object is treated as empty. The Open VSX publisher tool is pinned to `ovsx` 1.5.0.
 
 ## [0.28.2]
 

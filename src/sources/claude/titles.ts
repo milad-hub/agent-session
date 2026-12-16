@@ -7,7 +7,7 @@ const titleCache = new Map<string, Entry>();
 let store: string | undefined;
 let dirty = false;
 
-export function lastRecord(lines: string[], type: string): any {
+export function lastRecord(lines: string[], type: string): Record<string, unknown> | undefined {
   for (let i = lines.length - 1; i >= 0; i--) {
     if (!lines[i].includes(`"type":"${type}"`)) continue;
     try {

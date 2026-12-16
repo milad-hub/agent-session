@@ -7,7 +7,7 @@ const artifactsDir = path.join(rootDir, 'artifacts');
 const npmCli = process.env.npm_execpath;
 const inCi = process.env.CI === 'true';
 const VSCE = '@vscode/vsce@4.1.1';
-const OVSX = 'ovsx@1.4.0';
+const OVSX = 'ovsx@1.5.0';
 const PUBLISHER = 'milad445';
 const EXTENSION = 'agent-session';
 const { name, publisher, version } = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));

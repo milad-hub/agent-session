@@ -16,6 +16,18 @@ export interface Brief {
 
 const CAP = 30 * 1024;
 const REPLIES = 5;
+interface TurnItem {
+  type?: string;
+  content?: unknown;
+  text?: unknown;
+  changes?: { path: string }[];
+}
+
+interface Turns {
+  data: { status?: string; items?: TurnItem[] }[];
+  nextCursor: string | null;
+}
+
 const WAIT_STEPS = 120;
 const WAIT_MS = 1000;
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
@@ -70,9 +82,9 @@ export async function claudeBrief(file: string): Promise<Brief> {
 
 export async function codexBrief(threadId: string): Promise<Brief> {
   const brief: Brief = { prompts: [], replies: [], files: [] };
-  let cursor = null;
+  let cursor: string | null = null;
   do {
-    const page = await codexClient.call('thread/turns/list', {
+    const page: Turns = await codexClient.call('thread/turns/list', {
       threadId,
       cursor,
       itemsView: 'full',
@@ -186,13 +198,16 @@ export async function continueIn(item: Item, storage: string): Promise<void> {
 }
 
 async function startCodex(item: Item, file: string): Promise<string> {
-  const { thread } = await codexClient.call('thread/start', item.folder ? { cwd: item.folder } : {});
+  const { thread } = await codexClient.call<{ thread: { id: string } }>(
+    'thread/start',
+    item.folder ? { cwd: item.folder } : {},
+  );
   await codexClient.call('thread/name/set', { threadId: thread.id, name: `↪ ${item.label}` });
   const text = `Read ${file}: a handoff from a Claude Code session. Summarise where the work stands and what you will do next, then wait for my go-ahead before changing anything.`;
   await codexClient.call('turn/start', { threadId: thread.id, input: [{ type: 'text', text }] });
   let status: string | undefined;
   for (let i = 0; i < WAIT_STEPS; i++) {
-    const turns = await codexClient.call('thread/turns/list', { threadId: thread.id, limit: 1 });
+    const turns = await codexClient.call<Turns>('thread/turns/list', { threadId: thread.id, limit: 1 });
     status = turns.data[0]?.status;
     if (status && status !== 'inProgress') break;
     await new Promise((resolve) => setTimeout(resolve, WAIT_MS));

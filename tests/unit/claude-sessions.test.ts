@@ -52,6 +52,7 @@ describe('titles', () => {
     ];
     expect(m.lastRecord(lines, 'custom-title').customTitle).toBe('second');
     expect(m.lastRecord(lines, 'ai-title')).toBeUndefined();
+    expect(m.lastRecord(['{"type":"x","v":1}', '[{"type":"x"}]', 'null "type":"x"'], 'x')).toEqual({ type: 'x', v: 1 });
   });
 
   it('reads the head and the last 512 KB of a large file', async () => {

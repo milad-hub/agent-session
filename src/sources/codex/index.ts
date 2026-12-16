@@ -13,17 +13,30 @@ import { codexClient } from './client';
 
 interface Thread {
   id: string;
-  cwd?: string;
-  path?: string;
-  name?: string;
-  preview?: string;
-  updatedAt?: number;
-  recencyAt?: number;
-  createdAt?: number;
+  cwd?: string | null;
+  path?: string | null;
+  name?: string | null;
+  preview?: string | null;
+  updatedAt?: number | null;
+  recencyAt?: number | null;
+  createdAt?: number | null;
+}
+
+interface Page<T> {
+  data: T[];
+  nextCursor: string | null;
+}
+
+interface RateLimits {
+  primary?: RateWindow | null;
+  secondary?: RateWindow | null;
+  credits?: { unlimited?: boolean; balance?: string | null; hasCredits?: boolean } | null;
+  planType?: string | null;
+  rateLimitReachedType?: string | null;
 }
 
 interface RateWindow {
-  windowDurationMins: number;
+  windowDurationMins: number | null;
   usedPercent: number;
   resetsAt?: number | null;
 }
@@ -78,9 +91,9 @@ export const codex: SessionSource = {
     if (!folders.length && !all) return [];
     const current = folders.map(normalizePath);
     const threads: Thread[] = [];
-    let cursor = null;
+    let cursor: string | null = null;
     do {
-      const page = await codexClient.call('thread/list', {
+      const page: Page<Thread> = await codexClient.call('thread/list', {
         limit: 200,
         cursor,
         modelProviders: [],
@@ -94,11 +107,11 @@ export const codex: SessionSource = {
       .filter((t) => all || (t.cwd && current.includes(normalizePath(t.cwd))))
       .map((t) => ({
         id: t.id,
-        file: t.path,
-        folder: t.cwd,
+        file: t.path ?? undefined,
+        folder: t.cwd ?? undefined,
         label: t.name || t.preview || t.id,
         empty: !t.name && !t.preview,
-        prompt: t.preview,
+        prompt: t.preview ?? undefined,
         mtimeMs: (t.updatedAt || t.recencyAt || t.createdAt || 0) * 1000,
         size: t.path ? fileSize(t.path) : undefined,
       }));
@@ -124,32 +137,37 @@ export const codex: SessionSource = {
   },
 
   async usage() {
-    const [{ rateLimits = {}, rateLimitResetCredits }, { account }] = await Promise.all([
-      codexClient.call('account/rateLimits/read'),
-      codexClient.call('account/read', {}),
+    const [read, { account }] = await Promise.all([
+      codexClient.call<{ rateLimits?: RateLimits | null; rateLimitResetCredits?: { availableCount?: number } | null }>(
+        'account/rateLimits/read',
+      ),
+      codexClient.call<{ account?: { email?: string | null; planType?: string | null } | null }>('account/read', {}),
     ]);
-    const limit = (w?: RateWindow): Limit | undefined =>
-      w && {
-        label: windowLabel(w.windowDurationMins),
-        percent: Math.round(w.usedPercent),
-        resetsAt: w.resetsAt ? w.resetsAt * 1000 : null,
-        windowMs: w.windowDurationMins * 60 * 1000,
-      };
-    const resets = rateLimitResetCredits?.availableCount;
+    const rateLimits: RateLimits = read.rateLimits ?? {};
+    const limit = (w?: RateWindow | null): Limit | undefined =>
+      w && w.windowDurationMins
+        ? {
+            label: windowLabel(w.windowDurationMins),
+            percent: Math.round(w.usedPercent),
+            resetsAt: w.resetsAt ? w.resetsAt * 1000 : null,
+            windowMs: w.windowDurationMins * 60 * 1000,
+          }
+        : undefined;
+    const resets = read.rateLimitResetCredits?.availableCount;
     const credits = rateLimits.credits;
     const balance = credits?.unlimited ? 'unlimited' : credits?.balance;
     const extra = [
       resets ? `Free limit resets available: ${resets}` : '',
       credits?.hasCredits && balance != null && balance !== '' ? `Credits: ${balance}` : '',
     ];
-    const reached: string | undefined = rateLimits.rateLimitReachedType;
+    const reached = rateLimits.rateLimitReachedType;
     if (reached && !/credits_depleted/.test(reached)) {
       const text = reached.replace(/_/g, ' ');
       extra.push(`Limit reached: ${text.charAt(0).toUpperCase()}${text.slice(1)}`);
     }
     return {
-      email: account?.email,
-      plan: rateLimits.planType || account?.planType,
+      email: account?.email ?? undefined,
+      plan: rateLimits.planType || account?.planType || undefined,
       extra: extra.filter(Boolean),
       limits: [limit(rateLimits.primary), limit(rateLimits.secondary)].filter((l): l is Limit => Boolean(l)),
     };

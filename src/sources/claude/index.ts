@@ -28,7 +28,7 @@ import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
 import type { Credits, Limit, Session, SessionSource, Usage } from '../types';
 import { claudeMeta, forgetTitle, saveTitles } from './titles';
-import { bundledClaude } from './usageRefresh';
+import { bundledClaude, type ClaudeAccount } from './usageRefresh';
 
 const MAX_CACHE_AGE = 60 * 60 * 1000;
 
@@ -250,9 +250,9 @@ export function unverifiedFolder(session: { file?: string; folder?: string }): b
 }
 
 export function lockNote(): string {
-  const days = readJson(claudeSettingsFile)?.cleanupPeriodDays;
+  const days = readJson<{ cleanupPeriodDays: unknown }>(claudeSettingsFile).cleanupPeriodDays;
   const period =
-    Number.isInteger(days) && days >= 1
+    typeof days === 'number' && Number.isInteger(days) && days >= 1
       ? `${days} day(s) (cleanupPeriodDays in your user settings; project or managed settings can override it)`
       : 'cleanupPeriodDays, 30 days unless set';
   return `Locked against this extension's deletes only. Claude Code itself deletes sessions not used for ${period}. To keep it, unlock it, then archive it.`;
@@ -389,8 +389,8 @@ export const claude: SessionSource = {
   },
 
   async usage(): Promise<Usage> {
-    const account = readJson(claudeAccountFile);
-    const oauth = account.oauthAccount || {};
+    const account = readJson<ClaudeAccount>(claudeAccountFile);
+    const oauth: ClaudeAccount['oauthAccount'] = account.oauthAccount ?? {};
     const email = oauth.emailAddress;
     const plan =
       typeof oauth.organizationType === 'string' ? oauth.organizationType.replace(/^claude_/, '') : undefined;
@@ -400,16 +400,12 @@ export const claude: SessionSource = {
         : undefined;
     const unavailable = { email, plan, ...(org && { org }), error: 'Run /usage in Claude Code to load usage.' };
     const cached = account.cachedUsageUtilization;
-    const age = Date.now() - cached?.fetchedAtMs;
-    if (
-      !cached?.utilization ||
-      cached.accountUuid !== oauth.accountUuid ||
-      !Number.isFinite(cached.fetchedAtMs) ||
-      !(age >= 0)
-    ) {
+    const at = cached?.fetchedAtMs ?? NaN;
+    const age = Date.now() - at;
+    if (!cached?.utilization || cached.accountUuid !== oauth.accountUuid || !Number.isFinite(at) || !(age >= 0)) {
       return unavailable;
     }
-    const data: Record<string, UsageWindow | null | undefined> = cached.utilization;
+    const data = cached.utilization as Record<string, UsageWindow | null | undefined>;
     const limits = [usageWindow(300, data.five_hour), usageWindow(10080, data.seven_day)].filter((l): l is Limit =>
       Boolean(l),
     );
@@ -420,7 +416,7 @@ export const claude: SessionSource = {
         const l = usageWindow(10080, w);
         return l ? [`Weekly ${key.slice(10).replace(/_/g, ' ')}: ${l.percent}%`] : [];
       });
-    const credits = usageCredits((cached.utilization as Record<string, unknown>).extra_usage);
+    const credits = usageCredits(cached.utilization.extra_usage);
     const minutes = Math.floor(age / 60000);
     const stale = age > MAX_CACHE_AGE;
     return {
@@ -429,10 +425,10 @@ export const claude: SessionSource = {
       ...(org && { org }),
       extra,
       credits,
-      at: cached.fetchedAtMs,
+      at,
       stale,
       note: stale
-        ? `As of ${relativeTime(cached.fetchedAtMs)} ago. Run /usage in Claude Code to refresh.`
+        ? `As of ${relativeTime(at)} ago. Run /usage in Claude Code to refresh.`
         : minutes
           ? `As of ${minutes} min ago`
           : undefined,

@@ -65,9 +65,10 @@ export function fileSize(file: string): number | undefined {
   }
 }
 
-export function readJson(file: string): any {
+export function readJson<T extends object>(file: string): Partial<T> {
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    const value: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Partial<T>) : {};
   } catch {
     return {};
   }

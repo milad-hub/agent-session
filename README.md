@@ -79,8 +79,8 @@ Repo scope covers the open workspace folders and every Git worktree of their rep
 |---|---|---|---|
 | Claude session list, open, rename, pin, lock, delete, archive, export, import | Used daily | Not tested | CI tests only |
 | Repositories whose encoded path is longer than 200 characters | Supported when one shortened folder matches (CI tests) | Not tested | Same as Windows |
-| Codex list, open, rename, delete, archive | Used daily; opening in the Codex editor not confirmed by click | Not tested | CI tests only |
-| Terminal fallback (tool extension missing) | Tested with a stand-in for VS Code | Not tested | CI tests only |
+| Codex list, open, rename, delete, archive | Used daily | Not tested | CI tests only |
+| Terminal fallback (tool extension missing) | Tested by hand | Not tested | CI tests only |
 | Claude usage, including the background `/usage` | Used daily | Not tested; should work with a Keychain login because no token is read | CI tests only |
 | Codex usage | Used daily | Not tested | CI tests only |
 | File watchers | Used daily | Not tested | CI tests only; very large `~/.codex/sessions` histories can hit the inotify watch limit |
@@ -106,8 +106,6 @@ Tested with: VS Code 1.149, Claude Code extension 2.1.337, Codex CLI 0.174.0, Co
 
 ## Known limits and untested parts
 
-- Opening and creating sessions through the terminal fallback was tested with a stand-in for VS Code, not in a real terminal.
-- Opening a Codex session in the Codex editor (`openai-codex://` link) follows the Codex extension's code; it has not been confirmed by clicking.
 - Claude usage depends on Claude Code keeping `cachedUsageUtilization` in `~/.claude.json`, which it updates only from `/usage`, and on `claude -p /usage` running without a model call (checked with Claude Code 2.1.337); with the background run off or failing, numbers older than an hour are marked with a clock icon in the status bar and a hint in the tooltip and panel.
 - Everything that depends on the internals of Claude Code or Codex (file formats, command IDs, app-server methods) can break when those tools update. They were read from Claude Code extension 2.1.334, Codex CLI 0.172.0 and Codex extension 26.1123.
 

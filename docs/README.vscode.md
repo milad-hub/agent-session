@@ -9,7 +9,7 @@ All your **Claude Code** and **Codex** chat sessions in one panel, with your usa
 - **Every session in one place.** One tab per tool lists the sessions of the open repo, newest first. Switch to **All** to see every session on your machine, with its folder.
 - **Keep the list tidy.** Rename, pin, lock, hide, archive, export, import and delete, one session at a time or a whole selection. Clean up in bulk without touching locked or recent sessions.
 - **Know your limits.** Your plan, the 5-hour and weekly limits, reset countdowns and usage credits, in the panel and in the status bar. Claude usage stays current without typing `/usage`.
-- **Switch tools mid-task.** **Continue in Codex…** and **Continue in Claude Code…** hand a session over to the other tool with a brief of the work so far.
+- **Switch tools mid-task.** **Continue in Codex...** and **Continue in Claude Code...** hand a session over to the other tool with a brief of the work so far.
 - **Private by design.** No telemetry and no network requests of its own. Your sign-in tokens are never read.
 
 ## Getting started
@@ -35,31 +35,31 @@ With neither tool installed, the panel shows where to get them, and switches ove
 | Protect a session | Lock it. Agent Session never deletes a locked session. |
 | Put a session away | Right-click → Archive. The archive icon in the title bar lists archived sessions. |
 | Clean up | The title bar icons delete every unlocked session, or every one older than a number of days. Locked sessions and sessions used in the last 10 minutes are always left out. |
-| Move a session to another machine | Right-click → Export Claude Code Session… (or Export Codex Session…), then use the import icon in the title bar of the same tab on the other machine. Each tab imports only its own tool's sessions. |
+| Move a session to another machine | Right-click → Export Claude Code Session... (or Export Codex Session...), then use the import icon in the title bar of the same tab on the other machine. Each tab imports only its own tool's sessions. |
 
 Deleting is permanent: nothing goes to the trash. Archive a session to keep it out of the list without losing it.
 
 ### The right-click menu
 
-<img src="https://raw.githubusercontent.com/milad-hub/agent-session/main/docs/images/menu.png" alt="The right-click menu of a Claude Code session: Open, Resume in terminal, Continue in Codex…, Pin, Lock, Hide, Rename, Copy session ID, Copy resume command, Reveal session file, Export, Archive and Delete" width="410">
+<img src="https://raw.githubusercontent.com/milad-hub/agent-session/main/docs/images/menu.png" alt="The right-click menu of a Claude Code session: Open, Resume in Terminal, Continue in Codex..., Pin, Lock, Hide, Rename, Copy Session ID, Copy Resume Command, Reveal Session File, Export, Archive and Delete" width="410">
 
 | Entry | What it does |
 |---|---|
 | Open | Opens the session in Claude Code or Codex. |
-| Resume in terminal | Runs `claude --resume <id>` or `codex resume <id>` in a terminal in the session's folder. |
-| Continue in Codex… / Continue in Claude Code… | Hands the session over to the other tool. Shown when that tool's extension is installed. |
+| Resume in Terminal | Runs `claude --resume <id>` or `codex resume <id>` in a terminal in the session's folder. |
+| Continue in Codex... / Continue in Claude Code... | Hands the session over to the other tool. Shown when that tool's extension is installed. |
 | Pin, Lock, Hide | Keeps the session at the top, protects it from every delete, or keeps it out of the list without deleting it. |
-| Rename… | Renames the session, the same way the tool itself does. |
-| Copy session ID, Copy resume command | Puts the id, or the command that resumes the session, on the clipboard. |
-| Reveal session file | Shows the session's `.jsonl` file in your file manager. |
-| Export Claude Code Session… / Export Codex Session… | Copies the session file to a folder you choose, for a backup or another machine. |
-| Archive, Delete… | Puts the session away, or deletes it for good after asking. |
+| Rename... | Renames the session, the same way the tool itself does. |
+| Copy Session ID, Copy Resume Command | Puts the id, or the command that resumes the session, on the clipboard. |
+| Reveal Session File | Shows the session's `.jsonl` file in your file manager. |
+| Export Claude Code Session... / Export Codex Session... | Copies the session file to a folder you choose, for a backup or another machine. |
+| Archive, Delete... | Puts the session away, or deletes it for good after asking. |
 
 With several sessions selected, pin, lock, export, archive and delete act on all of them.
 
 ## Continue in the other tool
 
-Ran out of Claude usage halfway through a task, or want a second opinion? **Continue in Codex…** on a Claude Code session, or **Continue in Claude Code…** on a Codex session, hands the work over:
+Ran out of Claude usage halfway through a task, or want a second opinion? **Continue in Codex...** on a Claude Code session, or **Continue in Claude Code...** on a Codex session, hands the work over:
 
 1. You confirm first, because the brief is sent to the other tool's vendor like any prompt.
 2. Agent Session writes a short brief of the session: your prompts, the last replies, the files it edited, the folder and the Git branch.
@@ -86,7 +86,7 @@ Claude Code only saves new usage numbers when you run `/usage`, so Agent Session
 
 ## Privacy
 
-Agent Session reads the session files and account details of Claude Code and Codex on your machine. It sends no network request of its own, has no telemetry, and never reads your sign-in token. Claude Code and the Codex app-server fetch your usage numbers with their own login, as they do when you check usage yourself. **Continue in…** sends a brief of the session to the other tool only after you confirm. Details are in the [privacy section](https://github.com/milad-hub/agent-session#privacy).
+Agent Session reads the session files and account details of Claude Code and Codex on your machine. It sends no network request of its own, has no telemetry, and never reads your sign-in token. Claude Code and the Codex app-server fetch your usage numbers with their own login, as they do when you check usage yourself. **Continue in...** sends a brief of the session to the other tool only after you confirm. Details are in the [privacy section](https://github.com/milad-hub/agent-session#privacy).
 
 ## Troubleshooting
 

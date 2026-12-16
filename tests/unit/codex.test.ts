@@ -191,6 +191,29 @@ describe('codex source', () => {
     expect(await m.codex.usage()).toEqual({ email: undefined, plan: undefined, extra: [], limits: [] });
   });
 
+  it('accepts null fields from the app-server and leaves out a window with no duration', async () => {
+    m.codexClient.call = jest.fn(async (method: string) =>
+      method === 'account/read'
+        ? { account: { email: null, planType: null } }
+        : { rateLimits: null, rateLimitResetCredits: null },
+    );
+    expect(await m.codex.usage()).toEqual({ email: undefined, plan: undefined, extra: [], limits: [] });
+    m.codexClient.call = jest.fn(async (method: string) =>
+      method === 'account/read'
+        ? { account: null }
+        : {
+            rateLimits: {
+              primary: { windowDurationMins: null, usedPercent: 40, resetsAt: null },
+              secondary: null,
+              credits: null,
+              planType: null,
+              rateLimitReachedType: null,
+            },
+          },
+    );
+    expect((await m.codex.usage()).limits).toEqual([]);
+  });
+
   it('renames and deletes through the app-server, and drops the pin', async () => {
     m.codexClient.call = jest.fn(async () => 'done');
     await m.codex.rename({ id: 't1' }, 'New');

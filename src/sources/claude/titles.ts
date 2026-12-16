@@ -11,7 +11,9 @@ export function lastRecord(lines: string[], type: string): Record<string, unknow
   for (let i = lines.length - 1; i >= 0; i--) {
     if (!lines[i].includes(`"type":"${type}"`)) continue;
     try {
-      return JSON.parse(lines[i]);
+      const record: unknown = JSON.parse(lines[i]);
+      if (typeof record === 'object' && record !== null && !Array.isArray(record))
+        return record as Record<string, unknown>;
     } catch {}
   }
   return undefined;

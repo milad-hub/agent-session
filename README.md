@@ -77,18 +77,18 @@ Repo scope covers the open workspace folders and every Git worktree of their rep
 
 | Feature | Windows | macOS | Linux |
 |---|---|---|---|
-| Claude session list, open, rename, pin, lock, delete, archive, export, import | Used daily | Not tested | CI tests only |
+| Claude session list, open, rename, pin, lock, delete, archive, export, import | Used daily | Not tested | Tested in WSL |
 | Repositories whose encoded path is longer than 200 characters | Supported when one shortened folder matches (CI tests) | Not tested | Same as Windows |
-| Codex list, open, rename, delete, archive | Used daily | Not tested | CI tests only |
-| Terminal fallback (tool extension missing) | Tested by hand | Not tested | CI tests only |
-| Claude usage, including the background `/usage` | Used daily | Not tested; should work with a Keychain login because no token is read | CI tests only |
-| Codex usage | Used daily | Not tested | CI tests only |
-| File watchers | Used daily | Not tested | CI tests only; very large `~/.codex/sessions` histories can hit the inotify watch limit |
-| Status bar bars (icon font) | Used daily | Not tested | CI tests only |
+| Codex list, open, rename, delete, archive | Used daily | Not tested | Tested in WSL |
+| Terminal fallback (tool extension missing) | Tested by hand | Not tested | Tested in WSL |
+| Claude usage, including the background `/usage` | Used daily | Not tested; should work with a Keychain login because no token is read | Tested in WSL |
+| Codex usage | Used daily | Not tested | Tested in WSL |
+| File watchers | Used daily | Not tested | Tested in WSL; very large `~/.codex/sessions` histories can hit the inotify watch limit |
+| Status bar bars (icon font) | Used daily | Not tested | Tested in WSL |
 
 CI runs the tests on Windows and Ubuntu. macOS uses the same code paths as Linux except for the bundled-binary folder name, but nothing runs there.
 
-"CI tests only" means the unit tests and the bundle check pass on that system in CI; nobody has clicked through it there yet. Remote windows (WSL, SSH, containers) see the sessions of the machine the extension runs on.
+Linux was tested by hand in a VS Code WSL window (Ubuntu), with the extension, Claude Code and Codex running on the Linux side; CI also runs the tests on Ubuntu. Remote windows (WSL, SSH, containers) see the sessions of the machine the extension runs on.
 
 Tested with: VS Code 1.149, Claude Code extension 2.1.337, Codex CLI 0.174.0, Codex extension 26.1201, Windows 11.
 

@@ -425,6 +425,20 @@ describe('changes', () => {
       expect(fs.existsSync(path.join(archiveDir, `${uuid('race')}.jsonl`))).toBe(true);
     });
 
+    it.each([true, false])('leaves one copy when the original cannot be removed (still there: %s)', async (stays) => {
+      const file = session('held', { type: 'user' });
+      const copy = path.join(archiveDir, `${uuid('held')}.jsonl`);
+      const real = realFs.unlinkSync;
+      const unlink = jest.spyOn(realFs, 'unlinkSync').mockImplementation((p) => {
+        if (String(p) !== file) return real(p);
+        if (!stays) real(p);
+        throw new Error('EBUSY');
+      });
+      await expect(m.claude.archive({ id: uuid('held'), file })).rejects.toThrow('EBUSY');
+      unlink.mockRestore();
+      expect([fs.existsSync(file), fs.existsSync(copy)]).toEqual([stays, !stays]);
+    });
+
     it('refuses a linked archive folder and a session outside the known folders', async () => {
       const outside = fs.mkdtempSync(path.join(home.root, 'outside-'));
       link(outside, m.claudeArchiveDir);
@@ -432,6 +446,10 @@ describe('changes', () => {
       await expect(
         m.claude.remove({ id: uuid('x'), file: path.join(m.claudeArchiveDir, 'p', `${uuid('x')}.jsonl`) }),
       ).rejects.toThrow(/Not a plain folder/);
+      const file = session('stay', { type: 'user' });
+      await expect(m.claude.archive({ id: uuid('stay'), file })).rejects.toThrow(/Not a plain folder/);
+      expect(fs.existsSync(file)).toBe(true);
+      expect(fs.readdirSync(outside)).toEqual([]);
       fs.rmSync(m.claudeArchiveDir, { recursive: true, force: true });
       await expect(
         m.claude.archive({ id: uuid('y'), file: path.join(home.root, 'p', `${uuid('y')}.jsonl`) }),
@@ -520,6 +538,40 @@ describe('changes', () => {
       `${uuid('swap')}.jsonl was replaced since it was listed. Refresh and try again.`,
     );
     expect(fs.existsSync(file)).toBe(true);
+  });
+
+  it('forgets the title of a deleted session, and of files that are gone when the cache loads', async () => {
+    const store = path.join(home.root, 'forget', 'titles.json');
+    m.useTitleStore(store);
+    const file = session('secret', { type: 'last-prompt', lastPrompt: 'private words' });
+    const kept = session('kept', { type: 'last-prompt', lastPrompt: 'kept words' });
+    await m.claude.list();
+    expect(fs.readFileSync(store, 'utf8')).toContain('private words');
+    await m.claude.remove({ id: uuid('secret'), file });
+    expect(fs.readFileSync(store, 'utf8')).not.toContain('private words');
+    expect(fs.readFileSync(store, 'utf8')).toContain('kept words');
+    fs.rmSync(kept);
+    m.useTitleStore(store);
+    m.saveTitles();
+    expect(fs.readFileSync(store, 'utf8')).not.toContain('kept words');
+  });
+
+  it('keeps an earlier export when the new one fails', () => {
+    const file = session('again', { type: 'user', v: 1 });
+    const side = path.join(projectDir, uuid('again'));
+    fs.mkdirSync(side);
+    fs.writeFileSync(path.join(side, 'note.txt'), 'old');
+    const dest = fs.mkdtempSync(path.join(home.root, 'export-'));
+    m.claude.exportTo({ id: uuid('again'), file }, dest);
+    fs.writeFileSync(file, jsonl({ type: 'user', v: 2 }));
+    const copy = jest.spyOn(realFs, 'cpSync').mockImplementation(() => {
+      throw new Error('ENOSPC');
+    });
+    expect(() => m.claude.exportTo({ id: uuid('again'), file }, dest)).toThrow('ENOSPC');
+    copy.mockRestore();
+    expect(fs.readdirSync(dest).sort()).toEqual([uuid('again'), `${uuid('again')}.jsonl`]);
+    expect(fs.readFileSync(path.join(dest, `${uuid('again')}.jsonl`), 'utf8')).toContain('"v":1');
+    expect(fs.readFileSync(path.join(dest, uuid('again'), 'note.txt'), 'utf8')).toBe('old');
   });
 
   it('exports the file and the sidecar folder', () => {

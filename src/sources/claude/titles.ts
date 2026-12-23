@@ -29,7 +29,8 @@ export function useTitleStore(file: string): void {
   try {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, Entry>;
     for (const [key, entry] of Object.entries(saved)) {
-      if (entry && typeof entry.title === 'string' && !titleCache.has(key)) titleCache.set(key, entry);
+      if (!fs.existsSync(key)) dirty = true;
+      else if (entry && typeof entry.title === 'string' && !titleCache.has(key)) titleCache.set(key, entry);
     }
   } catch {}
 }
@@ -37,6 +38,7 @@ export function useTitleStore(file: string): void {
 export function saveTitles(): void {
   if (!store || !dirty) return;
   dirty = false;
+  for (const file of titleCache.keys()) if (!fs.existsSync(file)) titleCache.delete(file);
   try {
     fs.mkdirSync(path.dirname(store), { recursive: true });
     const tmp = `${store}.tmp`;

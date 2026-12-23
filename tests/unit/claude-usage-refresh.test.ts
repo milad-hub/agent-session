@@ -155,6 +155,16 @@ describe('refreshClaudeUsage', () => {
     expect(spawnSpy).toHaveBeenCalledTimes(3);
   });
 
+  it('runs when the numbers are from the future, after a clock that was ahead', async () => {
+    account(NOW + 60 * MINUTE);
+    expect(m.claudeWait()).toBe(5000);
+    const proc = child();
+    const run = m.refreshClaudeUsage(dir, MINUTE, true);
+    expect(spawnSpy).toHaveBeenCalledTimes(1);
+    finish(proc, true);
+    expect(await run).toBe(true);
+  });
+
   it('leaves the run to the window holding the lock, and takes over a lock left behind', async () => {
     fs.mkdirSync(lock, { recursive: true });
     fs.utimesSync(lock, (NOW - 2 * MINUTE) / 1000, (NOW - 2 * MINUTE) / 1000);

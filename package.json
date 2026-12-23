@@ -59,6 +59,7 @@
     "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.9",
     "eslint-plugin-prettier": "5.5.7",
+    "istanbul-lib-instrument": "6.0.3",
     "jest": "30.5.2",
     "jsdom": "26.1.0",
     "prettier": "3.10.2",
@@ -133,11 +134,13 @@
       {
         "command": "agentSession.refresh",
         "title": "Refresh",
+        "category": "Agent Session",
         "icon": "$(refresh)"
       },
       {
         "command": "agentSession.import",
         "title": "Import Sessions",
+        "category": "Agent Session",
         "icon": "$(cloud-download)"
       },
       {
@@ -161,11 +164,13 @@
       {
         "command": "agentSession.deleteAllUnlocked",
         "title": "Delete All Unlocked Sessions",
+        "category": "Agent Session",
         "icon": "$(clear-all)"
       },
       {
         "command": "agentSession.deleteOlderThan",
         "title": "Delete Unlocked Sessions Older Than...",
+        "category": "Agent Session",
         "icon": "$(history)"
       },
       {

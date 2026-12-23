@@ -7,8 +7,22 @@ const githubReadmePath = path.join(rootDir, 'README.md');
 const tempReadmePath = path.join(__dirname, '.readme-backup.tmp');
 const DEFAULT_SOURCE = 'docs/README.vscode.md';
 
+function restoreInterrupted(sourcePath) {
+  if (!fs.existsSync(tempReadmePath)) return;
+  const current = fs.existsSync(githubReadmePath) ? fs.readFileSync(githubReadmePath) : undefined;
+  if (current && !current.equals(fs.readFileSync(tempReadmePath)) && !current.equals(fs.readFileSync(sourcePath))) {
+    console.error(
+      `ERROR: an interrupted run left the original README.md in ${tempReadmePath}, and README.md changed since. Keep the right one as README.md, delete the other and try again.`,
+    );
+    process.exit(1);
+  }
+  fs.copyFileSync(tempReadmePath, githubReadmePath);
+  console.log('Restored README.md from an interrupted run.');
+}
+
 function prePackage(sourceName) {
   const sourcePath = path.join(rootDir, sourceName);
+  restoreInterrupted(sourcePath);
   try {
     if (fs.existsSync(githubReadmePath)) {
       fs.copyFileSync(githubReadmePath, tempReadmePath);

@@ -74,6 +74,15 @@ body:
       required: true
 
   - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Run "Agent Session: Show Diagnostics" from the Command Palette and paste the result here.
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
     id: logs
     attributes:
       label: Errors

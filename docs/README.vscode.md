@@ -48,14 +48,14 @@ Deleting is permanent: nothing goes to the trash. Archive a session to keep it o
 | Open | Opens the session in Claude Code or Codex. |
 | Resume in Terminal | Runs `claude --resume <id>` or `codex resume <id>` in a terminal in the session's folder. |
 | Continue in Codex... / Continue in Claude Code... | Hands the session over to the other tool. Shown when that tool's extension is installed. |
-| Pin, Lock, Hide | Keeps the session at the top, protects it from every delete, or keeps it out of the list without deleting it. |
+| Pin, Lock, Hide | Keeps the session at the top, protects it from every delete of Agent Session (Claude Code itself still removes sessions not used for 30 days, unless you change that; archive one to keep it), or keeps it out of the list without deleting it. |
 | Rename... | Renames the session, the same way the tool itself does. |
 | Copy Session ID, Copy Resume Command | Puts the id, or the command that resumes the session, on the clipboard. |
 | Reveal Session File | Shows the session's `.jsonl` file in your file manager. |
 | Export Claude Code Session... / Export Codex Session... | Copies the session file to a folder you choose, for a backup or another machine. |
 | Archive, Delete... | Puts the session away, or deletes it for good after asking. |
 
-With several sessions selected, pin, lock, export, archive and delete act on all of them.
+With several sessions selected, pin, lock, hide, export, archive, unarchive and delete act on all of them.
 
 ## Continue in the other tool
 
@@ -69,7 +69,7 @@ The original session stays as it was.
 
 ## Usage limits
 
-The **Account and usage** card at the top of each tab shows your email and plan, the 5-hour and weekly limits with their reset times and a live countdown, and, for Claude, your usage credits. A percent turns orange from 80 % and red at 100 %. The chevron collapses the card to the 5-hour limit and anything close to its limit.
+The **Account and usage** card at the top of each tab shows your email and plan, the 5-hour and weekly limits with their reset times and a live countdown, and, for Claude, your usage credits. A percent takes the colour of its bar from 80 % and turns red at 100 %. The chevron collapses the card to the 5-hour limit and anything close to its limit.
 
 The status bar shows the same numbers at a glance: an orange bar for Claude Code and a blue one for Codex. Hover for every limit, when it resets and whether you are ahead of pace; click to open that tool's tab.
 
@@ -93,9 +93,10 @@ Agent Session reads the session files and account details of Claude Code and Cod
 | Symptom | What to do |
 |---|---|
 | A tab is missing | The tool is not detected. Install its VS Code extension, or put `claude` or `codex` on PATH and reload the window. |
-| A session of this repo is not listed | Only sessions started in one of the open folders are shown. Click **Refresh**, or switch to **All**. |
+| A session of this repo is not listed | **This repo** shows only sessions of the open folders and their git worktrees. Click **Refresh**, or switch to **All**. |
 | Claude usage says "Run /usage in Claude Code" | Sign in to Claude Code with a Claude account, then click the status bar item. API-key, Bedrock and Vertex logins have no usage numbers. |
 | Codex usage shows a warning | Click the status bar item to restart Codex and ask again. Check that `codex login` works in a terminal. |
+| Something else | Run **Agent Session: Show Diagnostics** from the Command Palette and paste the result into a [bug report](https://github.com/milad-hub/agent-session/issues). |
 
 ## Requirements
 

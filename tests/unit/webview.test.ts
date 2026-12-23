@@ -3,6 +3,8 @@ import { JSDOM } from 'jsdom';
 import { tempHome } from '../fixtures/env';
 import { load } from '../fixtures/impl';
 
+const coveredPanel: (html: string, coverage: unknown) => string = jest.requireActual('../fixtures/coveredPanel');
+
 tempHome();
 const m = load();
 const open: JSDOM[] = [];
@@ -19,15 +21,16 @@ const row = (key: string, title: string) => ({
 });
 const rows = [row('k1', 'Alpha'), row('k2', 'Beta'), row('k3', 'Gamma')];
 
-function panel() {
+function panel(state?: Record<string, unknown>) {
   const posted: any[] = [];
-  const dom = new JSDOM(m.html('claude', ['claude', 'codex']), {
+  const dom = new JSDOM(coveredPanel(m.html('claude', ['claude', 'codex']), (globalThis as any).__coverage__), {
     runScripts: 'dangerously',
     beforeParse(window) {
       Object.assign(window, {
+        __coverage__: (globalThis as any).__coverage__,
         acquireVsCodeApi: () => ({
           postMessage: (msg: unknown) => posted.push(msg),
-          getState: () => undefined,
+          getState: () => state,
           setState: () => {},
         }),
       });
@@ -43,8 +46,8 @@ function panel() {
   return {
     posted,
     send: (data: unknown) => window.dispatchEvent(new window.MessageEvent('message', { data })),
-    click: (title: string, init: MouseEventInit = {}) =>
-      find(title).dispatchEvent(new window.MouseEvent('click', { bubbles: true, ...init })),
+    click: (title: string, init: MouseEventInit = {}, type = 'click') =>
+      find(title).dispatchEvent(new window.MouseEvent(type, { bubbles: true, ...init })),
     button: (title: string, name: string) => find(title).querySelector<HTMLElement>(`button[title="${name}"]`)!.click(),
     type: (text: string) => {
       search.value = text;
@@ -134,6 +137,88 @@ describe('panel script', () => {
     toggle.click();
     expect(box.classList.contains('collapsed')).toBe(false);
     expect(toggle.title).toBe('Collapse');
+  });
+
+  it('drops the error of a list when another one loads', () => {
+    const failed = () => {
+      const p = panel();
+      p.send({ type: 'data', kind: 'claude', sessions: [], scope: 'repo', error: 'broken' });
+      expect(p.text()).toBe('broken');
+      return { ...p, doc: open.at(-1)!.window.document };
+    };
+    const byTab = failed();
+    byTab.doc.querySelector<HTMLElement>('.tabs [data-kind="codex"]')!.click();
+    expect(byTab.posted.at(-1)).toEqual({ type: 'tab', kind: 'codex' });
+    const byScope = failed();
+    byScope.doc.querySelector<HTMLElement>('.scope [data-scope="all"]')!.click();
+    const byArchive = failed();
+    byArchive.send({ type: 'setArchived', archived: true });
+    const byHost = failed();
+    byHost.send({ type: 'setTab', kind: 'codex' });
+    expect([byTab, byScope, byArchive, byHost].map((p) => p.text())).toEqual(Array(4).fill('Loading…'));
+  });
+
+  it('clears the highlighted rows when the host clears the selection', () => {
+    const p = panel();
+    p.send({ type: 'data', kind: 'claude', sessions: rows, scope: 'repo' });
+    p.click('Alpha', { ctrlKey: true });
+    const marked = () => open[0].window.document.querySelectorAll('.row.selected').length;
+    expect(marked()).toBe(1);
+    p.send({ type: 'deselect' });
+    expect(marked()).toBe(0);
+  });
+
+  it('selects a range with Shift, and the clicked row with a right-click outside the selection', () => {
+    const p = panel();
+    p.send({ type: 'data', kind: 'claude', sessions: rows, scope: 'repo' });
+    p.click('Alpha', { ctrlKey: true });
+    p.click('Gamma', { shiftKey: true });
+    expect(p.last()).toEqual({ type: 'select', keys: ['k1', 'k2', 'k3'] });
+    p.click('Beta', { ctrlKey: true });
+    const right = (title: string) => p.click(title, {}, 'contextmenu');
+    const sent = p.posted.length;
+    right('Alpha');
+    expect(p.posted).toHaveLength(sent);
+    right('Beta');
+    expect(p.last()).toEqual({ type: 'select', keys: ['k2'] });
+  });
+
+  it('marks the active tab for screen readers and colours a percent from 80 %', () => {
+    const p = panel();
+    const doc = open[0].window.document;
+    const pressed = () => [...doc.querySelectorAll('.tabs button')].map((b) => b.getAttribute('aria-pressed'));
+    expect(pressed()).toEqual(['true', 'false']);
+    p.send({ type: 'setTab', kind: 'codex' });
+    expect(pressed()).toEqual(['false', 'true']);
+    const limits = [79, 80, 100].map((percent) => ({ label: `${percent}`, percent }));
+    p.send({ type: 'usage', kind: 'codex', usage: { limits } });
+    expect([...doc.querySelectorAll('.u-pct')].map((el) => el.className)).toEqual([
+      'u-pct',
+      'u-pct high',
+      'u-pct full',
+    ]);
+  });
+
+  it('links to the usage page for Codex with limits, and for Claude with credits', () => {
+    const p = panel();
+    const doc = open[0].window.document;
+    const link = () => doc.querySelector<HTMLElement>('.u-link');
+    p.send({ type: 'usage', kind: 'claude', usage: { limits: [{ label: 'x', percent: 1 }] } });
+    expect(link()).toBeNull();
+    p.send({ type: 'usage', kind: 'claude', usage: { credits: { percent: 1, spent: '$1' } } });
+    expect(link()!.textContent).toBe('Manage usage on claude.ai');
+    p.send({ type: 'setTab', kind: 'codex' });
+    p.send({ type: 'usage', kind: 'codex', usage: { error: 'x' } });
+    expect(link()).toBeNull();
+    p.send({ type: 'usage', kind: 'codex', usage: { limits: [{ label: 'x', percent: 1 }] } });
+    expect(link()!.textContent).toBe('Manage usage on chatgpt.com');
+    link()!.click();
+    expect(p.last()).toEqual({ type: 'manage' });
+  });
+
+  it('passes a restored search on to the host', () => {
+    const p = panel({ q: 'login' });
+    expect(p.posted).toContainEqual({ type: 'query', q: 'login' });
   });
 
   it('counts down to a reset in whole seconds', () => {

@@ -4,6 +4,14 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+Exporting a Claude Code session over an earlier export replaces it only once the new copy is complete; before, a failed copy destroyed the earlier one. Deleting a Claude Code session also removes its title, folder and last prompt from the extension's title cache, and entries of files that no longer exist are dropped. Importing a Codex session that is archived is skipped with a hint to unarchive it, instead of making a second copy. Archiving or unarchiving a Claude Code session whose file another program holds open leaves it where it was, instead of in both lists.
+
+Continue in Claude Code starts in the session's own folder, in a terminal when that folder is not open. Briefs keep prompts that start with `<`, such as HTML, and leave out only the messages the tools write themselves; a Codex session without a name is titled with one line of at most 200 characters, so a very long first prompt no longer fills the brief. Continue in Codex opens the chat even if a status check fails. Other weekly Claude limits have their own bar, and stay visible in the collapsed card at 80 % or more. An error of one tab, scope or list no longer shows while another one loads, Show Hidden Sessions also clears the highlighted rows, and retrying a Codex error from the status bar reloads the Codex list. The archive icon appears when the first tool is installed while VS Code runs, and importing a Codex session of a git worktree of an open folder no longer says it is not listed.
+
+The Codex card links to the usage page on chatgpt.com. Refresh, Import Sessions and the two bulk deletes carry the "Agent Session:" prefix in the Command Palette. Links in the collapsed usage card can no longer be reached with Tab, and the tool tabs tell screen readers which one is active. Switching from All to This repo no longer shows the rows of All for a moment, Refresh finds new git worktrees at once, and Claude usage refreshes again after the computer's clock was ahead.
+
+Releases are checked and packaged in a job without the right to publish. The panel script is linted and measured by the tests, which also compare the commands with `package.json`. Both READMEs, SECURITY.md and the bug report form are brought up to date.
+
 ## [1.0.1]
 
 Safer bulk deletes. "Shown" is now exactly the rows the panel listed when the delete started: a folder that goes missing or a session that appears meanwhile is not added, and the target is left out when the panel is closed or lists nothing. Claude Code sessions whose recorded folder is unknown are kept for every target, not only for the open folders, and the confirmation counts the sessions kept for their folder. A session used while the confirmation is open is kept however long the answer takes; before, one used right after the question opened could be deleted if the answer came more than 10 minutes later.

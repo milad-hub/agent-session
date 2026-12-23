@@ -645,6 +645,19 @@ describe('export and import', () => {
     expect(mock.window.showInformationMessage).toHaveBeenCalledWith(`Exported 0 Claude Code session(s) to ${dest}`);
   });
 
+  it('asks before replacing only the folder of an exported session', async () => {
+    const dest = fs.mkdtempSync(path.join(home.root, 'out-'));
+    fs.mkdirSync(path.join(dest, 'week'));
+    const view = provider();
+    m.claude.exportTo = jest.fn();
+    view.selection = new Set([key('week')]);
+    mock.window.showOpenDialog.mockResolvedValueOnce([mock.Uri.file(dest)]);
+    mock.window.showWarningMessage.mockResolvedValueOnce(undefined);
+    await m.exportSessions(view);
+    expect(mock.window.showWarningMessage.mock.calls[0][0]).toBe('week already exists. Overwrite?');
+    expect(m.claude.exportTo).not.toHaveBeenCalled();
+  });
+
   it('refuses to export two copies that would overwrite each other', async () => {
     listed.push(session('week', NOW, { file: '/y/week.jsonl' }));
     const view = provider();
@@ -680,7 +693,7 @@ describe('export and import', () => {
   });
 
   it('imports .jsonl files into the current tab', async () => {
-    const view = provider();
+    const view = provider({ locked: ['kept'] });
     m.claude.importFiles = jest.fn(async () => 2);
     mock.window.showOpenDialog.mockResolvedValueOnce([mock.Uri.file('/a.jsonl'), mock.Uri.file('/b.jsonl')]);
     await m.importSessions(view);
@@ -690,7 +703,7 @@ describe('export and import', () => {
       title: 'Import Claude Code sessions',
       openLabel: 'Import into Claude Code',
     });
-    expect(m.claude.importFiles).toHaveBeenCalledWith(['/a.jsonl', '/b.jsonl'], new Set());
+    expect(m.claude.importFiles).toHaveBeenCalledWith(['/a.jsonl', '/b.jsonl'], new Set(['kept']));
     expect(mock.window.showInformationMessage).toHaveBeenCalledWith('Imported 2 Claude Code session(s)');
     expect(view.refresh).toHaveBeenCalled();
   });
@@ -713,6 +726,15 @@ describe('export and import', () => {
 });
 
 describe('bulk target', () => {
+  it('leaves hidden sessions out while they are not shown', async () => {
+    const view = provider({ hidden: ['month'] });
+    draw(view, ['week']);
+    mock.window.showWarningMessage.mockResolvedValueOnce('Delete');
+    await m.deleteAllUnlocked(view);
+    expect(removed()).not.toContain('month');
+    expect(removed()).toContain('week');
+  });
+
   it('asks which sessions when the list is searched or shows every repository', async () => {
     mock.setWorkspaceFolders([path.join(home.root, 'repo')]);
     const view = provider();

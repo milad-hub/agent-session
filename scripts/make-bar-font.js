@@ -5,7 +5,8 @@ const { execFileSync } = require('child_process');
 const root = path.join(__dirname, '..');
 const deps = path.join(__dirname, '.deps');
 if (!fs.existsSync(path.join(deps, 'node_modules', 'ttf2woff'))) {
-  execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--prefix', deps, '--no-save', 'svg2ttf@6', 'ttf2woff@3'], { stdio: 'inherit', shell: process.platform === 'win32' });
+  if (!process.env.npm_execpath) throw new Error('Run this through npm run font.');
+  execFileSync(process.execPath, [process.env.npm_execpath, 'install', '--prefix', deps, '--no-save', 'svg2ttf@6.1.0', 'ttf2woff@3.0.0'], { stdio: 'inherit' });
 }
 const svg2ttf = require(path.join(deps, 'node_modules', 'svg2ttf'));
 const ttf2woff = require(path.join(deps, 'node_modules', 'ttf2woff'));

@@ -147,7 +147,7 @@ function renderUsage() {
     if (primary && primary.percent >= 80) keep.add(item);
   }
   for (const text of u.extra || []) parts.push(note(text));
-  if (u.credits) {
+  if (u.credits || (tab === 'codex' && limits.length)) {
     const manage = document.createElement('button');
     manage.type = 'button';
     manage.className = 'u-link';
@@ -200,12 +200,16 @@ function tick() {
 setInterval(tick, 1000);
 
 function paintTabs() {
-  tabs.forEach(b => b.classList.toggle('active', b.dataset.kind === tab));
+  tabs.forEach(b => {
+    b.classList.toggle('active', b.dataset.kind === tab);
+    b.setAttribute('aria-pressed', String(b.dataset.kind === tab));
+  });
 }
 
 tabs.forEach(b => b.addEventListener('click', () => {
   if (b.dataset.kind === tab) return;
   tab = b.dataset.kind;
+  error = null;
   sessions = [];
   selected = new Set();
   anchor = null;
@@ -299,7 +303,7 @@ function row(s) {
     list.focus();
     if (e.ctrlKey || e.metaKey) {
       const next = new Set(selected);
-      next.has(s.key) ? next.delete(s.key) : next.add(s.key);
+      if (!next.delete(s.key)) next.add(s.key);
       anchor = next.has(s.key) ? s.key : null;
       setSelection(next);
       return;
@@ -396,6 +400,7 @@ for (const b of scopes) {
     selected = new Set();
     anchor = null;
     loading = true;
+    error = null;
     sessions = [];
     render();
     vscode.postMessage({ type: 'scope', scope });
@@ -414,6 +419,7 @@ window.addEventListener('message', e => {
   const msg = e.data;
   if (msg.type === 'setArchived') {
     archived = msg.archived;
+    error = null;
     sessions = [];
     selected = new Set();
     anchor = null;
@@ -425,6 +431,7 @@ window.addEventListener('message', e => {
   if (msg.type === 'setTab') {
     if (msg.kind === tab) return;
     tab = msg.kind;
+    error = null;
     sessions = [];
     selected = new Set();
     anchor = null;
@@ -432,6 +439,12 @@ window.addEventListener('message', e => {
     paintTabs();
     render();
     renderUsage();
+    return;
+  }
+  if (msg.type === 'deselect') {
+    selected = new Set();
+    anchor = null;
+    paintSelection();
     return;
   }
   if (msg.type === 'usage') {

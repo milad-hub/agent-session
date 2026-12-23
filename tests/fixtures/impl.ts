@@ -39,6 +39,7 @@ export function load(): any {
       encodeProject: paths.encodeProject,
       normalizePath: paths.normalizePath,
       repoPaths: paths.repoPaths,
+      forgetWorktrees: paths.forgetWorktrees,
       foldCase: paths.foldCase,
       unverifiedFolder: src('sources/claude').unverifiedFolder,
       readChunk: files.readChunk,

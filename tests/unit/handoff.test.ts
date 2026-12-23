@@ -56,6 +56,18 @@ describe('handoff brief', () => {
     });
   });
 
+  it('keeps prompts that start with a tag of their own, and drops those the tools write', async () => {
+    const file = path.join(home.root, 'tags.jsonl');
+    const own = [
+      '<button>Save</button> make this accessible',
+      '<skills> list',
+      '<pasted_content id="1">log</pasted_content>',
+    ];
+    const tools = ['<command-name>/x', '<local-command-stdout>x', '<ide_opened_file>x', '<environment_context>\nx'];
+    fs.writeFileSync(file, [...own, ...tools].map((content) => rec({ type: 'user', message: { content } })).join('\n'));
+    expect((await m.claudeBrief(file)).prompts).toEqual(own);
+  });
+
   it('pages through Codex turns', async () => {
     const pages: Record<string, unknown> = {
       first: {
@@ -140,6 +152,49 @@ describe('continueIn', () => {
     );
     await m.continueIn(item({ file }), path.join(home.root, 'storage'));
     expect((m.codexClient.call as jest.Mock).mock.calls[0][1]).toEqual({});
+  });
+
+  it('opens the Codex chat even when a status check fails', async () => {
+    mock.extensions.getExtension.mockReturnValue({});
+    mock.window.showWarningMessage.mockResolvedValue('Continue');
+    const file = path.join(home.root, 'c4.jsonl');
+    fs.writeFileSync(file, '');
+    m.codexClient.call = jest.fn(async (method: string) => {
+      if (method === 'thread/turns/list') throw new Error('timed out');
+      return { thread: { id: 'n3' } };
+    });
+    await m.continueIn(item({ file }), path.join(home.root, 'storage'));
+    expect(mock.commands.executeCommand.mock.calls.at(-1)[1].path).toBe('/local/n3');
+  });
+
+  it('continues in Claude Code in the folder of the session when it is not open', async () => {
+    const ext = path.join(home.root, 'claude-ext');
+    const bin = path.join(ext, 'resources', 'native-binary', process.platform === 'win32' ? 'claude.exe' : 'claude');
+    mock.extensions.getExtension.mockReturnValue({ extensionPath: ext });
+    mock.window.showWarningMessage.mockResolvedValue('Continue');
+    m.codexClient.call = jest.fn(async () => ({ data: [], nextCursor: null }));
+    const storage = path.join(home.root, 'storage');
+    const run = (folder: string) => m.continueIn(item({ kind: 'codex', folder }), storage);
+    const savedPath = process.env.PATH;
+    process.env.PATH = '';
+    await expect(run(home.root)).rejects.toThrow(`Open ${home.root} in VS Code and try again.`);
+    process.env.PATH = savedPath;
+    fs.mkdirSync(path.dirname(bin), { recursive: true });
+    fs.writeFileSync(bin, '');
+    mock.commands.executeCommand.mockClear();
+    await run(home.root);
+    expect(mock.window.createTerminal).toHaveBeenLastCalledWith({
+      name: 'Claude Code',
+      cwd: home.root,
+      shellPath: bin,
+      shellArgs: [expect.stringMatching(/^Continue the work described in .*\.md\. Read it first\.$/)],
+    });
+    expect(mock.commands.executeCommand).not.toHaveBeenCalled();
+    await run(path.join(home.root, 'gone'));
+    mock.setWorkspaceFolders([home.root]);
+    await run(home.root);
+    mock.setWorkspaceFolders([]);
+    expect(mock.commands.executeCommand).toHaveBeenCalledTimes(2);
   });
 
   it('does nothing when the user cancels', async () => {

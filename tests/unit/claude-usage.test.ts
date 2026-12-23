@@ -57,11 +57,11 @@ describe('claude.usage', () => {
       plan: 'max',
       at: NOW - 1000,
       stale: false,
-      extra: ['Weekly opus: 40%'],
       credits: undefined,
       limits: [
         { label: 'Session (5hr)', percent: 42, resetsAt: Date.parse('2026-06-15T14:00:00Z'), windowMs: 18_000_000 },
         { label: 'Weekly (7 day)', percent: 12, resetsAt: null, windowMs: 604_800_000 },
+        { label: 'Weekly opus', percent: 40, resetsAt: null, windowMs: 604_800_000 },
       ],
     });
   });
@@ -90,6 +90,7 @@ describe('claude.usage', () => {
       spent: '2.50 / 5.00 spent',
     });
     expect((await credits({ monthly_limit: 4000, decimal_places: 2 }))?.spent).toBe('0.00 / 40.00 spent');
+    expect((await credits({ monthly_limit: 4000, decimal_places: 0 }))?.spent).toBe('0 / 4000 spent');
     expect((await credits({ monthly_limit: 100 }))?.percent).toBe(0);
     expect(await credits({ monthly_limit: null })).toBeUndefined();
     expect(await credits(null)).toBeUndefined();
@@ -119,7 +120,9 @@ describe('claude.usage', () => {
         },
       }),
     );
-    expect((await m.claude.usage()).extra).toEqual(['Weekly opus: 0%']);
+    expect((await m.claude.usage()).limits.slice(1)).toEqual([
+      { label: 'Weekly opus', percent: 0, resetsAt: null, windowMs: 604_800_000 },
+    ]);
   });
 
   it('says how old the numbers are from one minute on', async () => {

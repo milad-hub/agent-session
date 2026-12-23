@@ -17,7 +17,7 @@ Expect an acknowledgement within a week. If a report is confirmed, the fix and t
 
 ## Scope
 
-The extension reads and changes files that belong to other tools: Claude Code's session files under `~/.claude` and, through `codex app-server`, Codex's threads. Its mistakes can destroy a user's history, so data-loss bugs are treated as security bugs.
+The extension reads and changes files that belong to other tools: Claude Code's session files under `~/.claude`, Codex's threads through `codex app-server`, and, for export and import, Codex's session files under `~/.codex/sessions` directly. Its mistakes can destroy a user's history, so data-loss bugs are treated as security bugs.
 
 In scope:
 

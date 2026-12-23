@@ -10,7 +10,8 @@ module.exports = {
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'lcov', 'json-summary'],
   coverageThreshold: {
-    global: { statements: 100, branches: 97, functions: 100, lines: 100 },
+    global: { statements: 100, branches: 98, functions: 100, lines: 100 },
+    './src/webview/assets/main.js': { statements: 96, branches: 90, functions: 97, lines: 98 },
   },
   moduleFileExtensions: ['ts', 'js', 'json', 'css', 'html'],
   transform: {

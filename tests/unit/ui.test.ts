@@ -48,11 +48,13 @@ describe('webview html', () => {
   it('renders one tab button per tool, hidden with a single tool, and the saved tab', () => {
     const both = m.html('codex', ['claude', 'codex']);
     expect(both).toContain(
-      '<div class="tabs"><button data-kind="claude">Claude Code</button><button data-kind="codex">Codex</button></div>',
+      '<div class="tabs"><button data-kind="claude" aria-pressed="false">Claude Code</button><button data-kind="codex" aria-pressed="true">Codex</button></div>',
     );
     expect(initialTab(both)).toBe('codex');
     const one = m.html('codex', ['codex']);
-    expect(one).toContain('<div class="tabs" hidden><button data-kind="codex">Codex</button></div>');
+    expect(one).toContain(
+      '<div class="tabs" hidden><button data-kind="codex" aria-pressed="true">Codex</button></div>',
+    );
     expect(initialTab(one)).toBe('codex');
   });
 
@@ -186,6 +188,24 @@ describe('status bar', () => {
   });
 });
 
+describe('status bar over time', () => {
+  it('repaints every minute, so old numbers get their clock without a new answer', () => {
+    const provider = {
+      kinds: ['claude'],
+      usage: { claude: { at: Date.now(), limits: [{ label: 'Session (5hr)', percent: 50 }] } },
+      refreshUsage: jest.fn(),
+      freshenClaude: jest.fn(),
+    } as any;
+    const disposables = m.usageStatusBar(provider);
+    const item = mock.window.createStatusBarItem.mock.results[0].value;
+    jest.advanceTimersByTime(60 * 1000);
+    expect(item.text).toBe('$(agent-bar-25)50%');
+    jest.advanceTimersByTime(15 * 60 * 1000);
+    expect(item.text).toBe('$(agent-bar-25)50% $(history)');
+    disposables.at(-1).dispose();
+  });
+});
+
 describe('activate', () => {
   function start(tools: { claude?: boolean; codex?: boolean }) {
     installTools(home.root, tools);
@@ -246,6 +266,33 @@ describe('activate', () => {
     expect(ctx.subscriptions).toHaveLength(2 + 2 + 3 + 1 + 1 + 1 + 1 + 33);
   });
 
+  it('registers exactly the commands of package.json, and sets every key its menus ask for', () => {
+    const { contributes } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+    const { provider } = start({ claude: true, codex: true });
+    provider.setShowHidden(true);
+    const declared = contributes.commands.map((c: any) => c.command).sort();
+    const registered = mock.commands.registerCommand.mock.calls.map(([id]) => id);
+    expect(registered.filter((id) => id !== 'agentSession.showUsage').sort()).toEqual(declared);
+    const entries: any[] = Object.values(contributes.menus).flat();
+    expect(entries.map((e) => e.command).filter((id) => !declared.includes(id))).toEqual([]);
+    const set = mock.commands.executeCommand.mock.calls.filter(([id]) => id === 'setContext').map(([, key]) => key);
+    const views = Object.values<any[]>(contributes.views)
+      .flat()
+      .map((v) => v.id);
+    const asked = entries.flatMap((e) => (e.when ?? '').match(/agentSession\.\w+/g) ?? []);
+    expect(asked.filter((key) => !set.includes(key) && !views.includes(key))).toEqual([]);
+    const hidden = contributes.menus.commandPalette.filter((e: any) => e.when === 'false').map((e: any) => e.command);
+    const shown = contributes.commands.filter((c: any) => !hidden.includes(c.command));
+    expect(shown.filter((c: any) => c.category !== 'Agent Session')).toEqual([]);
+  });
+
+  it('switches the tab when a status bar item with numbers is clicked', async () => {
+    const { provider, command } = start({ claude: true, codex: true });
+    provider.usage.codex = { limits: [{ label: 'Session (5hr)', percent: 1 }] };
+    await command('agentSession.showUsage')('codex');
+    expect(provider.tab).toBe('codex');
+  });
+
   it('relists when workspace folders change', () => {
     const { provider } = start({ claude: true });
     provider.refresh = jest.fn();
@@ -276,6 +323,14 @@ describe('activate', () => {
       changed(other);
     }
     expect(provider.refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers the archive once the first tool is installed', () => {
+    start({});
+    installTools(home.root, { claude: true });
+    mock.extensions.onDidChange.mock.calls.at(-1)[0]();
+    const set = mock.commands.executeCommand.mock.calls.filter(([, key]) => key === 'agentSession.archivable');
+    expect(set.map(([, , on]) => on)).toEqual([false, true]);
   });
 
   it('detects a tool installed after activation without a reload', () => {

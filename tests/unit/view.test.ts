@@ -225,6 +225,29 @@ describe('refresh', () => {
     expect(web.webview.html).toContain('data-scope="repo"');
   });
 
+  it('drops the rows of the old scope that arrive while the new one is saved', async () => {
+    const view = new m.SessionsView(context(home.root));
+    const web = fakeView();
+    view.view = web;
+    view.refreshUsage = jest.fn();
+    view.scope = 'all';
+    let answer: (rows: unknown[]) => void = () => {};
+    m.claude.list = jest.fn(() => new Promise((resolve) => (answer = resolve)));
+    const old = view.refresh();
+    let saved = () => {};
+    view.windowState.update = jest.fn(() => new Promise<void>((resolve) => (saved = resolve)));
+    const change = view.setScope('repo');
+    answer([session('other', NOW)]);
+    await old;
+    expect(web.webview.postMessage.mock.calls.filter(([msg]) => msg.type === 'data')).toEqual([]);
+    expect(view.cache).toEqual({});
+    m.claude.list = jest.fn(async () => []);
+    saved();
+    await change;
+    await flush();
+    expect(web.webview.postMessage.mock.calls.at(-1)[0]).toMatchObject({ type: 'data', scope: 'repo', sessions: [] });
+  });
+
   it('trusts the drawn rows only while the panel shows that tab, scope and list', () => {
     const view = new m.SessionsView(context(home.root));
     expect([...view.rows()]).toEqual([]);
@@ -261,6 +284,7 @@ describe('refresh', () => {
     let rows = view.view.webview.postMessage.mock.calls.at(-1)[0].sessions;
     expect(rows.map((r: any) => r.key)).toEqual(['claude:/x/b.jsonl']);
     view.setShowHidden(true);
+    expect(view.view.webview.postMessage).toHaveBeenCalledWith({ type: 'deselect' });
     expect(mock.commands.executeCommand).toHaveBeenCalledWith('setContext', 'agentSession.showingHidden', true);
     await flush();
     rows = view.view.webview.postMessage.mock.calls.at(-1)[0].sessions;
@@ -435,11 +459,15 @@ describe('refreshUsage', () => {
     const dispose = jest.spyOn(m.codexClient, 'dispose');
     view.refreshUsage = jest.fn(async () => {});
     view.freshenClaude = jest.fn(async () => true);
+    view.refresh = jest.fn(async () => {});
+    view.tab = 'codex';
     await view.recheckUsage('codex');
+    expect(view.refresh).toHaveBeenCalledTimes(1);
     expect(dispose).toHaveBeenCalledTimes(1);
     expect(view.refreshUsage).toHaveBeenLastCalledWith('codex', true);
     await view.recheckUsage('claude');
     expect(dispose).toHaveBeenCalledTimes(1);
+    expect(view.refresh).toHaveBeenCalledTimes(1);
     expect(view.freshenClaude).toHaveBeenCalledWith(60 * 1000, true);
     expect(view.refreshUsage).toHaveBeenLastCalledWith('claude', true);
   });

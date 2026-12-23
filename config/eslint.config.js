@@ -22,6 +22,16 @@ module.exports = tseslint.config(
     rules: { '@typescript-eslint/no-explicit-any': 'off' },
   },
   {
-    ignores: ['out/**', 'node_modules/**', 'coverage/**', '**/*.js'],
+    files: ['src/webview/assets/*.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: Object.fromEntries(
+        ['acquireVsCodeApi', 'document', 'window', 'setInterval', 'Event'].map((name) => [name, 'readonly'])
+      ),
+    },
+    rules: { 'prettier/prettier': 'off' },
+  },
+  {
+    ignores: ['out/**', 'node_modules/**', 'coverage/**', 'tests/**/*.js'],
   }
 );

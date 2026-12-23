@@ -47,6 +47,10 @@ export function workspacePaths(): string[] {
 
 const worktreeCache = new Map<string, { at: number; paths: string[] }>();
 
+export function forgetWorktrees(): void {
+  worktreeCache.clear();
+}
+
 function worktrees(folder: string): string[] {
   const hit = worktreeCache.get(folder);
   if (hit && Date.now() - hit.at < 60000) return hit.paths;

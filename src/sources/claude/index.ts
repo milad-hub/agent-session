@@ -114,7 +114,7 @@ function swapIn(source: string, dest: string, dir: string | undefined): void {
     cleanUp();
     if (stuck.length)
       throw new Error(
-        `Import failed and could not be undone; move ${stuck.map(([from, to]) => `${to} back to ${from}`).join(', ')} by hand.`,
+        `Copying failed and could not be undone; move ${stuck.map(([from, to]) => `${to} back to ${from}`).join(', ')} by hand.`,
         { cause: e },
       );
     throw e;
@@ -313,7 +313,17 @@ function moveSession(from: string, to: string): void {
 
 function moveFile(from: string, to: string): void {
   fs.linkSync(from, to);
-  fs.unlinkSync(from);
+  try {
+    fs.unlinkSync(from);
+  } catch (e) {
+    if (sameFile(from, to)) fs.unlinkSync(to);
+    throw e;
+  }
+}
+
+function sameFile(a: string, b: string): boolean {
+  const [x, y] = [a, b].map((p) => fs.lstatSync(p, { bigint: true, throwIfNoEntry: false }));
+  return !!x && !!y && x.ino === y.ino && x.dev === y.dev;
 }
 
 export const claude: SessionSource = {
@@ -420,12 +430,10 @@ export const claude: SessionSource = {
       Boolean(l),
     );
     if (!limits.length) return unavailable;
-    const extra = Object.entries(data)
-      .filter(([key]) => /^seven_day_./.test(key))
-      .flatMap(([key, w]) => {
-        const l = usageWindow(10080, w);
-        return l ? [`Weekly ${key.slice(10).replace(/_/g, ' ')}: ${l.percent}%`] : [];
-      });
+    for (const [key, w] of Object.entries(data)) {
+      const l = /^seven_day_./.test(key) && usageWindow(10080, w);
+      if (l) limits.push({ ...l, label: `Weekly ${key.slice(10).replace(/_/g, ' ')}` });
+    }
     const credits = usageCredits(cached.utilization.extra_usage);
     const minutes = Math.floor(age / 60000);
     const stale = age > MAX_CACHE_AGE;
@@ -433,7 +441,6 @@ export const claude: SessionSource = {
       email,
       plan,
       ...(org && { org }),
-      extra,
       credits,
       at,
       stale,
@@ -480,6 +487,8 @@ export const claude: SessionSource = {
     } catch (e) {
       throw new Error(`Could not delete ${file}: ${(e as Error).message}`, { cause: e });
     }
+    forgetTitle(file);
+    saveTitles();
     try {
       if (folder !== undefined && plainDir(dir)) {
         const doomed = `${dir}.deleting`;
@@ -510,10 +519,7 @@ export const claude: SessionSource = {
     const dir = sidecarDir(file);
     const target = path.join(dest, path.basename(dir));
     plainDir(target);
-    const hasDir = plainDir(dir);
-    fs.copyFileSync(file, copy);
-    fs.rmSync(target, { recursive: true, force: true });
-    if (hasDir) fs.cpSync(dir, target, { recursive: true });
+    swapIn(file, copy, plainDir(dir) ? dir : undefined);
   },
 
   async importFiles(files, locked = new Set()) {

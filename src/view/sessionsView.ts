@@ -8,7 +8,7 @@ import { MINUTE, refreshClaudeUsage } from '../sources/claude/usageRefresh';
 import { codexClient } from '../sources/codex/client';
 import type { Item, Kind, SessionSource, Usage } from '../sources/types';
 import { folderMissing, workspacePaths } from '../util/paths';
-import { formatDate, locale } from '../util/time';
+import { clip, formatDate, locale } from '../util/time';
 import { report } from '../util/ui';
 import { html } from '../webview/html';
 import { openSession } from './commands';
@@ -37,11 +37,6 @@ interface Message {
   q?: string;
   on?: boolean;
   archived?: boolean;
-}
-
-function clip(text: string): string {
-  const one = text.replace(/\s+/g, ' ').trim();
-  return one.length > 200 ? `${one.slice(0, 199)}…` : one;
 }
 
 const WEBVIEW_CMDS = new Set(['pin', 'unpin', 'lock', 'unlock', 'rename', 'export', 'delete']);
@@ -104,7 +99,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
     if (kinds.join() === this.kinds.join()) return false;
     this.kinds = kinds;
     if (!kinds.includes(this.tab!)) this.tab = kinds[0];
-    vscode.commands.executeCommand('setContext', 'agentSession.tab', this.tab);
+    this.tabKeys();
     if (this.view) this.view.webview.html = html(this.tab, this.kinds, this.scope);
     return true;
   }
@@ -138,6 +133,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
     if (kind === 'codex') codexClient.dispose();
     else await this.freshenClaude(MINUTE, true);
     await this.refreshUsage(kind, true);
+    if (kind === 'codex' && this.tab === kind) await this.refresh();
   }
 
   get source(): SessionSource {
@@ -184,7 +180,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
         hidden: hidden.has(s.id),
       }))
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.mtimeMs - a.mtimeMs);
-    if (seq === this.itemsSeq[kind]) this.cache[kind] = items;
+    if (seq === this.itemsSeq[kind] && scope === this.scope) this.cache[kind] = items;
     return items;
   }
 
@@ -202,6 +198,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
     this.showHidden = on;
     this.selection = new Set();
     this.cache = {};
+    this.view?.webview.postMessage({ type: 'deselect' });
     vscode.commands.executeCommand('setContext', 'agentSession.showingHidden', on);
     this.refresh();
   }
@@ -209,6 +206,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
   async setScope(scope: Scope): Promise<void> {
     if (scope === this.scope) return;
     this.scope = scope;
+    this.seq = (this.seq || 0) + 1;
     this.selection = new Set();
     this.cache = {};
     await this.windowState.update('scope', scope);
@@ -255,7 +253,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
         date: formatDate(s.mtimeMs),
         tooltip: [
           s.label,
-          s.prompt && s.prompt !== s.label ? `Prompt: ${clip(s.prompt)}` : '',
+          s.prompt && s.prompt !== s.label && clip(s.prompt) !== s.label ? `Prompt: ${clip(s.prompt)}` : '',
           `Last used: ${new Date(s.mtimeMs).toLocaleString(locale())}`,
           s.size != null ? `${(s.size / 1024).toFixed(0)} KB` : '',
           s.id,
@@ -296,6 +294,10 @@ export class SessionsView implements vscode.WebviewViewProvider {
     this.cache = {};
     this.view?.webview.postMessage({ type: 'setArchived', archived: on });
     vscode.commands.executeCommand('setContext', 'agentSession.archived', on);
+    this.tabKeys();
+  }
+
+  tabKeys(): void {
     vscode.commands.executeCommand('setContext', 'agentSession.archivable', !!(this.tab && sources[this.tab].archive));
     vscode.commands.executeCommand('setContext', 'agentSession.tab', this.tab);
   }

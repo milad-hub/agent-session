@@ -4,6 +4,8 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [1.0.2]
+
 Exporting a Claude Code session over an earlier export replaces it only once the new copy is complete; before, a failed copy destroyed the earlier one. Deleting a Claude Code session also removes its title, folder and last prompt from the extension's title cache, and entries of files that no longer exist are dropped. Importing a Codex session that is archived is skipped with a hint to unarchive it, instead of making a second copy. Archiving or unarchiving a Claude Code session whose file another program holds open leaves it where it was, instead of in both lists.
 
 Continue in Claude Code starts in the session's own folder, in a terminal when that folder is not open. Briefs keep prompts that start with `<`, such as HTML, and leave out only the messages the tools write themselves; a Codex session without a name is titled with one line of at most 200 characters, so a very long first prompt no longer fills the brief. Continue in Codex opens the chat even if a status check fails. Other weekly Claude limits have their own bar, and stay visible in the collapsed card at 80 % or more. An error of one tab, scope or list no longer shows while another one loads, Show Hidden Sessions also clears the highlighted rows, and retrying a Codex error from the status bar reloads the Codex list. The archive icon appears when the first tool is installed while VS Code runs, and importing a Codex session of a git worktree of an open folder no longer says it is not listed.

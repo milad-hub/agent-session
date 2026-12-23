@@ -42,7 +42,7 @@ function checkIdentity() {
 
 function checkRepository() {
   if (!npmCli) {
-    fail('run this through npm (npm run release / publish-extension).');
+    fail('run this through npm (npm run publish-extension).');
   }
   if (inCi) {
     const ref = process.env.GITHUB_REF_NAME;
@@ -66,26 +66,26 @@ function checkRepository() {
     fail('HEAD is not origin/main. Release from an up-to-date main.');
   }
   checkIdentity();
-  claimTag();
+  checkTag();
 }
 
-function claimTag() {
+function localTag() {
+  try {
+    return git(['rev-parse', '--verify', '--quiet', `${tag}^{commit}`]);
+  } catch {
+    return '';
+  }
+}
+
+function checkTag() {
   const head = git(['rev-parse', 'HEAD']);
   const remote = git(['ls-remote', '--tags', 'origin', `refs/tags/${tag}^{}`]).split(/\s+/)[0];
   if (remote && remote !== head) {
     fail(`${tag} on origin points at ${remote.slice(0, 7)}, not HEAD ${head.slice(0, 7)}. Bump the version.`);
   }
-  let local = '';
-  try {
-    local = git(['rev-parse', '--verify', '--quiet', `${tag}^{commit}`]);
-  } catch {
-    local = '';
-  }
+  const local = localTag();
   if (local && local !== head) {
     fail(`${tag} already exists locally at ${local.slice(0, 7)}, not HEAD ${head.slice(0, 7)}. Bump the version.`);
-  }
-  if (!local) {
-    git(['tag', '-a', tag, '-m', `${name} ${version}`]);
   }
 }
 
@@ -124,6 +124,15 @@ function artifact(extension) {
   return path.join(artifactsDir, file);
 }
 
+function built() {
+  checkIdentity();
+  const vsix = path.join(artifactsDir, `${name}-${version}.vsix`);
+  if (!fs.existsSync(vsix)) {
+    fail(`${vsix} does not exist. Run the build step first.`);
+  }
+  return { vsix };
+}
+
 function tagRelease() {
   if (inCi) {
     return;
@@ -133,8 +142,11 @@ function tagRelease() {
     console.log(`${tag} is already on origin.`);
     return;
   }
+  if (!localTag()) {
+    git(['tag', '-a', tag, '-m', `${name} ${version}`]);
+  }
   git(['push', 'origin', tag]);
   console.log(`Pushed ${tag}. The Release workflow skips this version from now on.`);
 }
 
-module.exports = { fail, npm, step, prepare, tagRelease, withMarketplaceReadme, name, version, inCi, VSCE, OVSX };
+module.exports = { fail, npm, step, prepare, built, tagRelease, withMarketplaceReadme, name, version, inCi, VSCE, OVSX };

@@ -70,12 +70,14 @@ function rolloutMeta(file: string): { id: string; cwd?: string } | undefined {
   }
 }
 
-function rolloutIndex(): Map<string, string> {
+const archivedSessionsDir = path.join(path.dirname(codexSessionsDir), 'archived_sessions');
+
+function rolloutIndex(root: string): Map<string, string> {
   const index = new Map<string, string>();
-  if (!fs.existsSync(codexSessionsDir)) return index;
-  for (const name of fs.readdirSync(codexSessionsDir, { recursive: true }) as string[]) {
+  if (!fs.existsSync(root)) return index;
+  for (const name of fs.readdirSync(root, { recursive: true }) as string[]) {
     const base = path.basename(name);
-    if (ROLLOUT.test(base)) index.set(base.slice(-42, -6).toLowerCase(), path.join(codexSessionsDir, name));
+    if (ROLLOUT.test(base)) index.set(base.slice(-42, -6).toLowerCase(), path.join(root, name));
   }
   return index;
 }
@@ -218,7 +220,8 @@ export const codex: SessionSource = {
     const lockedIds = new Set([...locked].map((id) => id.toLowerCase()));
     const skipped: string[] = [];
     const elsewhere = new Set<string>();
-    const index = rolloutIndex();
+    const index = rolloutIndex(codexSessionsDir);
+    const archived = rolloutIndex(archivedSessionsDir);
     let count = 0;
     for (const f of files) {
       const meta = rolloutMeta(f);
@@ -235,6 +238,10 @@ export const codex: SessionSource = {
       }
       const id = meta.id.toLowerCase();
       const existing = index.get(id);
+      if (!existing && archived.has(id)) {
+        skipped.push(`${path.basename(f)} (archived: unarchive it first)`);
+        continue;
+      }
       if (existing && rolloutMeta(existing)?.id.toLowerCase() !== id) {
         skipped.push(`${path.basename(f)} (${path.basename(existing)} holds another session)`);
         continue;

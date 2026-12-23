@@ -4,6 +4,8 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+Exporting a Claude Code session over an earlier export replaces it only once the new copy is complete; before, a failed copy destroyed the earlier one. Deleting a Claude Code session also removes its title, folder and last prompt from the extension's title cache, and entries of files that no longer exist are dropped. Importing a Codex session that is archived is skipped with a hint to unarchive it, instead of making a second copy. Archiving or unarchiving a Claude Code session whose file another program holds open leaves it where it was, instead of in both lists.
+
 ## [1.0.1]
 
 Safer bulk deletes. "Shown" is now exactly the rows the panel listed when the delete started: a folder that goes missing or a session that appears meanwhile is not added, and the target is left out when the panel is closed or lists nothing. Claude Code sessions whose recorded folder is unknown are kept for every target, not only for the open folders, and the confirmation counts the sessions kept for their folder. A session used while the confirmation is open is kept however long the answer takes; before, one used right after the question opened could be deleted if the answer came more than 10 minutes later.

@@ -339,6 +339,20 @@ describe('codex source', () => {
     expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith('Skipped: folder.jsonl (not a Codex session).');
   });
 
+  it('skips a session that is archived', async () => {
+    const id = uuid('archived');
+    const name = `rollout-2026-01-02T03-04-05-${id}.jsonl`;
+    const text = JSON.stringify({ type: 'session_meta', payload: { id, cwd: workspace } });
+    const dir = path.join(path.dirname(m.codexSessionsDir), 'archived_sessions');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, name), text);
+    const src = path.join(home.root, name);
+    fs.writeFileSync(src, text);
+    expect(await m.codex.importFiles([src])).toBe(0);
+    expect(mock.window.showWarningMessage).toHaveBeenCalledWith(`Skipped: ${name} (archived: unarchive it first).`);
+    expect(fs.existsSync(path.join(m.codexSessionsDir, '2026', '01', '02', name))).toBe(false);
+  });
+
   it('keeps a rollout holding another session, writes one file per id and cleans up a failed rename', async () => {
     mock.setWorkspaceFolders([workspace]);
     const dir = fs.mkdtempSync(path.join(home.root, 'import-'));

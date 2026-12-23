@@ -1,4 +1,5 @@
 import { execFileSync } from 'child_process';
+import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -26,6 +27,10 @@ export function normalizePath(p: string): string {
 
 export function isOpenFolder(folder: string | undefined): boolean {
   return !!folder && workspacePaths().map(normalizePath).includes(normalizePath(folder));
+}
+
+export function folderMissing(folder: string | undefined): boolean {
+  return !!folder && !fs.existsSync(folder);
 }
 
 export function workspacePaths(): string[] {

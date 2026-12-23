@@ -228,7 +228,7 @@ export function isOpenProjectDir(dir: string): boolean {
 }
 
 export function unverifiedFolder(session: { file?: string; folder?: string }): boolean {
-  if (!session.file || !session.folder) return false;
+  if (!session.file || !session.folder) return true;
   let lines: string[];
   try {
     const head = readChunk(session.file, 0, HEAD);

@@ -54,7 +54,8 @@ function panel() {
       from.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true })),
     buttonOf: (title: string, name: string) => find(title).querySelector(`button[title="${name}"]`)!,
     context: (title: string) => JSON.parse(find(title).dataset.vscodeContext!),
-    last: () => posted[posted.length - 1],
+    last: () => posted.filter((msg) => msg.type !== 'rows').at(-1),
+    drawn: () => posted.filter((msg) => msg.type === 'rows').at(-1),
     buttons: (title: string) => [...find(title).querySelectorAll('button')].map((b) => b.title),
     placeholder: () => search.placeholder,
     text: () => list.textContent,
@@ -64,6 +65,34 @@ function panel() {
 afterEach(() => open.splice(0).forEach((dom) => dom.window.close()));
 
 describe('panel script', () => {
+  it('tells the host which rows it drew, after the search and Missing folder', () => {
+    const p = panel();
+    const drawn = (keys: string[], extra = {}) => ({
+      type: 'rows',
+      kind: 'claude',
+      scope: 'repo',
+      archived: false,
+      keys,
+      ...extra,
+    });
+    expect(p.drawn()).toEqual(drawn([]));
+    p.send({ type: 'data', kind: 'claude', sessions: rows, scope: 'repo' });
+    expect(p.drawn()).toEqual(drawn(['k1', 'k2', 'k3']));
+    p.type('bet');
+    expect(p.drawn()).toEqual(drawn(['k2']));
+    p.type('nothing like it');
+    expect(p.drawn()).toEqual(drawn([]));
+    p.type('');
+    p.send({ type: 'data', kind: 'claude', sessions: [rows[0], { ...rows[1], missing: true }], scope: 'all' });
+    open[0].window.document.getElementById('missing')!.click();
+    expect(p.drawn()).toEqual(drawn(['k2'], { scope: 'all' }));
+    p.send({ type: 'data', kind: 'claude', sessions: rows, scope: 'all', error: 'broken' });
+    expect(p.drawn()).toEqual(drawn([], { scope: 'all' }));
+    p.send({ type: 'data', kind: 'claude', sessions: rows, scope: 'repo' });
+    p.send({ type: 'setTab', kind: 'codex' });
+    expect(p.drawn()).toEqual(drawn([], { kind: 'codex' }));
+  });
+
   it('collapses the usage card to the 5-hour limit, high limits and credits, and remembers it', () => {
     const p = panel();
     const doc = open[0].window.document;

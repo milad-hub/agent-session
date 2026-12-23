@@ -7,7 +7,7 @@ import { useTitleStore } from '../sources/claude/titles';
 import { MINUTE, refreshClaudeUsage } from '../sources/claude/usageRefresh';
 import { codexClient } from '../sources/codex/client';
 import type { Item, Kind, SessionSource, Usage } from '../sources/types';
-import { workspacePaths } from '../util/paths';
+import { folderMissing, workspacePaths } from '../util/paths';
 import { formatDate, locale } from '../util/time';
 import { report } from '../util/ui';
 import { html } from '../webview/html';
@@ -18,10 +18,6 @@ const MANAGE_USAGE: Record<Kind, string> = {
   claude: 'https://claude.ai/settings/usage',
   codex: 'https://chatgpt.com/codex/settings/usage',
 };
-
-export function folderMissing(folder: string | undefined): boolean {
-  return !!folder && !fs.existsSync(folder);
-}
 
 export type Scope = 'repo' | 'all';
 
@@ -40,6 +36,7 @@ interface Message {
   scope?: Scope;
   q?: string;
   on?: boolean;
+  archived?: boolean;
 }
 
 function clip(text: string): string {
@@ -70,6 +67,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
   query = '';
   missingOnly = false;
   showHidden = false;
+  drawn: Message | undefined;
 
   constructor(context: vscode.ExtensionContext) {
     this.state = context.globalState;
@@ -189,18 +187,14 @@ export class SessionsView implements vscode.WebviewViewProvider {
     return items;
   }
 
-  shown(items: Item[], scope: Scope = this.scope, query: string = this.query, missingOnly = this.missingOnly): Item[] {
-    const q = query.toLowerCase();
-    const missing = missingOnly && scope === 'all';
-    return items.filter(
-      (s) =>
-        (!missing || folderMissing(s.folder)) &&
-        (s.label.toLowerCase().includes(q) || this.place(s, scope).toLowerCase().includes(q)),
-    );
+  rows(): Set<string> {
+    const { kind, scope, archived, keys } = this.drawn ?? {};
+    const current = this.view?.visible && kind === this.tab && scope === this.scope && !archived && !this.archived;
+    return new Set(current ? keys : []);
   }
 
-  place(s: Item, scope: Scope = this.scope): string {
-    return (scope === 'all' || workspacePaths().length > 1) && s.folder ? path.basename(s.folder) : '';
+  place(s: Item): string {
+    return (this.scope === 'all' || workspacePaths().length > 1) && s.folder ? path.basename(s.folder) : '';
   }
 
   setShowHidden(on: boolean): void {
@@ -320,6 +314,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
       if (msg.type === 'scope') this.setScope(msg.scope === 'all' ? 'all' : 'repo').catch(report);
       if (msg.type === 'query') this.query = String(msg.q ?? '');
       if (msg.type === 'missing') this.missingOnly = !!msg.on;
+      if (msg.type === 'rows') this.drawn = msg;
       if (msg.type === 'open')
         this.target({ key: msg.key })
           .then((s) => s && openSession(s, this.cache[s.kind]))
@@ -334,8 +329,12 @@ export class SessionsView implements vscode.WebviewViewProvider {
       if (msg.type === 'cmd' && WEBVIEW_CMDS.has(String(msg.cmd)))
         vscode.commands.executeCommand(`agentSession.${msg.cmd}`, { key: msg.key, single: msg.single });
     });
-    view.onDidChangeVisibility(() => view.visible && this.refresh());
+    view.onDidChangeVisibility(() => {
+      this.drawn = undefined;
+      if (view.visible) this.refresh();
+    });
     view.onDidDispose(() => {
+      this.drawn = undefined;
       this.view = undefined;
     });
   }

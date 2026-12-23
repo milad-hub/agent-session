@@ -208,16 +208,14 @@ describe('refresh', () => {
     expect(rows.scope).toBe('all');
     expect(rows.sessions[0].place).toBe('other');
     web.send({ type: 'query', q: 'OTH' });
-    expect(view.shown(view.cache.claude).map((s: any) => s.id)).toEqual(['a']);
-    web.send({ type: 'query', q: 'login' });
-    expect(view.shown(view.cache.claude).map((s: any) => s.id)).toEqual(['b']);
+    expect(view.query).toBe('OTH');
     web.send({ type: 'query' });
     expect(view.query).toBe('');
     expect(rows.sessions.map((r: any) => r.missing)).toEqual([true, false]);
     web.send({ type: 'missing', on: true });
-    expect(view.shown(view.cache.claude).map((s: any) => s.id)).toEqual(['a']);
+    expect(view.missingOnly).toBe(true);
     web.send({ type: 'missing', on: false });
-    expect(view.shown(view.cache.claude)).toHaveLength(2);
+    expect(view.missingOnly).toBe(false);
     web.send({ type: 'scope', scope: 'all' });
     web.send({ type: 'scope', scope: 'bogus' });
     await flush();
@@ -225,6 +223,34 @@ describe('refresh', () => {
     installTools(home.root, { claude: true, codex: true });
     view.redetect();
     expect(web.webview.html).toContain('data-scope="repo"');
+  });
+
+  it('trusts the drawn rows only while the panel shows that tab, scope and list', () => {
+    const view = new m.SessionsView(context(home.root));
+    expect([...view.rows()]).toEqual([]);
+    const web = fakeView();
+    view.resolveWebviewView(web);
+    const drawn = { type: 'rows', kind: 'claude', scope: 'repo', archived: false, keys: ['a'] };
+    web.send(drawn);
+    expect([...view.rows()]).toEqual(['a']);
+    for (const other of [{ kind: 'codex' }, { scope: 'all' }, { archived: true }, { keys: undefined }]) {
+      web.send({ ...drawn, ...other });
+      expect([...view.rows()]).toEqual([]);
+    }
+    web.send(drawn);
+    view.archived = true;
+    expect([...view.rows()]).toEqual([]);
+    view.archived = false;
+    web.visible = false;
+    expect([...view.rows()]).toEqual([]);
+    web.visible = true;
+    web.changeVisibility();
+    expect([...view.rows()]).toEqual([]);
+    web.send(drawn);
+    expect([...view.rows()]).toEqual(['a']);
+    web.dispose();
+    view.view = web;
+    expect([...view.rows()]).toEqual([]);
   });
 
   it('leaves hidden sessions out until Show Hidden Sessions, then marks them', async () => {

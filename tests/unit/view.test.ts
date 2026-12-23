@@ -261,6 +261,7 @@ describe('refresh', () => {
     let rows = view.view.webview.postMessage.mock.calls.at(-1)[0].sessions;
     expect(rows.map((r: any) => r.key)).toEqual(['claude:/x/b.jsonl']);
     view.setShowHidden(true);
+    expect(view.view.webview.postMessage).toHaveBeenCalledWith({ type: 'deselect' });
     expect(mock.commands.executeCommand).toHaveBeenCalledWith('setContext', 'agentSession.showingHidden', true);
     await flush();
     rows = view.view.webview.postMessage.mock.calls.at(-1)[0].sessions;
@@ -435,11 +436,15 @@ describe('refreshUsage', () => {
     const dispose = jest.spyOn(m.codexClient, 'dispose');
     view.refreshUsage = jest.fn(async () => {});
     view.freshenClaude = jest.fn(async () => true);
+    view.refresh = jest.fn(async () => {});
+    view.tab = 'codex';
     await view.recheckUsage('codex');
+    expect(view.refresh).toHaveBeenCalledTimes(1);
     expect(dispose).toHaveBeenCalledTimes(1);
     expect(view.refreshUsage).toHaveBeenLastCalledWith('codex', true);
     await view.recheckUsage('claude');
     expect(dispose).toHaveBeenCalledTimes(1);
+    expect(view.refresh).toHaveBeenCalledTimes(1);
     expect(view.freshenClaude).toHaveBeenCalledWith(60 * 1000, true);
     expect(view.refreshUsage).toHaveBeenLastCalledWith('claude', true);
   });

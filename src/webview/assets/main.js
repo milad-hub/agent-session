@@ -206,6 +206,7 @@ function paintTabs() {
 tabs.forEach(b => b.addEventListener('click', () => {
   if (b.dataset.kind === tab) return;
   tab = b.dataset.kind;
+  error = null;
   sessions = [];
   selected = new Set();
   anchor = null;
@@ -396,6 +397,7 @@ for (const b of scopes) {
     selected = new Set();
     anchor = null;
     loading = true;
+    error = null;
     sessions = [];
     render();
     vscode.postMessage({ type: 'scope', scope });
@@ -414,6 +416,7 @@ window.addEventListener('message', e => {
   const msg = e.data;
   if (msg.type === 'setArchived') {
     archived = msg.archived;
+    error = null;
     sessions = [];
     selected = new Set();
     anchor = null;
@@ -425,6 +428,7 @@ window.addEventListener('message', e => {
   if (msg.type === 'setTab') {
     if (msg.kind === tab) return;
     tab = msg.kind;
+    error = null;
     sessions = [];
     selected = new Set();
     anchor = null;
@@ -432,6 +436,12 @@ window.addEventListener('message', e => {
     paintTabs();
     render();
     renderUsage();
+    return;
+  }
+  if (msg.type === 'deselect') {
+    selected = new Set();
+    anchor = null;
+    paintSelection();
     return;
   }
   if (msg.type === 'usage') {

@@ -5,7 +5,8 @@ import * as vscode from 'vscode';
 import { onPath } from '../../util/executable';
 import { bundledCodex } from './executable';
 import { fileSize, firstLine, isSessionFile, SESSION_ID } from '../../util/files';
-import { codexSessionsDir, isOpenFolder, normalizePath, repoPaths, workspacePaths } from '../../util/paths';
+import { codexSessionsDir, isOpenFolder, normalizePath, repoPaths } from '../../util/paths';
+import { clip } from '../../util/time';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
 import { windowLabel } from '../limits';
 import type { Limit, SessionSource } from '../types';
@@ -111,7 +112,7 @@ export const codex: SessionSource = {
         id: t.id,
         file: t.path ?? undefined,
         folder: t.cwd ?? undefined,
-        label: t.name || t.preview || t.id,
+        label: t.name || clip(t.preview ?? '') || t.id,
         empty: !t.name && !t.preview,
         prompt: t.preview ?? undefined,
         mtimeMs: (t.updatedAt || t.recencyAt || t.createdAt || 0) * 1000,
@@ -216,7 +217,7 @@ export const codex: SessionSource = {
   },
 
   async importFiles(files, locked = new Set()) {
-    const current = workspacePaths().map(normalizePath);
+    const current = repoPaths().map(normalizePath);
     const lockedIds = new Set([...locked].map((id) => id.toLowerCase()));
     const skipped: string[] = [];
     const elsewhere = new Set<string>();

@@ -43,7 +43,7 @@ export function bundledClaude(): string | undefined {
   return file && fs.existsSync(file) ? file : undefined;
 }
 
-function claudeBinary(): string | undefined {
+export function claudeBinary(): string | undefined {
   return (
     bundledClaude() ??
     (process.env.PATH || '')

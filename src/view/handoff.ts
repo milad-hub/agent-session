@@ -4,8 +4,10 @@ import * as path from 'path';
 import * as readline from 'readline';
 import * as vscode from 'vscode';
 import { sources } from '../sources';
+import { claudeBinary } from '../sources/claude/usageRefresh';
 import { codexClient } from '../sources/codex/client';
 import type { Item, Kind } from '../sources/types';
+import { folderMissing, isOpenFolder } from '../util/paths';
 import { safeId } from '../util/ui';
 
 export interface Brief {
@@ -40,9 +42,12 @@ function texts(content: unknown): string[] {
   return content.filter((c) => c?.type === 'text' && typeof c.text === 'string').map((c) => c.text);
 }
 
+const TOOL_TAG =
+  /^<(command-(name|message|args|contents)|local-command-\w+|bash-(input|stdout|stderr)|system-reminder|task-notification|user-prompt-submit-hook|ide_\w+|environment_context|user_instructions|user_shell_command|turn_aborted|subagent_notification|send_user_message_question_reply|permissions instructions|collaboration_mode|skill|INSTRUCTIONS)[\s>]/;
+
 function wanted(text: string): boolean {
   const t = text.trim();
-  return !!t && !t.startsWith('<');
+  return !!t && !TOOL_TAG.test(t);
 }
 
 export async function claudeBrief(file: string): Promise<Brief> {
@@ -176,6 +181,12 @@ export async function continueIn(item: Item, storage: string): Promise<void> {
   fs.writeFileSync(file, renderBrief(item, brief, branch(item.folder)));
   const prompt = `Continue the work described in ${file}. Read it first.`;
   if (target === 'claude') {
+    if (item.folder && !isOpenFolder(item.folder) && !folderMissing(item.folder)) {
+      const shellPath = claudeBinary();
+      if (!shellPath) throw new Error(`Claude Code was not found. Open ${item.folder} in VS Code and try again.`);
+      vscode.window.createTerminal({ name: to.name, cwd: item.folder, shellPath, shellArgs: [prompt] }).show();
+      return;
+    }
     await vscode.commands.executeCommand(
       'claude-vscode.editor.open',
       undefined,
@@ -207,8 +218,12 @@ async function startCodex(item: Item, file: string): Promise<string> {
   await codexClient.call('turn/start', { threadId: thread.id, input: [{ type: 'text', text }] });
   let status: string | undefined;
   for (let i = 0; i < WAIT_STEPS; i++) {
-    const turns = await codexClient.call<Turns>('thread/turns/list', { threadId: thread.id, limit: 1 });
-    status = turns.data[0]?.status;
+    try {
+      const turns = await codexClient.call<Turns>('thread/turns/list', { threadId: thread.id, limit: 1 });
+      status = turns.data[0]?.status;
+    } catch {
+      break;
+    }
     if (status && status !== 'inProgress') break;
     await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
   }

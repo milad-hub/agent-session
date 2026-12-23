@@ -278,6 +278,14 @@ describe('activate', () => {
     expect(provider.refresh).toHaveBeenCalledTimes(2);
   });
 
+  it('offers the archive once the first tool is installed', () => {
+    start({});
+    installTools(home.root, { claude: true });
+    mock.extensions.onDidChange.mock.calls.at(-1)[0]();
+    const set = mock.commands.executeCommand.mock.calls.filter(([, key]) => key === 'agentSession.archivable');
+    expect(set.map(([, , on]) => on)).toEqual([false, true]);
+  });
+
   it('detects a tool installed after activation without a reload', () => {
     const { provider } = start({ claude: true });
     provider.refreshUsage = jest.fn();

@@ -10,6 +10,11 @@ export function relativeTime(ms: number): string {
   return `${Math.floor(s / 86400)}d`;
 }
 
+export function clip(text: string): string {
+  const one = text.replace(/\s+/g, ' ').trim();
+  return one.length > 200 ? `${one.slice(0, 199)}…` : one;
+}
+
 export function formatDate(ms: number): string {
   const d = new Date(ms);
   const opts: Intl.DateTimeFormatOptions = {

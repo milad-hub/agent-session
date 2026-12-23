@@ -136,6 +136,35 @@ describe('panel script', () => {
     expect(toggle.title).toBe('Collapse');
   });
 
+  it('drops the error of a list when another one loads', () => {
+    const failed = () => {
+      const p = panel();
+      p.send({ type: 'data', kind: 'claude', sessions: [], scope: 'repo', error: 'broken' });
+      expect(p.text()).toBe('broken');
+      return { ...p, doc: open.at(-1)!.window.document };
+    };
+    const byTab = failed();
+    byTab.doc.querySelector<HTMLElement>('.tabs [data-kind="codex"]')!.click();
+    expect(byTab.posted.at(-1)).toEqual({ type: 'tab', kind: 'codex' });
+    const byScope = failed();
+    byScope.doc.querySelector<HTMLElement>('.scope [data-scope="all"]')!.click();
+    const byArchive = failed();
+    byArchive.send({ type: 'setArchived', archived: true });
+    const byHost = failed();
+    byHost.send({ type: 'setTab', kind: 'codex' });
+    expect([byTab, byScope, byArchive, byHost].map((p) => p.text())).toEqual(Array(4).fill('Loading…'));
+  });
+
+  it('clears the highlighted rows when the host clears the selection', () => {
+    const p = panel();
+    p.send({ type: 'data', kind: 'claude', sessions: rows, scope: 'repo' });
+    p.click('Alpha', { ctrlKey: true });
+    const marked = () => open[0].window.document.querySelectorAll('.row.selected').length;
+    expect(marked()).toBe(1);
+    p.send({ type: 'deselect' });
+    expect(marked()).toBe(0);
+  });
+
   it('counts down to a reset in whole seconds', () => {
     const p = panel();
     const doc = open[0].window.document;

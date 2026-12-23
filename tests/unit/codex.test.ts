@@ -339,6 +339,34 @@ describe('codex source', () => {
     expect(mock.window.showWarningMessage).toHaveBeenLastCalledWith('Skipped: folder.jsonl (not a Codex session).');
   });
 
+  it('titles a thread without a name with one short line of its first prompt', async () => {
+    const preview = `first\nline ${'x'.repeat(40000)}`;
+    m.codexClient.call = jest.fn(async () => ({ data: [{ id: 'a', cwd: workspace, preview }], nextCursor: null }));
+    const [thread] = await m.codex.list();
+    expect(thread.label).toHaveLength(200);
+    expect(thread.label).toMatch(/^first line x+…$/);
+  });
+
+  it('says nothing about an imported session of a git worktree of an open folder', async () => {
+    const repo = path.join(fs.realpathSync.native(home.root), 'wt-repo');
+    const tree = `${repo}-tree`;
+    fs.mkdirSync(repo);
+    const git = (...args: string[]) =>
+      childProcess.execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+        cwd: repo,
+        stdio: 'ignore',
+      });
+    git('init', '-q');
+    git('commit', '-q', '--allow-empty', '-m', 'x');
+    git('worktree', 'add', '-q', tree);
+    mock.setWorkspaceFolders([repo]);
+    const id = uuid('in-worktree');
+    const src = path.join(home.root, `rollout-2026-01-02T03-04-05-${id}.jsonl`);
+    fs.writeFileSync(src, JSON.stringify({ type: 'session_meta', payload: { id, cwd: tree } }));
+    expect(await m.codex.importFiles([src])).toBe(1);
+    expect(mock.window.showInformationMessage).not.toHaveBeenCalled();
+  });
+
   it('skips a session that is archived', async () => {
     const id = uuid('archived');
     const name = `rollout-2026-01-02T03-04-05-${id}.jsonl`;

@@ -430,12 +430,10 @@ export const claude: SessionSource = {
       Boolean(l),
     );
     if (!limits.length) return unavailable;
-    const extra = Object.entries(data)
-      .filter(([key]) => /^seven_day_./.test(key))
-      .flatMap(([key, w]) => {
-        const l = usageWindow(10080, w);
-        return l ? [`Weekly ${key.slice(10).replace(/_/g, ' ')}: ${l.percent}%`] : [];
-      });
+    for (const [key, w] of Object.entries(data)) {
+      const l = /^seven_day_./.test(key) && usageWindow(10080, w);
+      if (l) limits.push({ ...l, label: `Weekly ${key.slice(10).replace(/_/g, ' ')}` });
+    }
     const credits = usageCredits(cached.utilization.extra_usage);
     const minutes = Math.floor(age / 60000);
     const stale = age > MAX_CACHE_AGE;
@@ -443,7 +441,6 @@ export const claude: SessionSource = {
       email,
       plan,
       ...(org && { org }),
-      extra,
       credits,
       at,
       stale,

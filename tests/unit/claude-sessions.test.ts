@@ -446,6 +446,10 @@ describe('changes', () => {
       await expect(
         m.claude.remove({ id: uuid('x'), file: path.join(m.claudeArchiveDir, 'p', `${uuid('x')}.jsonl`) }),
       ).rejects.toThrow(/Not a plain folder/);
+      const file = session('stay', { type: 'user' });
+      await expect(m.claude.archive({ id: uuid('stay'), file })).rejects.toThrow(/Not a plain folder/);
+      expect(fs.existsSync(file)).toBe(true);
+      expect(fs.readdirSync(outside)).toEqual([]);
       fs.rmSync(m.claudeArchiveDir, { recursive: true, force: true });
       await expect(
         m.claude.archive({ id: uuid('y'), file: path.join(home.root, 'p', `${uuid('y')}.jsonl`) }),

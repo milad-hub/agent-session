@@ -16,7 +16,7 @@ export function html(tab: Kind | undefined, kinds: Kind[], scope = 'repo'): stri
     tab: tab ?? '',
     scope,
     tabsHidden: kinds.length < 2 ? ' hidden' : '',
-    tabs: kinds.map((k) => `<button data-kind="${k}">${sources[k].name}</button>`).join(''),
+    tabs: kinds.map((k) => `<button data-kind="${k}" aria-pressed="${k === tab}">${sources[k].name}</button>`).join(''),
   };
   return template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => values[key]);
 }

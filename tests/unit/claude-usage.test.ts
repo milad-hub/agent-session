@@ -90,6 +90,7 @@ describe('claude.usage', () => {
       spent: '2.50 / 5.00 spent',
     });
     expect((await credits({ monthly_limit: 4000, decimal_places: 2 }))?.spent).toBe('0.00 / 40.00 spent');
+    expect((await credits({ monthly_limit: 4000, decimal_places: 0 }))?.spent).toBe('0 / 4000 spent');
     expect((await credits({ monthly_limit: 100 }))?.percent).toBe(0);
     expect(await credits({ monthly_limit: null })).toBeUndefined();
     expect(await credits(null)).toBeUndefined();

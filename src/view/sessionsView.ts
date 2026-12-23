@@ -180,7 +180,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
         hidden: hidden.has(s.id),
       }))
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.mtimeMs - a.mtimeMs);
-    if (seq === this.itemsSeq[kind]) this.cache[kind] = items;
+    if (seq === this.itemsSeq[kind] && scope === this.scope) this.cache[kind] = items;
     return items;
   }
 
@@ -206,6 +206,7 @@ export class SessionsView implements vscode.WebviewViewProvider {
   async setScope(scope: Scope): Promise<void> {
     if (scope === this.scope) return;
     this.scope = scope;
+    this.seq = (this.seq || 0) + 1;
     this.selection = new Set();
     this.cache = {};
     await this.windowState.update('scope', scope);

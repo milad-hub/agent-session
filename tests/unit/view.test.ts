@@ -225,6 +225,29 @@ describe('refresh', () => {
     expect(web.webview.html).toContain('data-scope="repo"');
   });
 
+  it('drops the rows of the old scope that arrive while the new one is saved', async () => {
+    const view = new m.SessionsView(context(home.root));
+    const web = fakeView();
+    view.view = web;
+    view.refreshUsage = jest.fn();
+    view.scope = 'all';
+    let answer: (rows: unknown[]) => void = () => {};
+    m.claude.list = jest.fn(() => new Promise((resolve) => (answer = resolve)));
+    const old = view.refresh();
+    let saved = () => {};
+    view.windowState.update = jest.fn(() => new Promise<void>((resolve) => (saved = resolve)));
+    const change = view.setScope('repo');
+    answer([session('other', NOW)]);
+    await old;
+    expect(web.webview.postMessage.mock.calls.filter(([msg]) => msg.type === 'data')).toEqual([]);
+    expect(view.cache).toEqual({});
+    m.claude.list = jest.fn(async () => []);
+    saved();
+    await change;
+    await flush();
+    expect(web.webview.postMessage.mock.calls.at(-1)[0]).toMatchObject({ type: 'data', scope: 'repo', sessions: [] });
+  });
+
   it('trusts the drawn rows only while the panel shows that tab, scope and list', () => {
     const view = new m.SessionsView(context(home.root));
     expect([...view.rows()]).toEqual([]);

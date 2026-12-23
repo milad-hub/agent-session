@@ -6,7 +6,7 @@ import { claudeWait, MINUTE, stopClaudeUsage } from './sources/claude/usageRefre
 import { codexClient } from './sources/codex/client';
 import type { Kind } from './sources/types';
 import { usageStatusBar } from './statusBar/usage';
-import { claudeAccountFile, codexSessionsDir, projectsDir } from './util/paths';
+import { claudeAccountFile, codexSessionsDir, forgetWorktrees, projectsDir } from './util/paths';
 import { report } from './util/ui';
 import {
   archiveSessions,
@@ -118,6 +118,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.registerWebviewViewProvider('agentSession.sessions', provider),
     vscode.commands.registerCommand('agentSession.refresh', () => {
       provider.usageAt = {};
+      forgetWorktrees();
       provider.refresh();
       provider.freshenClaude(MINUTE, true);
     }),

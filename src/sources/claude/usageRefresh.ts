@@ -59,7 +59,8 @@ function fetchedAt(): number | undefined {
   const id = account.oauthAccount?.accountUuid;
   if (!id) return undefined;
   const cached = account.cachedUsageUtilization;
-  return cached?.accountUuid === id && Number.isFinite(cached.fetchedAtMs) ? cached.fetchedAtMs : -Infinity;
+  const at = cached?.accountUuid === id ? cached.fetchedAtMs : undefined;
+  return typeof at === 'number' && at <= Date.now() ? at : -Infinity;
 }
 
 export function claudeWait(): number {

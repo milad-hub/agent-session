@@ -6,6 +6,8 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 Safer bulk deletes. "Shown" is now exactly the rows the panel listed when the delete started: a folder that goes missing or a session that appears meanwhile is not added, and the target is left out when the panel is closed or lists nothing. Claude Code sessions whose recorded folder is unknown are kept for every target, not only for the open folders, and the confirmation counts the sessions kept for their folder. A session used while the confirmation is open is kept however long the answer takes; before, one used right after the question opened could be deleted if the answer came more than 10 minutes later.
 
+A Claude Code session imported from another folder is shown, opened and handed over in the folder it was imported into; before, *All* (and *This repo* when the original's folder was open too) used the original's folder, so opening it resumed the original and it could be listed under Missing folder. When the folder it was imported into is not open and the copy was never continued there, the row still shows the original's folder, and the bulk deletes keep the session. A large transcript no longer gets a folder the session moved to later when its own folder is recorded too. The title cache is rebuilt once (`claude-titles-3.json`).
+
 ## [1.0.0]
 
 First stable release, with no changes in behavior since 0.28.3. From this version on, the setting keys, the IDs of the commands listed in the Command Palette and keyboard shortcuts, the Claude Code archive folder (`agent-session-archive` in the Claude Code config folder, `~/.claude` by default) and the stored pins, locks and hidden sessions stay compatible until the next major version.

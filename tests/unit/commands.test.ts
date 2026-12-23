@@ -11,13 +11,14 @@ const m = load();
 const NOW = Date.parse('2026-06-15T12:00:00Z');
 const DAY = 86400 * 1000;
 const FOLDER = '/work/proj';
-const fileOf = (id: string) => path.join(home.root, 'stored', `${id}.jsonl`);
+const fileOf = (id: string, folder = FOLDER) => path.join(home.root, m.encodeProject(folder), `${id}.jsonl`);
 const key = (id: string) => `claude:${fileOf(id)}`;
 let listed: any[] = [];
 
 function session(id: string, mtimeMs: number, extra: Record<string, unknown> = {}) {
-  const s: any = bare(id, mtimeMs, { file: fileOf(id), folder: FOLDER, ...extra });
-  if (s.file === fileOf(id)) {
+  const file = fileOf(id, extra.folder as string | undefined);
+  const s: any = bare(id, mtimeMs, { file, folder: FOLDER, ...extra });
+  if (s.file === file) {
     fs.mkdirSync(path.dirname(s.file), { recursive: true });
     fs.writeFileSync(s.file, `${JSON.stringify({ cwd: s.folder })}\n`);
     fs.utimesSync(s.file, mtimeMs / 1000, mtimeMs / 1000);
@@ -27,7 +28,13 @@ function session(id: string, mtimeMs: number, extra: Record<string, unknown> = {
 
 function draw(view: any, ids: string[]) {
   view.view = { visible: true };
-  view.drawn = { type: 'rows', kind: view.tab, scope: view.scope, archived: false, keys: ids.map(key) };
+  view.drawn = {
+    type: 'rows',
+    kind: view.tab,
+    scope: view.scope,
+    archived: false,
+    keys: ids.map((id) => `claude:${listed.find((s) => s.id === id)?.file ?? fileOf(id)}`),
+  };
 }
 
 function provider(state: Record<string, unknown> = {}) {
@@ -105,7 +112,7 @@ describe('delete', () => {
       session(id, NOW - i, { folder: i % 2 ? '/repo/two' : '/repo/one' }),
     );
     const view = provider();
-    view.selection = new Set(listed.map((l) => l.key ?? key(l.id)));
+    view.selection = new Set(listed.map((l) => `claude:${l.file}`));
     await m.deleteSessions(view);
     expect(mock.window.showWarningMessage.mock.calls[0][1].detail).toBe(
       '"Title a"\n"Title b"\n"Title c"\n"Title d"\n"Title e"\nand 2 more\nFolders: /repo/one, /repo/two',
@@ -114,7 +121,7 @@ describe('delete', () => {
 
   it('names the one folder of a single session', async () => {
     listed = [session('solo', NOW, { folder: '/repo/one' })];
-    await m.deleteSessions(provider(), { key: key('solo') });
+    await m.deleteSessions(provider(), { key: `claude:${listed[0].file}` });
     expect(mock.window.showWarningMessage.mock.calls[0][1].detail).toBe('"Title solo"\nFolder: /repo/one');
   });
 
@@ -325,11 +332,12 @@ describe('archived list', () => {
 
 describe('sessions of another folder', () => {
   function recorded(id: string, records: string) {
-    const file = `${home.root}/${id}.jsonl`;
+    const file = fileOf(id, '/work/proj-v2');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, records);
     const old = (NOW - DAY) / 1000;
     fs.utimesSync(file, old, old);
-    return session(id, NOW - DAY, { file, folder: '/work/proj-v2' });
+    return bare(id, NOW - DAY, { file, folder: '/work/proj-v2' }) as any;
   }
 
   it('keeps sessions whose recorded folder is another one or cannot be read', async () => {
@@ -353,12 +361,12 @@ describe('sessions of another folder', () => {
       'No Claude Code sessions were deleted. Kept 5 whose recorded working folder is another folder or could not be read.',
     );
     expect(removed()).toEqual([]);
-    expect(m.unverifiedFolder({ file: `${home.root}/missing.jsonl`, folder: '/x' })).toBe(true);
-    const big = `${home.root}/big.jsonl`;
+    expect(m.unverifiedFolder({ file: fileOf('missing', '/x'), folder: '/x' })).toBe(true);
+    const big = fileOf('big', '/work/proj-v2');
     fs.writeFileSync(big, 'x'.repeat(1024 * 1024 - 10) + '\n{"cwd":"/work/proj-v2"}\n');
     expect(m.unverifiedFolder({ file: big, folder: '/work/proj-v2' })).toBe(true);
     if (process.platform !== 'linux') {
-      expect(m.unverifiedFolder({ file: `${home.root}/mine.jsonl`, folder: '/WORK/Proj-V2' })).toBe(false);
+      expect(m.unverifiedFolder({ file: fileOf('mine', '/work/proj-v2'), folder: '/WORK/Proj-V2' })).toBe(false);
     }
   });
 
@@ -379,6 +387,32 @@ describe('sessions of another folder', () => {
       expect(removed()).toEqual(['known']);
     },
   );
+
+  it('keeps a session recorded under a path that only resolves to the folder it is stored under', () => {
+    const folder = path.resolve('/work/app');
+    const file = fileOf('foreign', folder);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${JSON.stringify({ cwd: '/work/app' })}\n`);
+    expect(m.unverifiedFolder({ file, folder })).toBe(folder !== '/work/app');
+  });
+
+  it('keeps an imported session that still shows the folder of its original', async () => {
+    const original = path.join(home.root, 'not-here');
+    const file = fileOf('imported');
+    listed = [session('imported', NOW - DAY, { file, folder: original })];
+    fs.writeFileSync(file, `${JSON.stringify({ cwd: original })}\n`);
+    fs.utimesSync(file, (NOW - DAY) / 1000, (NOW - DAY) / 1000);
+    const view = provider();
+    view.scope = 'all';
+    view.missingOnly = true;
+    draw(view, ['imported']);
+    mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
+      expect(items[0].label).toBe('Shown (1)');
+      return items[0];
+    });
+    await m.deleteAllUnlocked(view);
+    expect(removed()).toEqual([]);
+  });
 
   it('keeps a session that another folder took over while the confirmation was open', async () => {
     listed = [session('moved', NOW - DAY)];
@@ -700,7 +734,8 @@ describe('bulk target', () => {
     view.scope = 'all';
     listed = listed.filter((s) => s.id !== 'week');
     every.splice(1, 1);
-    draw(view, ['fresh', 'month', 'lockedOld', 'elsewhere']);
+    draw(view, []);
+    view.drawn.keys = every.map((s) => `claude:${s.file}`);
     mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => items.find((i) => i.days === 30));
     mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
       expect(items.map((i) => i.label)).toEqual(['Shown (3)', 'All in this repository (2)', 'All repositories (3)']);

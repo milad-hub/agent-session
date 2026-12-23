@@ -74,8 +74,9 @@ export class SessionsView implements vscode.WebviewViewProvider {
     this.storageDir = context.globalStorageUri.fsPath;
     this.windowState = context.workspaceState;
     this.scope = this.windowState.get<Scope>('scope', workspacePaths().length ? 'repo' : 'all');
-    fs.rmSync(path.join(this.storageDir, 'claude-titles.json'), { force: true });
-    useTitleStore(path.join(this.storageDir, 'claude-titles-2.json'));
+    for (const old of ['claude-titles.json', 'claude-titles-2.json'])
+      fs.rmSync(path.join(this.storageDir, old), { force: true });
+    useTitleStore(path.join(this.storageDir, 'claude-titles-3.json'));
     this.selection = new Set();
     this.kinds = installedKinds();
     const saved = this.state.get<Kind>('tab', 'claude');

@@ -21,6 +21,14 @@ export function foldCase(s: string): string {
   return process.platform === 'linux' ? s : s.toLowerCase();
 }
 
+export const MAX_NAME = 200;
+
+export function storedIn(folder: string, dir: string): boolean {
+  const encoded = foldCase(encodeProject(folder));
+  const name = foldCase(path.basename(dir));
+  return name === encoded || (encoded.length > MAX_NAME && name.startsWith(`${encoded.slice(0, MAX_NAME)}-`));
+}
+
 export function normalizePath(p: string): string {
   return foldCase(path.resolve(p.replace(/^\\\\\?\\UNC\\/i, '\\\\').replace(/^\\\\\?\\/, '')));
 }

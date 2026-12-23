@@ -20,8 +20,10 @@ import {
   claudeSettingsFile,
   encodeProject,
   isOpenFolder,
+  MAX_NAME,
   projectsDir,
   repoPaths,
+  storedIn,
 } from '../../util/paths';
 import { relativeTime } from '../../util/time';
 import { confirmOverwrite, runInTerminal, safeId } from '../../util/ui';
@@ -154,7 +156,6 @@ function usageCredits(raw: unknown): Credits | undefined {
   };
 }
 
-const MAX_NAME = 200;
 const warned = new Set<string>();
 
 function scanProjects(root = projectsDir): { found: { dir: string; folder: string }[]; ambiguous: Set<string> } {
@@ -201,6 +202,11 @@ function sameDir(a: string, b: string): boolean {
   }
 }
 
+function openFolderOf(dir: string, folders: string[]): string | undefined {
+  const own = folders.filter((folder) => storedIn(folder, dir));
+  return own.length === 1 ? own[0] : undefined;
+}
+
 function clash(cwd: string, dir: string, open: Set<string>): boolean {
   return !open.has(normalizePath(cwd)) && foldCase(encodeProject(cwd)) === foldCase(path.basename(dir));
 }
@@ -244,7 +250,8 @@ export function unverifiedFolder(session: { file?: string; folder?: string }): b
     } catch {
       continue;
     }
-    if (typeof cwd === 'string' && cwd) return normalizePath(cwd) !== normalizePath(session.folder);
+    if (typeof cwd === 'string' && cwd)
+      return !storedIn(cwd, path.dirname(session.file)) || normalizePath(cwd) !== normalizePath(session.folder);
   }
   return true;
 }
@@ -319,7 +326,8 @@ export const claude: SessionSource = {
     if (archived) plainDir(claudeArchiveDir);
     const root = archived ? claudeArchiveDir : projectsDir;
     const dirs: { dir: string; folder?: string }[] = all ? allProjectDirs(root) : claudeProjectDirs(root);
-    const open = new Set(repoPaths().map(normalizePath));
+    const repo = repoPaths();
+    const open = new Set(repo.map(normalizePath));
     const found = dirs.flatMap(({ dir, folder }) =>
       skipFailing(() => fs.readdirSync(dir))
         .filter(isSessionFile)
@@ -338,12 +346,14 @@ export const claude: SessionSource = {
         const i = next++;
         const { n, file, folder, stat } = found[i];
         try {
-          const meta = await claudeMeta(file, stat);
-          if (folder && meta.cwd && clash(meta.cwd, path.dirname(file), open)) continue;
+          const { cwd, ...meta } = await claudeMeta(file, stat);
+          const dir = path.dirname(file);
+          if (folder && cwd && clash(cwd, dir, open)) continue;
+          const own = cwd && storedIn(cwd, dir) && (!folder || open.has(normalizePath(cwd)));
           sessions[i] = {
             id: path.basename(n, '.jsonl'),
             file,
-            folder: folder && meta.cwd && open.has(normalizePath(meta.cwd)) ? meta.cwd : (folder ?? meta.cwd),
+            folder: own ? cwd : (folder ?? openFolderOf(dir, repo) ?? cwd),
             label: meta.title,
             empty: meta.empty === true,
             prompt: meta.prompt,

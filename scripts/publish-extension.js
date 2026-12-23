@@ -16,9 +16,9 @@ const { vsix } = process.argv.includes('--publish') ? release.built() : release.
 
 release.step('Publish to the VS Code Marketplace');
 const marketplaceAuth = release.inCi ? ['--oidc'] : [];
-release.npm(['exec', '--yes', '--', release.VSCE, 'publish', '--packagePath', vsix, '--skip-duplicate', ...marketplaceAuth]);
+release.tool('vsce', ['publish', '--packagePath', vsix, '--skip-duplicate', ...marketplaceAuth]);
 
 release.step('Publish to Open VSX');
-release.npm(['exec', '--yes', '--', release.OVSX, 'publish', vsix, '--skip-duplicate']);
+release.tool('ovsx', ['publish', vsix, '--skip-duplicate']);
 
 release.tagRelease();

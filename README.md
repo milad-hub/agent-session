@@ -144,7 +144,7 @@ Raise `version` in `package.json` and merge it to `main`: the Release workflow t
 
 ### Packaging
 
-`npm run package` fetches `@vscode/vsce` 4.1.1 (the version pinned in `scripts/release.js`) with `npm exec` on first use. The VSIX holds only the allowlist in `.vscodeignore`: the bundle, icon, font, `package.json`, README, CHANGELOG.md, LICENSE and SECURITY.md. Its README is `docs/README.vscode.md`, the Marketplace and Open VSX page: `scripts/pre-package.js` copies it over `README.md` while packaging and puts this one back; after an interrupted run, the next one restores it first, or stops if README.md was edited since. Its images load from `main` on GitHub, so commit new screenshots before releasing. The VSIX is first written to a `.partial` file, so one of the same version in `artifacts/` is replaced only once the new one is complete; other files there are left alone, and a release empties the folder itself. `npm run font` installs `svg2ttf` and `ttf2woff` into `scripts/.deps/` on first use. Nothing else needs installing.
+`npm run package` installs `vsce` and `ovsx` into `scripts/publish-tools/node_modules` on first use and whenever their lock file changes. `scripts/publish-tools/package-lock.json` locks both and all their dependencies, and their install scripts are not run; to update one, change its version in the `package.json` there and run `npm install --package-lock-only --ignore-scripts` in that folder. The VSIX holds only the allowlist in `.vscodeignore`: the bundle, icon, font, `package.json`, README, CHANGELOG.md, LICENSE and SECURITY.md. Its README is `docs/README.vscode.md`, the Marketplace and Open VSX page: `scripts/pre-package.js` copies it over `README.md` while packaging and puts this one back; after an interrupted run, the next one restores it first, or stops if README.md was edited since. Its images load from `main` on GitHub, so commit new screenshots before releasing. The VSIX is first written to a `.partial` file, so one of the same version in `artifacts/` is replaced only once the new one is complete; other files there are left alone, and a release empties the folder itself. `npm run font` installs `svg2ttf` and `ttf2woff` into `scripts/.deps/` on first use. Nothing else needs installing.
 
 ---
 
@@ -168,6 +168,7 @@ package.json              manifest: views, commands, menus, icon contributions, 
 media/icon.svg            Activity Bar icon
 media/icon.png            Marketplace icon (128×128)
 media/bar.woff            icon font with 51 rounded bar glyphs (generated)
+scripts/publish-tools/    locked versions of vsce and ovsx, with all their dependencies
 scripts/release.js        shared release checks, tag claim and packaging
 scripts/publish-extension.js  publishes to the Marketplace and Open VSX (CI, or locally with tokens)
 .github/workflows/release.yml  publishes a new package.json version merged to main, then tags it

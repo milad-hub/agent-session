@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
-const { execFileSync, execSync } = require('child_process');
-const { VSCE, withMarketplaceReadme } = require('./release');
+const { execSync } = require('child_process');
+const { tool, withMarketplaceReadme } = require('./release');
 
 const root = path.join(__dirname, '..');
 const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -13,10 +13,7 @@ const partial = `${vsix}.partial`;
 fs.mkdirSync(path.join(root, 'artifacts'), { recursive: true });
 try {
   withMarketplaceReadme(() =>
-    execFileSync(process.execPath, [process.env.npm_execpath, 'exec', '--yes', '--', VSCE, 'package', '-o', partial], {
-      cwd: root,
-      stdio: 'inherit',
-    }),
+    tool('vsce', ['package', '-o', partial]),
   );
   fs.renameSync(path.join(root, partial), path.join(root, vsix));
 } finally {

@@ -4,6 +4,8 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+The tools that package and publish the extension, `vsce` and `ovsx`, are installed from a lock file with all their dependencies, without running install scripts.
+
 ## [1.0.2]
 
 Exporting a Claude Code session over an earlier export replaces it only once the new copy is complete; before, a failed copy destroyed the earlier one. Deleting a Claude Code session also removes its title, folder and last prompt from the extension's title cache, and entries of files that no longer exist are dropped. Importing a Codex session that is archived is skipped with a hint to unarchive it, instead of making a second copy. Archiving or unarchiving a Claude Code session whose file another program holds open leaves it where it was, instead of in both lists.

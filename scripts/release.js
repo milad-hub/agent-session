@@ -6,8 +6,8 @@ const rootDir = path.resolve(__dirname, '..');
 const artifactsDir = path.join(rootDir, 'artifacts');
 const npmCli = process.env.npm_execpath;
 const inCi = process.env.CI === 'true';
-const VSCE = '@vscode/vsce@4.1.1';
-const OVSX = 'ovsx@1.5.0';
+const toolsDir = path.join(__dirname, 'publish-tools');
+const TOOLS = { vsce: '@vscode/vsce/vsce', ovsx: 'ovsx/bin/ovsx' };
 const PUBLISHER = 'milad445';
 const EXTENSION = 'agent-session';
 const { name, publisher, version } = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
@@ -24,6 +24,19 @@ function node(args) {
 
 function npm(args) {
   node([npmCli, ...args]);
+}
+
+function tool(command, args) {
+  if (!npmCli) {
+    fail('run this through npm.');
+  }
+  const lock = fs.readFileSync(path.join(toolsDir, 'package-lock.json'), 'utf8');
+  const stamp = path.join(toolsDir, 'node_modules', '.installed-lock');
+  if (!fs.existsSync(stamp) || fs.readFileSync(stamp, 'utf8') !== lock) {
+    npm(['ci', '--prefix', toolsDir, '--ignore-scripts', '--no-audit', '--no-fund']);
+    fs.writeFileSync(stamp, lock);
+  }
+  node([path.join(toolsDir, 'node_modules', TOOLS[command]), ...args]);
 }
 
 function git(args) {
@@ -101,7 +114,7 @@ function prepare() {
   step('Package');
   fs.rmSync(artifactsDir, { recursive: true, force: true });
   fs.mkdirSync(artifactsDir, { recursive: true });
-  withMarketplaceReadme(() => npm(['exec', '--yes', '--', VSCE, 'package', '--out', artifactsDir]));
+  withMarketplaceReadme(() => tool('vsce', ['package', '--out', artifactsDir]));
   node([path.join(__dirname, 'smoke.js')]);
   return { vsix: artifact('.vsix') };
 }
@@ -149,4 +162,4 @@ function tagRelease() {
   console.log(`Pushed ${tag}. The Release workflow skips this version from now on.`);
 }
 
-module.exports = { fail, npm, step, prepare, built, tagRelease, withMarketplaceReadme, name, version, inCi, VSCE, OVSX };
+module.exports = { fail, tool, step, prepare, built, tagRelease, withMarketplaceReadme, name, version, inCi };

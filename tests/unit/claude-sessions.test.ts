@@ -192,6 +192,43 @@ describe('listing', () => {
     expect(both.find((s: any) => s.id === uuid('clash')).folder).toBe(twin);
   });
 
+  it('gives an imported session the folder it was imported into, in both scopes', async () => {
+    const original = path.join(home.root, 'original');
+    const originalDir = path.join(m.projectsDir, m.encodeProject(original));
+    fs.mkdirSync(originalDir);
+    const text = jsonl({ cwd: original, type: 'user' });
+    fs.writeFileSync(path.join(originalDir, `${uuid('copied')}.jsonl`), text);
+    const copy = session('copied', { cwd: original, type: 'user' });
+    const folders = async (all: boolean) =>
+      Object.fromEntries(
+        (await m.claude.list(false, all)).map((s: any) => [s.file === copy ? 'copy' : 'original', s.folder]),
+      );
+    expect(await folders(false)).toEqual({ copy: workspace });
+    expect(await folders(true)).toEqual({ copy: workspace, original });
+    mock.setWorkspaceFolders([workspace, original]);
+    expect(await folders(false)).toEqual({ copy: workspace, original });
+    expect(await folders(true)).toEqual({ copy: workspace, original });
+    mock.setWorkspaceFolders([]);
+    expect(await folders(true)).toEqual({ copy: original, original });
+    expect(m.unverifiedFolder({ file: copy, folder: original })).toBe(true);
+    expect(m.unverifiedFolder({ file: copy, folder: workspace })).toBe(true);
+    fs.appendFileSync(copy, jsonl({ cwd: workspace, type: 'user' }));
+    expect(await folders(true)).toEqual({ copy: workspace, original });
+  });
+
+  it('takes the recorded path of the project, not one the session moved to later', async () => {
+    session('large', { type: 'user', cwd: path.join(home.root, 'later') }, { type: 'user', cwd: workspace });
+    mock.setWorkspaceFolders([]);
+    expect((await m.claude.list(false, true)).map((s: any) => s.folder)).toEqual([workspace]);
+  });
+
+  it('keeps the recorded path when two open folders share the project folder', async () => {
+    const elsewhere = path.join(home.root, 'elsewhere');
+    session('moved', { cwd: elsewhere, type: 'user' });
+    mock.setWorkspaceFolders([workspace, path.join(home.root, 'Work-Repo')]);
+    expect((await m.claude.list(false, true)).map((s: any) => s.folder)).toEqual([elsewhere]);
+  });
+
   it('skips a file that vanishes or cannot be read, and a folder that vanishes', async () => {
     session('good', { type: 'ai-title', aiTitle: 'ok' });
     const gone = session('gone', { type: 'user' });
@@ -604,6 +641,14 @@ describe('long repository paths', () => {
     fs.rmSync(path.join(m.projectsDir, prefix + 'bbb'), { recursive: true });
     mock.setWorkspaceFolders([long, twin]);
     expect(await m.claude.list()).toEqual([]);
+  });
+
+  it('knows the folder of a session in a shortened project folder', async () => {
+    mock.setWorkspaceFolders([]);
+    const file = path.join(store(prefix + 'abc123', 'hashed'), `${uuid('hashed')}.jsonl`);
+    fs.writeFileSync(file, jsonl({ type: 'user', cwd: long }));
+    expect((await m.claude.list(false, true)).map((x: any) => x.folder)).toEqual([long]);
+    expect(m.unverifiedFolder({ file, folder: long })).toBe(false);
   });
 
   it('imports into the shortened folder, and refuses when there is none yet', async () => {

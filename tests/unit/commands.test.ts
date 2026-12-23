@@ -3,15 +3,39 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { tempHome } from '../fixtures/env';
 import { load } from '../fixtures/impl';
-import { context, installTools, session } from '../fixtures/view';
+import { context, installTools, session as bare } from '../fixtures/view';
 
 const mock = vscode as unknown as typeof import('../fixtures/mocks/vscode');
 const home = tempHome();
 const m = load();
 const NOW = Date.parse('2026-06-15T12:00:00Z');
 const DAY = 86400 * 1000;
-const key = (id: string) => `claude:/x/${id}.jsonl`;
+const FOLDER = '/work/proj';
+const fileOf = (id: string, folder = FOLDER) => path.join(home.root, m.encodeProject(folder), `${id}.jsonl`);
+const key = (id: string) => `claude:${fileOf(id)}`;
 let listed: any[] = [];
+
+function session(id: string, mtimeMs: number, extra: Record<string, unknown> = {}) {
+  const file = fileOf(id, extra.folder as string | undefined);
+  const s: any = bare(id, mtimeMs, { file, folder: FOLDER, ...extra });
+  if (s.file === file) {
+    fs.mkdirSync(path.dirname(s.file), { recursive: true });
+    fs.writeFileSync(s.file, `${JSON.stringify({ cwd: s.folder })}\n`);
+    fs.utimesSync(s.file, mtimeMs / 1000, mtimeMs / 1000);
+  }
+  return s;
+}
+
+function draw(view: any, ids: string[]) {
+  view.view = { visible: true };
+  view.drawn = {
+    type: 'rows',
+    kind: view.tab,
+    scope: view.scope,
+    archived: false,
+    keys: ids.map((id) => `claude:${listed.find((s) => s.id === id)?.file ?? fileOf(id)}`),
+  };
+}
 
 function provider(state: Record<string, unknown> = {}) {
   const view = new m.SessionsView(context(home.root, state));
@@ -48,7 +72,7 @@ describe('delete', () => {
     await m.deleteSessions(view, { key: key('week') });
     expect(mock.window.showWarningMessage).toHaveBeenCalledWith(
       'Delete "Title week"? This cannot be undone.',
-      { modal: true, detail: `"Title week"` },
+      { modal: true, detail: `"Title week"\nFolder: ${FOLDER}` },
       'Delete',
     );
     expect(removed()).toEqual(['week']);
@@ -88,7 +112,7 @@ describe('delete', () => {
       session(id, NOW - i, { folder: i % 2 ? '/repo/two' : '/repo/one' }),
     );
     const view = provider();
-    view.selection = new Set(listed.map((l) => l.key ?? key(l.id)));
+    view.selection = new Set(listed.map((l) => `claude:${l.file}`));
     await m.deleteSessions(view);
     expect(mock.window.showWarningMessage.mock.calls[0][1].detail).toBe(
       '"Title a"\n"Title b"\n"Title c"\n"Title d"\n"Title e"\nand 2 more\nFolders: /repo/one, /repo/two',
@@ -97,7 +121,7 @@ describe('delete', () => {
 
   it('names the one folder of a single session', async () => {
     listed = [session('solo', NOW, { folder: '/repo/one' })];
-    await m.deleteSessions(provider(), { key: key('solo') });
+    await m.deleteSessions(provider(), { key: `claude:${listed[0].file}` });
     expect(mock.window.showWarningMessage.mock.calls[0][1].detail).toBe('"Title solo"\nFolder: /repo/one');
   });
 
@@ -131,7 +155,7 @@ describe('delete', () => {
     await m.removeSessions(view, [codex], 'x');
     expect(m.codex.remove).toHaveBeenCalled();
     expect(mock.window.showWarningMessage.mock.calls.at(-1)[1].detail).toBe(
-      '"Title t"\n\nThis also deletes the threads these sessions started.',
+      `"Title t"\nFolder: ${FOLDER}\n\nThis also deletes the threads these sessions started.`,
     );
     expect(view.state.data.pinned).toEqual(['week', 'month']);
   });
@@ -198,7 +222,7 @@ describe('delete', () => {
     listed = [session('only', NOW)];
     const allLocked = provider({ locked: ['only'] });
     await m.deleteAllUnlocked(allLocked);
-    expect(mock.window.showInformationMessage).toHaveBeenCalledWith('No unlocked sessions to delete.');
+    expect(mock.window.showInformationMessage).toHaveBeenCalledWith('No unlocked Claude Code sessions to delete.');
   });
 });
 
@@ -308,11 +332,12 @@ describe('archived list', () => {
 
 describe('sessions of another folder', () => {
   function recorded(id: string, records: string) {
-    const file = `${home.root}/${id}.jsonl`;
+    const file = fileOf(id, '/work/proj-v2');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, records);
     const old = (NOW - DAY) / 1000;
     fs.utimesSync(file, old, old);
-    return session(id, NOW - DAY, { file, folder: '/work/proj-v2' });
+    return bare(id, NOW - DAY, { file, folder: '/work/proj-v2' }) as any;
   }
 
   it('keeps sessions whose recorded folder is another one or cannot be read', async () => {
@@ -321,20 +346,85 @@ describe('sessions of another folder', () => {
       recorded('theirs', '{"cwd":"/work/proj.v2","type":"user"}\n'),
       recorded('unknown', '{"type":"user"}\n'),
       recorded('empty', '{"cwd":""}\n'),
-      session('nofile', NOW - DAY),
+      bare('nofile', NOW - DAY, { file: undefined, folder: '/work/proj-v2' }),
+      session('nofolder', NOW - DAY, { folder: undefined }),
     ];
     await m.deleteAllUnlocked(provider());
-    expect(removed()).toEqual(['mine', 'nofile']);
-    expect(mock.window.showInformationMessage).toHaveBeenCalledWith(
-      'Kept 3 session(s) whose recorded working folder is another folder or could not be read.',
+    expect(mock.window.showWarningMessage.mock.calls[0][0]).toBe(
+      'Delete 1 unlocked Claude Code session(s) in every folder of this workspace (5 of another or unknown folder skipped)? This cannot be undone.',
     );
-    expect(m.unverifiedFolder({ file: `${home.root}/missing.jsonl`, folder: '/x' })).toBe(true);
-    const big = `${home.root}/big.jsonl`;
+    expect(removed()).toEqual(['mine']);
+    m.claude.remove.mockClear();
+    listed = listed.filter((s) => s.id !== 'mine');
+    await m.deleteAllUnlocked(provider());
+    expect(mock.window.showInformationMessage).toHaveBeenLastCalledWith(
+      'No Claude Code sessions were deleted. Kept 5 whose recorded working folder is another folder or could not be read.',
+    );
+    expect(removed()).toEqual([]);
+    expect(m.unverifiedFolder({ file: fileOf('missing', '/x'), folder: '/x' })).toBe(true);
+    const big = fileOf('big', '/work/proj-v2');
     fs.writeFileSync(big, 'x'.repeat(1024 * 1024 - 10) + '\n{"cwd":"/work/proj-v2"}\n');
     expect(m.unverifiedFolder({ file: big, folder: '/work/proj-v2' })).toBe(true);
     if (process.platform !== 'linux') {
-      expect(m.unverifiedFolder({ file: `${home.root}/mine.jsonl`, folder: '/WORK/Proj-V2' })).toBe(false);
+      expect(m.unverifiedFolder({ file: fileOf('mine', '/work/proj-v2'), folder: '/WORK/Proj-V2' })).toBe(false);
     }
+  });
+
+  it.each(['Shown', 'All repositories', 'Empty'])(
+    'keeps a session of an unknown folder with the target %s',
+    async (label) => {
+      listed = [
+        session('unknown', NOW - DAY, { folder: undefined, empty: true }),
+        session('known', NOW - DAY, { empty: true }),
+      ];
+      const view = provider();
+      view.scope = 'all';
+      draw(view, ['unknown', 'known']);
+      mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) =>
+        items.find((i) => i.label.startsWith(label)),
+      );
+      await m.deleteAllUnlocked(view);
+      expect(removed()).toEqual(['known']);
+    },
+  );
+
+  it('keeps a session recorded under a path that only resolves to the folder it is stored under', () => {
+    const folder = path.resolve('/work/app');
+    const file = fileOf('foreign', folder);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${JSON.stringify({ cwd: '/work/app' })}\n`);
+    expect(m.unverifiedFolder({ file, folder })).toBe(folder !== '/work/app');
+  });
+
+  it('keeps an imported session that still shows the folder of its original', async () => {
+    const original = path.join(home.root, 'not-here');
+    const file = fileOf('imported');
+    listed = [session('imported', NOW - DAY, { file, folder: original })];
+    fs.writeFileSync(file, `${JSON.stringify({ cwd: original })}\n`);
+    fs.utimesSync(file, (NOW - DAY) / 1000, (NOW - DAY) / 1000);
+    const view = provider();
+    view.scope = 'all';
+    view.missingOnly = true;
+    draw(view, ['imported']);
+    mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
+      expect(items[0].label).toBe('Shown (1)');
+      return items[0];
+    });
+    await m.deleteAllUnlocked(view);
+    expect(removed()).toEqual([]);
+  });
+
+  it('keeps a session that another folder took over while the confirmation was open', async () => {
+    listed = [session('moved', NOW - DAY)];
+    mock.window.showWarningMessage.mockImplementationOnce(async () => {
+      fs.writeFileSync(fileOf('moved'), '{"cwd":"/work/other"}\n');
+      return 'Delete';
+    });
+    await m.deleteAllUnlocked(provider());
+    expect(removed()).toEqual([]);
+    expect(mock.window.showInformationMessage).toHaveBeenCalledWith(
+      'Kept 1 session(s) whose recorded working folder is another folder or could not be read.',
+    );
   });
 
   it('deletes a chosen session even if its recorded folder differs', async () => {
@@ -361,13 +451,9 @@ describe('recently modified sessions', () => {
   });
 
   it('keeps a session written to while the confirmation was open', async () => {
-    const file = `${home.root}/busy.jsonl`;
-    fs.writeFileSync(file, '');
-    const old = (NOW - DAY) / 1000;
-    fs.utimesSync(file, old, old);
-    listed = [session('busy', NOW - DAY, { file }), session('idle', NOW - DAY)];
+    listed = [session('busy', NOW - DAY), session('idle', NOW - DAY)];
     mock.window.showWarningMessage.mockImplementationOnce(async () => {
-      fs.utimesSync(file, NOW / 1000, NOW / 1000);
+      fs.utimesSync(fileOf('busy'), NOW / 1000, NOW / 1000);
       return 'Delete';
     });
     await m.deleteAllUnlocked(provider());
@@ -376,6 +462,22 @@ describe('recently modified sessions', () => {
       'Kept 1 session(s) modified since they were listed.',
     );
   });
+
+  it.each(['deleteAllUnlocked', 'deleteOlderThan'])(
+    '%s keeps a session used right after it started, however late the answer comes',
+    async (command) => {
+      listed = [session('busy', NOW - 2 * DAY), session('idle', NOW - 2 * DAY)];
+      mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => items[0]);
+      mock.window.showWarningMessage.mockImplementationOnce(async () => {
+        fs.utimesSync(fileOf('busy'), NOW / 1000 + 1, NOW / 1000 + 1);
+        jest.setSystemTime(NOW + 60 * 60 * 1000);
+        return 'Delete';
+      });
+      await m[command](provider());
+      expect(removed()).toEqual(['idle']);
+      mock.window.showQuickPick.mockReset();
+    },
+  );
 
   it('treats exactly 10 minutes as old and an unknown time as recent', async () => {
     listed = [session('edge', NOW - 10 * 60 * 1000), session('newer', NOW - 10 * 60 * 1000 + 1), session('unknown', 0)];
@@ -391,12 +493,12 @@ describe('recently modified sessions', () => {
     mock.window.showQuickPick.mockImplementation(async (items: any[]) => items.find((i) => i.days === 7));
     await m.deleteOlderThan(provider());
     expect(mock.window.showInformationMessage).toHaveBeenLastCalledWith(
-      'No unlocked Claude Code sessions older than 7 day(s).',
+      'No unlocked Claude Code sessions not used for more than 7 day(s) to delete.',
     );
     listed = [session('unknown', 0)];
     await m.deleteOlderThan(provider());
     expect(mock.window.showInformationMessage).toHaveBeenLastCalledWith(
-      'All 1 unlocked Claude Code session(s) older than 7 day(s) were modified in the last 10 minutes or have no known time, so none were deleted.',
+      'No Claude Code sessions were deleted. Kept 1 modified in the last 10 minutes or with no known time.',
     );
     expect(removed()).toEqual([]);
   });
@@ -411,7 +513,7 @@ describe('recently modified sessions', () => {
     listed = [session('now', NOW - 60 * 1000)];
     await m.deleteAllUnlocked(provider());
     expect(mock.window.showInformationMessage).toHaveBeenCalledWith(
-      'All 1 unlocked session(s) were modified in the last 10 minutes or have no known time, so none were deleted.',
+      'No Claude Code sessions were deleted. Kept 1 modified in the last 10 minutes or with no known time.',
     );
     expect(mock.window.showWarningMessage).not.toHaveBeenCalled();
   });
@@ -464,7 +566,7 @@ describe('delete older than', () => {
     mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => items.find((i) => i.days === 90));
     await m.deleteOlderThan(view);
     expect(mock.window.showInformationMessage).toHaveBeenCalledWith(
-      'No unlocked Claude Code sessions older than 90 day(s).',
+      'No unlocked Claude Code sessions not used for more than 90 day(s) to delete.',
     );
     expect(m.claude.remove).not.toHaveBeenCalled();
     installTools(home.root, {});
@@ -617,6 +719,7 @@ describe('bulk target', () => {
     const every = [...listed, session('elsewhere', NOW - 40 * DAY, { folder: path.join(home.root, 'other') })];
     m.claude.list = jest.fn(async (_archived: boolean, all: boolean) => (all ? [...every] : [...listed]));
     view.query = 'week';
+    draw(view, ['week']);
     mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
       expect(items.map((i) => i.label)).toEqual(['Shown (1)', 'All in this repository (4)', 'All repositories (5)']);
       return items[0];
@@ -629,7 +732,10 @@ describe('bulk target', () => {
 
     view.query = '';
     view.scope = 'all';
-    view.cache = {};
+    listed = listed.filter((s) => s.id !== 'week');
+    every.splice(1, 1);
+    draw(view, []);
+    view.drawn.keys = every.map((s) => `claude:${s.file}`);
     mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => items.find((i) => i.days === 30));
     mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
       expect(items.map((i) => i.label)).toEqual(['Shown (3)', 'All in this repository (2)', 'All repositories (3)']);
@@ -640,7 +746,7 @@ describe('bulk target', () => {
 
     mock.setWorkspaceFolders([]);
     mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
-      expect(items.map((i) => i.label)).toEqual(['Shown (5)', 'All repositories (5)']);
+      expect(items.map((i) => i.label)).toEqual(['Shown (4)', 'All repositories (4)']);
       return items[0];
     });
     await m.deleteAllUnlocked(view);
@@ -656,6 +762,7 @@ describe('empty sessions', () => {
   it('offers the sessions with no prompt as a bulk target', async () => {
     mock.setWorkspaceFolders([path.join(home.root, 'repo')]);
     const view = provider();
+    draw(view, ['blank', 'used']);
     listed = [session('blank', NOW - 40 * DAY, { empty: true }), session('used', NOW - 40 * DAY)];
     mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
       expect(items.map((i) => i.label)).toEqual(['Shown (2)', 'All repositories (2)', 'Empty (1)']);
@@ -737,14 +844,64 @@ describe('open recent', () => {
 });
 
 describe('shown rows', () => {
-  it('limits Shown to the rows on screen, leaving out sessions that appeared since', async () => {
+  const labels = () => mock.window.showQuickPick.mock.calls.at(-1)[0].map((i: any) => i.label);
+  const pickShown = async (items: any[]) => items.find((i) => i.label.startsWith('Shown'));
+
+  beforeEach(() => mock.window.showQuickPick.mockReset());
+
+  it('limits Shown to the rows the panel drew, whatever the search says now', async () => {
     const view = provider();
-    view.cache = { claude: listed.slice(0, 2).map((s) => ({ ...s, kind: 'claude', key: key(s.id) })) };
+    draw(view, ['fresh', 'week']);
     view.query = 'Title';
-    mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
-      expect(items[0].label).toBe('Shown (2)');
-      return undefined;
-    });
+    mock.window.showQuickPick.mockImplementationOnce(pickShown);
     await m.deleteAllUnlocked(view);
+    expect(labels()[0]).toBe('Shown (2)');
+    expect(removed()).toEqual(['fresh', 'week']);
+  });
+
+  it('leaves Shown out when the panel shows no rows', async () => {
+    mock.setWorkspaceFolders([path.join(home.root, 'repo')]);
+    const view = provider();
+    view.query = 'Title';
+    await m.deleteAllUnlocked(view);
+    expect(labels()).toEqual(['All in this repository (4)', 'All repositories (4)']);
+    view.query = '';
+    listed = [session('blank', NOW - DAY, { empty: true })];
+    await m.deleteAllUnlocked(view);
+    expect(labels()).toEqual(['All in this repository (1)', 'All repositories (1)', 'Empty (1)']);
+    expect(removed()).toEqual([]);
+  });
+
+  it('leaves out a session that appears while the age is chosen', async () => {
+    const view = provider();
+    view.scope = 'all';
+    draw(view, ['week']);
+    mock.window.showQuickPick.mockImplementationOnce(async (items: any[]) => {
+      draw(view, ['week', 'month']);
+      return items.find((i) => i.days === 7);
+    });
+    mock.window.showQuickPick.mockImplementationOnce(pickShown);
+    await m.deleteOlderThan(view);
+    expect(removed()).toEqual(['week']);
+  });
+
+  it('with Missing folder on, deletes only drawn rows whose folder is still missing', async () => {
+    const back = path.join(home.root, 'back');
+    fs.mkdirSync(back);
+    listed = [
+      session('gone', NOW - DAY, { folder: path.join(home.root, 'gone') }),
+      session('back', NOW - DAY, { folder: back }),
+      session('later', NOW - DAY, { folder: path.join(home.root, 'later') }),
+    ];
+    const view = provider();
+    view.scope = 'all';
+    view.missingOnly = true;
+    draw(view, ['gone', 'back']);
+    mock.window.showQuickPick.mockImplementationOnce(pickShown);
+    await m.deleteAllUnlocked(view);
+    expect(mock.window.showWarningMessage.mock.calls[0][0]).toBe(
+      'Delete 1 unlocked Claude Code session(s) in every folder (Missing folder on)? This cannot be undone.',
+    );
+    expect(removed()).toEqual(['gone']);
   });
 });

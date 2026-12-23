@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { storedIn } from '../../util/paths';
 
 type Entry = { mtimeMs: number; size: number; title: string; cwd?: string; empty?: boolean; prompt?: string };
 
@@ -67,15 +68,18 @@ function isUserRecord(line: string): boolean {
   }
 }
 
-function firstCwd(lines: string[]): string | undefined {
+function ownCwd(lines: string[], dir: string): string | undefined {
+  let first: string | undefined;
   for (const line of lines) {
     if (!line.includes('"cwd"')) continue;
     try {
       const cwd = JSON.parse(line).cwd;
-      if (typeof cwd === 'string' && cwd) return cwd;
+      if (typeof cwd !== 'string' || !cwd) continue;
+      if (storedIn(cwd, dir)) return cwd;
+      first ??= cwd;
     } catch {}
   }
-  return undefined;
+  return first;
 }
 
 export async function claudeTitle(file: string, stat: fs.Stats): Promise<string> {
@@ -106,7 +110,7 @@ export async function claudeMeta(file: string, stat: fs.Stats): Promise<Entry> {
     mtimeMs: stat.mtimeMs,
     size: stat.size,
     title,
-    cwd: firstCwd(all),
+    cwd: ownCwd(all, path.dirname(file)),
     empty,
     prompt: prompt && prompt.length > 200 ? prompt.slice(0, 200) : prompt,
   };

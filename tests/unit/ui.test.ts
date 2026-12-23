@@ -469,7 +469,7 @@ describe('activate', () => {
     await command('agentSession.deleteAllUnlocked')();
     expect(mock.window.showInformationMessage).toHaveBeenLastCalledWith(
       expect.stringMatching(
-        /^All \d+ unlocked session\(s\) were modified in the last 10 minutes or have no known time/,
+        /^No Claude Code sessions were deleted\. Kept \d+ modified in the last 10 minutes or with no known time\.$/,
       ),
     );
     await command('agentSession.deleteOlderThan')();

@@ -331,8 +331,9 @@ function message(text, isError) {
 }
 
 function render() {
+  const items = error ? [] : visible();
+  vscode.postMessage({ type: 'rows', kind: tab, scope, archived, keys: items.map(s => s.key) });
   if (error) return message(error, true);
-  const items = visible();
   if (!items.length) {
     if (loading) return message('Loading…');
     return message(sessions.length ? 'No matching sessions.' : (archived ? 'No archived sessions' : 'No sessions') + (scope === 'all' ? '.' : ' for this repo.'));

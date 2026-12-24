@@ -25,6 +25,8 @@ import { continueIn } from './view/handoff';
 import { SessionsView, type SessionArg } from './view/sessionsView';
 
 export function activate(context: vscode.ExtensionContext): void {
+  if (!context.globalState.get('firstVersion'))
+    context.globalState.update('firstVersion', context.extension.packageJSON.version);
   const provider = new SessionsView(context);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const later = () => {

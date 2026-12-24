@@ -278,6 +278,7 @@ In VS Code's `globalState` for this extension, not in the session files, so Clau
 | `locked` | Session ids that are locked. |
 | `hidden` | Session ids that are hidden. |
 | `tab` | Last selected tab. |
+| `firstVersion` | The first version that ran since this key exists (1.0.2 and older did not write it). It is written once, so a later version can tell a new install from an update. |
 
 The choice between *This repo* and *All* (`scope`) is kept per window in `workspaceState`. The webview also keeps the search text and whether the usage card is collapsed with `vscode.setState`. While Claude Code's `/usage` runs in the background, the folder `claude-usage.lock` exists in the extension's global storage folder; it is removed when the run ends. After a run that left the numbers unchanged, `claude-usage-backoff.json` there holds the failure count and the time of the next try, for every window; a run that updates them removes it.
 

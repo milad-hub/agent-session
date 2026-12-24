@@ -4,6 +4,8 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [1.0.3]
+
 The tools that package and publish the extension, `vsce` and `ovsx`, are installed from a lock file with all their dependencies, without running install scripts.
 
 The extension remembers, only on your computer, the first version that ran, so a later version can tell a new install from an update.

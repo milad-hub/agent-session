@@ -207,17 +207,25 @@ describe('status bar over time', () => {
 });
 
 describe('activate', () => {
-  function start(tools: { claude?: boolean; codex?: boolean }) {
+  function start(tools: { claude?: boolean; codex?: boolean }, state?: Record<string, unknown>) {
     installTools(home.root, tools);
     m.claude.usage = jest.fn(async () => ({ limits: [{ label: 'Session (5hr)', percent: 1 }] }));
     m.codex.usage = jest.fn(async () => ({ error: 'no codex' }));
     m.claude.list = jest.fn(async () => [session('a', NOW), session('b', NOW - 1)]);
-    const ctx = context(home.root);
+    const ctx = context(home.root, state);
     m.activate(ctx);
     const provider = mock.window.registerWebviewViewProvider.mock.calls[0][1] as any;
     const command = (id: string) => mock.commands.registerCommand.mock.calls.find(([name]) => name === id)![1];
     return { ctx, provider, command };
   }
+
+  it('remembers the first version that ran', () => {
+    expect(start({ claude: true }).ctx.globalState.get('firstVersion')).toBe('9.9.9');
+  });
+
+  it('keeps the first version after an update', () => {
+    expect(start({ claude: true }, { firstVersion: '1.0.3' }).ctx.globalState.get('firstVersion')).toBe('1.0.3');
+  });
 
   it('registers the view, the commands and the watchers', () => {
     const { ctx } = start({ claude: true, codex: true });

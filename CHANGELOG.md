@@ -4,6 +4,8 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+The tools that test, package and publish the extension use patched versions of `glob` and `minimatch`. The extension itself does not contain them.
+
 ## [1.0.3]
 
 The tools that package and publish the extension, `vsce` and `ovsx`, are installed from a lock file with all their dependencies, without running install scripts.

@@ -7,6 +7,6 @@
     "ovsx": "1.5.0"
   },
   "overrides": {
-    "minimatch": "11.0.22"
+    "minimatch": "11.0.33"
   }
 }

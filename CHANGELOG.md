@@ -4,7 +4,7 @@ All notable changes to Agent Session. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
-The tools that test, package and publish the extension use patched versions of `glob` and `minimatch`. The extension itself does not contain them.
+The tools that test, package and publish the extension use patched versions of `glob`, `minimatch` and `jsdom`. The extension itself does not contain them.
 
 ## [1.0.3]
 

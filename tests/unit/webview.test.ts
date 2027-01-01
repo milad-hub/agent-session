@@ -1,13 +1,14 @@
 import * as fs from 'fs';
-import { JSDOM } from 'jsdom';
+import type { JSDOM as Dom } from 'jsdom';
 import { tempHome } from '../fixtures/env';
 import { load } from '../fixtures/impl';
 
+const { JSDOM }: typeof import('jsdom') = (globalThis as any).nodeRequire('jsdom');
 const coveredPanel: (html: string, coverage: unknown) => string = jest.requireActual('../fixtures/coveredPanel');
 
 tempHome();
 const m = load();
-const open: JSDOM[] = [];
+const open: Dom[] = [];
 
 const row = (key: string, title: string) => ({
   key,

@@ -2,7 +2,7 @@ process.env.TZ = 'UTC';
 
 module.exports = {
   preset: 'ts-jest',
-  testEnvironment: 'node',
+  testEnvironment: '<rootDir>/tests/fixtures/environment.js',
   rootDir: '..',
   roots: ['<rootDir>/tests', '<rootDir>/src'],
   testMatch: ['**/*.test.ts'],
